@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { graphCommands, runGraph } from './graph-service.js'
+import { materialCommands, runMaterial } from './material-service.js'
 import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
 import { reviewQueue } from './core/review.js'
 import { experimentCommands, runExperiment } from './experiment-service.js'
@@ -15,12 +16,14 @@ const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', '
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
 
 const resources = [
+  [materialCommands, runMaterial],
   [graphCommands, runGraph],
   [quizCommands, runQuiz],
   [experimentCommands, runExperiment],
 ]
 
 export const commands = {
+  ...materialCommands,
   ...graphCommands, ...experimentCommands, ...quizCommands, ...teachingCommands,
   list: strict({}),
   dashboard: strict({}),

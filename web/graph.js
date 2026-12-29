@@ -150,7 +150,7 @@ function layoutView(graph, mode, target, plan) {
   return { points, edges, ...arrange(levels.filter(Boolean)) }
 }
 
-export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelect, onRecall }) {
+export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelect, onRecall, sources }) {
   const graph = graphLayout(nodes)
   const { points, edges } = graph
   const box = document.createElement('section')
@@ -370,6 +370,9 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
       panel.append(section)
     }
     panel.append(element('p', 'tg-source', '关系来源 · ' + (catalog?.source || '本机图谱的先修声明')))
+    const source = sources?.find(row => row.id === selected)
+    if (source) panel.append(element('p', 'tg-source tg-citation',
+      [source.title, source.locator, '正文第 ' + source.line + ' 行', '「' + source.quote + '」'].filter(Boolean).join(' · ')))
   }
 
   function rememberGoal(id) {

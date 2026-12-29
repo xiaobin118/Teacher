@@ -185,4 +185,13 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   const card = { message: '回到斜率的含义。', question: '如果导数为正，往哪边走？' }
   await other.tool('teach', { courseId, sessionId, revision, evidence: ctx.evidence, ...card })
   assert.deepEqual((await other.post('context', { courseId })).card, card)
+  const material = { title: 'PRIVATE MATERIAL', content: '# Study\nPrivate notes',
+    concepts: [{ id: 'notes', label: 'Study', quote: 'Private notes' }] }
+  const preview = await other.post('material_preview', material)
+  const local = await other.post('material_apply', { ...material, token: preview.token, revision: preview.revision, reviewed: true })
+  assert.equal(local.sources[0].quote, 'Private notes')
+  const received = await other.tool('graph_get', {})
+  assert.deepEqual(received, { revision: local.revision, nodes: local.nodes })
+  assert.equal(Object.hasOwn(await other.tool('graph_save', received), 'sources'), false)
+  assert.deepEqual((await other.post('graph_get', {})).sources, local.sources)
 })

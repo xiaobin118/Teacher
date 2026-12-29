@@ -26,14 +26,44 @@ export const graphCommands = {
   graph_save: strict({ revision: z.number().int().nonnegative(), nodes }),
 }
 
-const record = strict({ revision: z.number().int().positive(), value: strict({ nodes }) })
+export const sourceText = max => z.string().trim().min(1).max(max)
+  .regex(/^[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/)
+const source = strict({
+  id, title: sourceText(100), locator: sourceText(160).optional(),
+  quote: sourceText(180), line: z.int().min(1).max(250000),
+})
+// Provenance is kept outside planner declarations. Only a reviewed import may
+// attach it, and every citation must refer to exactly one existing node.
+const graph = strict({ nodes, sources: z.array(source).min(1).max(200).optional() }).refine(value => {
+  if (!value.sources) return true
+  const available = new Set(value.nodes.map(n => n.id))
+  return value.sources.every(item => available.delete(item.id))
+})
+const record = strict({ revision: z.number().int().positive(), value: graph })
 
 function fail(code) { throw Object.assign(new Error(code), { code }) }
 
 function decode(saved) {
   const result = record.safeParse(saved)
   if (!result.success) fail('corrupt')
-  return { revision: result.data.revision, nodes: result.data.value.nodes }
+  return { revision: result.data.revision, ...result.data.value }
+}
+
+export function saveGraph(store, revision, nodes, sources) {
+  if (!store.writeResource) fail('unsupported')
+  const value = graph.safeParse(sources?.length ? { nodes, sources } : { nodes })
+  if (!value.success) fail('invalid')
+  return decode(store.writeResource('graph', revision, value.data))
+}
+
+function retainedSources(current, nodes) {
+  if (!current.sources) return []
+  const signature = node => JSON.stringify([
+    node.label?.trim(), [...new Set(node.prerequisites)].sort(),
+  ])
+  const before = new Map(current.nodes.map(n => [n.id, signature(n)]))
+  const unchanged = new Set(nodes.filter(n => before.get(n.id) === signature(n)).map(n => n.id))
+  return current.sources.filter(source => unchanged.has(source.id))
 }
 
 export function runGraph(store, command, args) {
@@ -48,7 +78,6 @@ export function runGraph(store, command, args) {
     const { goalId, startId } = parsed.data
     return { revision: current.revision, goalId, ...projectGraph(current.nodes, goalId, startId) }
   }
-  if (!store.writeResource) fail('unsupported')
   if (parsed.data.revision !== current.revision) fail('conflict')
-  return decode(store.writeResource('graph', parsed.data.revision, { nodes: parsed.data.nodes }))
+  return saveGraph(store, current.revision, parsed.data.nodes, retainedSources(current, parsed.data.nodes))
 }

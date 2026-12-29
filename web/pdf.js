@@ -1,0 +1,68 @@
+const maxBytes = 16 * 1024 * 1024
+const maxPages = 200
+const maxChars = 250000
+
+async function readPages(document) {
+  if (document.numPages > maxPages) throw new Error('capacity')
+  let text = ''
+  for (let i = 1; i <= document.numPages; i++) {
+    const page = await document.getPage(i)
+    const reader = page.streamTextContent().getReader()
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      for (const item of value.items) {
+        if (typeof item.str !== 'string') continue
+        text += item.str
+        if (item.hasEOL) text += '\n'
+        if (text.length > maxChars) throw new Error('capacity')
+      }
+    }
+    page.cleanup()
+    if (i < document.numPages) text += '\n'
+  }
+  if (text.length > maxChars) throw new Error('capacity')
+  if (!text.trim()) throw new Error('empty')
+  return text.trim()
+}
+
+// Parse only the selected bytes in a dedicated local worker. Owning its port
+// lets the timeout terminate even a parser that cannot acknowledge destroy().
+export async function extractPdf(file) {
+  if (!file?.size) throw new Error('invalid')
+  if (file.size > maxBytes) throw new Error('capacity')
+  let timer, port, worker, expired = false
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      expired = true
+      reject(new Error('timeout'))
+    }, 20000)
+  })
+  async function parse() {
+    const data = new Uint8Array(await file.arrayBuffer())
+    if (data.length !== file.size || !new TextDecoder().decode(data.subarray(0, 1024)).includes('%PDF-')) {
+      throw new Error('invalid')
+    }
+    const { getDocument, PDFWorker } = await import('/pdfjs/pdf.mjs')
+    if (expired) return
+    port = new Worker('/pdfjs/pdf.worker.mjs', { type: 'module' })
+    worker = PDFWorker.create({ port })
+    const task = getDocument({
+      data, worker, isEvalSupported: false, enableXfa: false, useWasm: false,
+      useWorkerFetch: false, disableAutoFetch: true, disableRange: true, disableStream: true,
+      disableFontFace: true, verbosity: 0,
+    })
+    try {
+      return await readPages(await task.promise)
+    } finally {
+      await task.destroy()
+    }
+  }
+  try {
+    return await Promise.race([parse(), deadline])
+  } finally {
+    clearTimeout(timer)
+    worker?.destroy()
+    port?.terminate()
+  }
+}

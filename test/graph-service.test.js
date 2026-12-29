@@ -113,3 +113,32 @@ test('shared graph survives restart without creating courses or losing another w
   assert.deepEqual(runGraph(createDesktopStore(root), 'graph_get', {}), { revision: 2, nodes: updated })
   assert.deepEqual(a.list(), [])
 })
+
+test('graph edits preserve citations only for unchanged nodes, independent of ordering', () => {
+  const base = [...nodes, { id: 'end', prerequisites: ['math.grad', 'ml.gd'] }]
+  const sources = base.map(({ id }) => ({ id, title: 'Book', quote: id, line: 1 }))
+  let current = { revision: 1, value: { nodes: base, sources } }
+  const store = {
+    readResource: () => current,
+    writeResource: (key, revision, value) => {
+      assert.equal(key, 'graph')
+      assert.equal(revision, current.revision)
+      return current = { revision: revision + 1, value }
+    },
+  }
+  const update = [{ id: 'end', prerequisites: ['ml.gd', 'math.grad'] },
+    { ...nodes[0], label: 'New' }, nodes[1], { id: 'extra' }]
+  assert.throws(() => runGraph(store, 'graph_save', { revision: 1, nodes: update, sources }), { code: 'invalid' })
+  const saved = runGraph(store, 'graph_save', { revision: 1, nodes: update })
+  assert.deepEqual(saved, { revision: 2, nodes: update, sources: sources.slice(1) })
+  assert.deepEqual(runGraph(store, 'graph_save', { revision: 2, nodes: [] }), { revision: 3, nodes: [] })
+})
+
+test('malformed, duplicate and detached source records cannot silently enter the graph', () => {
+  const item = { id: 'ml.gd', title: 'Book', quote: 'Gradient', line: 1 }
+  for (const sources of [[], [item, item], [{ ...item, id: 'other' }], [{ ...item, quote: '' }],
+    [{ ...item, line: 0 }], [{ ...item, content: 'private' }]]) {
+    const store = { readResource: () => ({ revision: 1, value: { nodes, sources } }) }
+    assert.throws(() => runGraph(store, 'graph_get', {}), { code: 'corrupt' })
+  }
+})

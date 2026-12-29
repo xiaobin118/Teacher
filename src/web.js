@@ -3,22 +3,27 @@ import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { parseJson } from './parse-json.js'
 import { publicError } from './service.js'
+import { addPdfAssets } from './pdf-assets.js'
 
 const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
+  '/materials.js', '/materials.css',
   '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
 assets.set('/', assets.get('/index.html'))
+addPdfAssets(assets)
 const routes = new Map([
+  'material_preview', 'material_apply',
   'list', 'dashboard', 'review_queue', 'open', 'step', 'start', 'context', 'signal', 'graph_get', 'graph_save',
   'quiz_list', 'quiz_open', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
 ].map(name => ['/api/' + name, name]))
-const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 async function input(req, command) {
-  const limit = ['experiment_save', 'graph_save'].includes(command) ? 1024 * 1024 : 65536
+  const limit = command.startsWith('material_') ? 2 * 1024 * 1024
+    : ['experiment_save', 'graph_save'].includes(command) ? 1024 * 1024 : 65536
   const chunks = []
   let size = 0
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
@@ -48,7 +53,7 @@ export async function startWorkspace(run) {
     try {
       const file = assets.get(req.url)
       if (req.method === 'GET' && file) {
-        const type = file.pathname.endsWith('.js') ? 'text/javascript' :
+        const type = /\.m?js$/.test(file.pathname) ? 'text/javascript' :
           file.pathname.endsWith('.css') ? 'text/css' : 'text/html'
         const data = await readFile(file)
         return res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(data)

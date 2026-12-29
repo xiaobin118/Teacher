@@ -2,6 +2,8 @@ import { mountGraph } from './graph.js'
 import { catalog } from './catalog.js'
 import { initOutline } from './outline.js'
 import { openRecall } from './recall.js'
+import { openMaterials } from './materials.js'
+import { extractPdf } from './pdf.js'
 import { parseJson } from '../src/parse-json.js'
 import { planPath } from '../src/core/path.js'
 
@@ -112,6 +114,20 @@ export function initGraph({ request, onLearn, onTransfer, example }) {
   edit.before(toolbar)
   toolbar.append(edit)
   const refresh = byId('graph-refresh')
+  const materials = document.createElement('button')
+  materials.id = 'materials-open'
+  materials.className = 'plain'
+  materials.textContent = '导入教材'
+  materials.onclick = () => {
+    ticket++
+    refresh.disabled = false
+    openMaterials({ request, extractPdf, onSaved(data) {
+      ticket++
+      render(data)
+      release?.select(data.sources.at(-1).id)
+    } })
+  }
+  toolbar.prepend(materials)
   const panel = document.createElement('section')
   panel.className = 'tg-compare'
   panel.hidden = true
@@ -175,7 +191,7 @@ export function initGraph({ request, onLearn, onTransfer, example }) {
       onRecall,
       nodes: catalog.nodes, catalog, initialGoal, onSelect: breadcrumb,
       onLearn: (id, label) => onLearn(id, label, true),
-    } : { nodes, onLearn, onRecall })
+    } : { nodes, onLearn, onRecall, sources: snapshot.sources })
     updateReview()
   }
 
