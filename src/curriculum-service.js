@@ -10,6 +10,7 @@ import { runGraph } from './graph-service.js'
 import { dimensions } from './core/dimensions.js'
 import { decide, personalOrder } from './core/advisor.js'
 import { reasoningFocus } from './reasoning-service.js'
+import { evaluateLearning } from './core/evaluation.js'
 import { readEvidence } from './quiz-service.js'
 
 const owner = { courseId, sessionId }
@@ -22,6 +23,7 @@ const supplement = { unitId, label: sourceTitle, url: publicUrl }
 const state = z.strictObject({ ...owner, track, changes: z.record(unitId, z.strictObject(flags)),
   supplements: z.array(z.strictObject(supplement)).max(200).default([]) })
 export const curriculumCommands = {
+  curriculum_evaluation: z.strictObject(reader),
   learner_profile: z.strictObject({ ...reader, unitId }),
   curriculum_map: z.strictObject({ ...reader, unitId }),
   curriculum_suggest: z.strictObject({ ...owner, label: sourceTitle }),
@@ -141,6 +143,10 @@ export function runCurriculum(store, command, input, now = Date.now) {
     return cached = { nodes, events, time, counts: dimensions(events, nodes, time) }
   }
   const view = present(data, key, snapshot)
+  if (command === 'curriculum_evaluation') {
+    const { nodes, events, time } = snapshot()
+    return evaluateLearning(events, nodes, time, view.units.map(unit => unit.topic))
+  }
   if (command === 'curriculum_suggest') return { suggestions: suggestUnits(args.label, view.units) }
   if (command === 'curriculum_open' || command === 'curriculum_apply') {
     if (args.page) {

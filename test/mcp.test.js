@@ -37,7 +37,8 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const first = await connect()
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
-    ['context', 'curriculum_map', 'curriculum_open', 'curriculum_unit', 'daily_plan', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
+    ['context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_unit', 'daily_plan',
+      'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
       'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
@@ -83,6 +84,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const profile = await call(first, 'learner_profile', { courseId, unitId: 'u1' })
   assert.equal(profile.evidence, null)
   assert.equal(profile.topic, page.topic)
+  assert.equal((await call(first, 'curriculum_evaluation', { courseId })).comparable, 0)
   const question = { topic: page.topic, question: 'What happens?', answer: 'private response' }
   const scope = { courseId, sessionId: start.sessionId, topic: page.topic }
   await local('reasoning_submit', { ...question, revision: 0, share: false })
