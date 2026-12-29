@@ -4,8 +4,9 @@ import { materialCommands, runMaterial } from './material-service.js'
 import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
 import { reviewQueue } from './core/review.js'
 import { transferPlan } from './core/transfer.js'
+import { summarizeAttempts } from './core/outcomes.js'
 import { experimentCommands, runExperiment } from './experiment-service.js'
-import { teachingCommands, runTeaching } from './teaching.js'
+import { teachingCommands, runTeaching, briefContext } from './teaching.js'
 import * as core from './core/index.js'
 
 const strict = shape => z.strictObject(shape, { error: 'invalid' })
@@ -30,6 +31,7 @@ export const commands = {
   dashboard: strict({}),
   review_queue: strict({}),
   transfer_plan: strict({ topic: id }),
+  outcomes: strict({ courseId: courseId.optional() }),
   open: strict({ courseId, language }),
   start: strict({ courseId, goal: z.string().trim().min(1).max(240),
     topics: z.array(id).max(3).optional(), language }),
@@ -82,6 +84,25 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
       return store.archive(args.courseId, args.sessionId, args.revision)
     }
     if (command === 'list') return store.list()
+    if (command === 'outcomes') {
+      if (!store.readResource) fail('unsupported')
+      const courses = (await store.list()).map(row => row.courseId)
+      if (args.courseId && !courses.includes(args.courseId)) fail('not_found')
+      const events = readEvidence(store)
+      const time = now()
+      const { nodes } = runGraph(store, 'graph_get', {})
+      const stats = summarizeAttempts(events, nodes, time, args.courseId)
+      // Measure a single snapshot instead of rereading the bank for every course.
+      const sample = args.courseId ?? events.find(e => e.timestamp <= time)?.courseId ?? courses[0]
+      const context = { measuredCourses: 0, fullBytes: 0, briefBytes: 0 }
+      if (sample) {
+        const full = await run('context', { courseId: sample })
+        const bytes = state => new TextEncoder().encode(JSON.stringify(state)).length
+        Object.assign(context, { measuredCourses: 1, courseId: sample,
+          fullBytes: bytes(full), briefBytes: bytes(briefContext(full)) })
+      }
+      return { courses, ...stats, context }
+    }
     if (command === 'transfer_plan') {
       const { nodes } = runGraph(store, 'graph_get', {})
       return transferPlan(nodes, readEvidence(store), args.topic, now())

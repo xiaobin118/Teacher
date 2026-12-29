@@ -7,7 +7,7 @@
 1. 在工作台开课，填入学习目标和稳定的知识点 ID。也可以从已保存图谱选中一个节点进入课程。
 2. 在课程的「学习反馈」选择「设计实验」「出一组题」或其他需求。此操作只在本机记录请求类型，不触发付费推理。将生成的提示发到 Codex 或 Claude Code。实验室也能生成包含自定义实验需求的提示。
 3. 助手使用 teacher_context 读取课程当前步骤、请求、相关先修、Quiz 摘要和实验活动。它可以调用 teacher_experiment_save 或 teacher_quiz_save 保存新材料。新材料会满足当前课程的同类请求。
-4. 助手重新读取 teacher_context，将最新 courseId、sessionId、revision 和 evidence 原样传给 teacher_teach，另传 message 与 question。课程页显示讲解和一个问题。当前页有请求时会短暂检查本机更新，回到窗口或点击「刷新课程」也可看到反馈。助手不会在浏览器后台持续运行。
+4. 助手重新读取 teacher_context，将最新 courseId、sessionId、revision 和 evidence 原样传给 teacher_teach，另传 message 与 question。同一步骤保存后可用 brief=true 精简刷新。如 sessionId 或 revision 变化，先重新读取完整上下文。课程页显示讲解和一个问题。当前页有请求时会短暂检查本机更新，回到窗口或点击「刷新课程」也可看到反馈。助手不会在浏览器后台持续运行。
 5. 练习交卷、错题重练或主动回传实验观测次数，再回到课程查看建议。回到对话中说「重新读取这门课的 teacher_context，基于刚才的结果引导下一步」。原始答案、选项和实验预测不会被这一查询传给助手。
 
 ```mermaid

@@ -1,0 +1,67 @@
+.outcomes {
+  container-type:inline-size;
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+.outcomes h2 { font-size:17px; letter-spacing:-.2px }
+.outcomes p,.outcome-rate span { font-size:13px; line-height:1.7; color:var(--muted) }
+.outcome-tools { display:flex; flex-wrap:wrap; align-items:center; margin-bottom:18px; gap:10px }
+.outcome-tools select {
+  max-width:min(290px,100%); min-width:0; padding:8px 12px; border-radius:8px; border:1px solid #dddde2;
+  background:white; box-shadow:var(--shadow)
+}
+.outcome-tools p { margin-left:auto }
+.outcomes .outcome-error { background:#fff1e8; border-radius:10px; padding:14px 16px; color:#92370d }
+.outcome-empty { margin-bottom:16px; padding:16px 20px; border:1px dashed #d9d4eb; background:#faf9fe; border-radius:12px }
+.outcome-empty p { margin-top:4px }
+.outcome-grid { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr); gap:16px; margin-bottom:18px }
+.outcome-grid section { padding:clamp(16px,2.4cqw,26px); border-radius:14px; border:1px solid var(--line); box-shadow:var(--shadow) }
+.outcome-grid table { border-collapse:collapse; width:100%; margin:10px 0 16px; text-align:right }
+.outcome-grid th,.outcome-grid td { font-weight:500; padding:11px 0; border-bottom:1px solid var(--line) }
+.outcome-grid th:first-child { text-align:left }
+.outcome-grid thead th { color:var(--muted); font-size:12px; font-weight:500 }
+.outcome-grid td:last-child { width:47% }
+.outcome-rate { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-left:24px }
+.outcome-rate b { min-width:54px; font-weight:600; color:#5443ab }
+.outcome-grid progress {
+  width:100%; min-width:0; height:8px; appearance:none; border:none; border-radius:10px; overflow:hidden;
+  background:#f0eff6; color:#8c78de;
+}
+.outcome-grid progress::-webkit-progress-bar { background:#f0eff6 }
+.outcome-grid progress::-webkit-progress-value { background:currentColor; border-radius:10px }
+.outcome-grid progress::-moz-progress-bar { background:currentColor; border-radius:10px }
+.outcome-grid .outcome-coverage {
+  display:flex; flex-direction:column; gap:12px; border-color:#d7eae3; background:linear-gradient(135deg,#f3fbf8,#fbfdfc)
+}
+.outcome-coverage b { text-align:center; color:#146552 }
+.outcome-coverage p { color:#49665f }
+.outcome-ring { width:135px; aspect-ratio:1; position:relative; display:grid; place-items:center; margin:auto }
+.outcome-ring svg { width:100%; position:absolute; inset:0; fill:none; stroke:#e1eee9; stroke-width:8px }
+.outcome-ring circle:last-child { stroke:#399880 }
+.outcome-ring strong { font-size:25px; color:#145a4a; letter-spacing:-.5px }
+.outcome-exclusions dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 26px; margin:10px 0 16px }
+.outcome-exclusions dl div { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--line) }
+.outcome-exclusions dt { color:#50515b; font-size:13px }
+.outcome-exclusions dd { margin:0; font-weight:600 }
+.outcome-context h2 + p { margin-top:10px }
+.outcome-context div { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin:20px 0 }
+.outcome-context div:first-of-type progress { color:#9395a3 }
+@container (max-width:830px) {
+  .outcome-grid { grid-template-columns:minmax(0,1fr); gap:12px }
+  .outcome-grid .outcome-coverage { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px 20px }
+  .outcome-ring { grid-column:1; grid-row:1/4; width:112px }
+  .outcome-coverage b { text-align:left }
+}
+@container (max-width:500px) {
+  .outcome-tools select { flex:1; max-width:none }
+  .outcome-tools p { width:100% }
+  .outcome-grid table { font-size:13px }
+  .outcome-grid td:last-child { width:31% }
+  .outcome-rate { padding:0 }
+  .outcome-rate progress { display:none }
+  .outcome-grid .outcome-coverage { grid-template-columns:auto minmax(0,1fr); gap:6px 14px }
+  .outcome-ring { width:84px; grid-row:1/3 }
+  .outcome-ring strong { font-size:17px }
+  .outcome-coverage p { grid-column:1/-1 }
+  .outcome-exclusions dl { grid-template-columns:minmax(0,1fr) }
+}

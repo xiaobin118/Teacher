@@ -43,6 +43,37 @@ function fixture(initial = null) {
   return { store, sessions, save, submit, read: () => readEvidence(store) }
 }
 
+test('local outcomes use prior courses and recheck current edges across restarts', async t => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-report-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  let clock = now
+  const restart = () => createTeacher(createDesktopStore(root), { now: () => clock })
+  let run = restart()
+  assert.equal((await run('outcomes', {})).context.measuredCourses, 0)
+  await assert.rejects(run('outcomes', { courseId: 'ghost' }), { code: 'not_found' })
+  for (const courseId of ['csapp', 'os']) await run('start', { courseId, goal: 'Memory' })
+  const graph = await run('graph_save', { revision: 0, nodes: [
+    { id: 'cache' }, { id: 'tlb', prerequisites: ['cache'] },
+  ] })
+  async function submit(courseId, quizId, fields) {
+    const { revision } = await run('quiz_save', { courseId, quizId, title: 'Memory',
+      questions: [{ ...quiz.questions[0], familyId: quizId, prompt: quizId, ...fields }] })
+    await run('quiz_submit', { quizId, revision, answers: [[0]], assistance: [false] })
+  }
+  await submit('csapp', 'locality', {})
+  clock += day
+  await submit('os', 'translation', { knowledgeId: 'tlb', role: 'transfer', sourceTopic: 'cache' })
+  clock += 6 * day
+  run = restart()
+  assert.equal((await run('transfer_plan', { topic: 'cache' })).ready, true)
+  await submit('csapp', 'lines', { role: 'retention' })
+  const stats = await run('outcomes', { courseId: 'os' })
+  assert.deepEqual(stats.metrics.transfer, { total: 1, correct: 1 })
+  assert.deepEqual((await run('outcomes', {})).coverage, { eligible: 1, checked: 1 })
+  await run('graph_save', { revision: graph.revision, nodes: [{ id: 'cache' }, { id: 'tlb' }] })
+  assert.equal((await run('outcomes', { courseId: 'os' })).excluded.unlinked, 1)
+})
+
 test('invalid clock and impossible retry metadata cannot create independent evidence', () => {
   const { store, save, submit, read } = fixture()
   save()

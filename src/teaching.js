@@ -18,7 +18,8 @@ const entry = strict({ ...version, request: request.nullable(), baseline: z.int(
 const library = z.array(entry).max(32).refine(rows => new Set(rows.map(r => r.courseId)).size === rows.length)
 
 export const teachingCommands = {
-  context: strict({ courseId, language: z.enum(['zh', 'en']).optional() }),
+  context: strict({ courseId, language: z.enum(['zh', 'en']).optional(),
+    brief: z.boolean().optional().describe('Refresh after a save in the same lesson. Omits goal, prompt and actions. Fetch full context if session or lesson revision changed.') }),
   teach: strict({ ...version, evidence, ...card }),
   signal: strict({ ...version, evidence, request }),
 }
@@ -53,6 +54,10 @@ function suggest(lesson, quiz, experiment, nodes, pending, rank) {
   if (experiment?.latest && !experiment.latest.complete) return { action: 'experiment', reason: 'unfinished' }
   if (!['verify', 'respond', 'review', 'summarize'].includes(lesson.step) && (quiz?.next === 'transfer' || experiment?.latest?.complete)) return { action: 'verify', reason: 'transfer' }
   return null
+}
+
+export function briefContext({ goal, prompt, actions, ...state }) {
+  return state
 }
 
 export function runTeaching(store, name, args, lesson, now = Date.now) {
@@ -99,8 +104,9 @@ export function runTeaching(store, name, args, lesson, now = Date.now) {
   })
   const events = readEvidence(view, courseId)
   const time = now()
-  return { ...lesson, ...(previousQuestion ? { previousQuestion } : {}), evidence: token, quiz, experiment, related, request, card: current?.card ?? null,
+  const context = { ...lesson, ...(previousQuestion ? { previousQuestion } : {}), evidence: token, quiz, experiment, related, request, card: current?.card ?? null,
     diagnosis: diagnose(events, time),
     suggestion: suggest(lesson, quiz, experiment, nodes, request,
       parents => rankParents(parents, events, time)) }
+  return args.brief ? briefContext(context) : context
 }

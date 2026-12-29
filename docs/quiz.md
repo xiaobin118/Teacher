@@ -18,7 +18,11 @@
       "options": ["必然", "未必"],
       "correct": [1],
       "explanation": "TLB 只缓存部分映射。页表仍可能包含有效映射。",
-      "knowledgeId": "os.tlb"
+      "knowledgeId": "os.tlb",
+      "familyId": "tlb.miss-vs-fault",
+      "role": "practice",
+      "misconceptionId": "miss.implies.fault",
+      "hints": ["先区分缓存里找不到条目和物理内存里找不到页。"]
     },
     {
       "type": "multiple",
@@ -26,7 +30,9 @@
       "options": ["分页", "路径压缩", "页面置换"],
       "correct": [0, 2],
       "explanation": "分页以页为单位管理地址映射，页面置换决定回收哪些页框。",
-      "knowledgeId": "os.vm"
+      "knowledgeId": "os.vm",
+      "familyId": "vm.mechanisms",
+      "role": "practice"
     }
   ]
 }

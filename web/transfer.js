@@ -12,7 +12,8 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
     <label hidden>个人知识点 ID<input name="topic" maxlength="80" placeholder="例如 os.tlb"></label>
     <label hidden>验证方式<select name="mode"><option value="near">同一知识点 · 更换情境</option>
       <option value="transfer" disabled>后续知识点 · 跨节点应用</option>
-      <option value="retention" disabled>七天后 · 延迟复测</option></select></label>
+      <option value="retention" disabled>七天后 · 延迟复测</option>
+      <option value="practice">首次练习 · 建立起点</option></select></label>
     <label hidden data-target>目标知识点<select name="target"></select></label>
     <small data-plan hidden></small>
     <small hidden>发送给已接入的助手前，请核对下方内容。不会附带回忆原文。生成后到题库完成首答。</small>
@@ -27,12 +28,12 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
   const mode = find('[name=mode]'), target = find('[name=target]'), plan = find('[data-plan]')
   let context, read = 0
   if (debug) mode.add(new Option('读码调试 · 新案例', 'debug'))
-  const initial = debug ? 'debug' : 'near'
+  const initial = debug ? 'debug' : 'practice'
   async function refresh() {
     const ticket = ++read
     context = null
     mode.value = initial
-    mode.options[1].disabled = mode.options[2].disabled = true
+    mode.options[0].disabled = mode.options[1].disabled = mode.options[2].disabled = true
     target.replaceChildren()
     update()
     if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(id.value)) return
@@ -41,11 +42,14 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
       if (!dialog.open || ticket !== read) return
       context = result
       for (const node of context.targets) target.add(new Option(node.label + ' · ' + node.id, node.id))
-      mode.options[1].disabled = !context.targets.length
+      const hasBaseline = context.dueAt !== null
+      mode.options[0].disabled = !hasBaseline
+      mode.options[1].disabled = !hasBaseline || !context.targets.length
+      if (!debug && hasBaseline) mode.value = 'near'
       mode.options[2].disabled = !context.ready
       update()
     } catch {
-      if (ticket === read) plan.textContent = '暂时无法读取个人图谱或练习记录，可继续同一知识点的练习。'
+      if (ticket === read) plan.textContent = '暂时无法读取个人图谱或练习记录，可继续基础练习。'
     }
   }
   dialog.onclose = () => dialog.remove()
@@ -67,7 +71,7 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
     find('[data-target]').hidden = role !== 'transfer'
     copy.disabled = open.disabled || !/^[a-z0-9][a-z0-9._-]{0,79}$/.test(id.value) ||
       (role === 'transfer' && !child) || (role === 'retention' && !context?.ready)
-    const timing = !context?.dueAt ? '需先完成一次练习，才能安排七天复测。'
+    const timing = !context?.dueAt ? '先交一次练习，再发起变式、迁移或七天复测。'
       : context.ready ? '已距上次提交至少七天。' : '可复测时间 · ' + new Date(context.dueAt).toLocaleString('zh-CN')
     plan.textContent = !context ? '' : child
       ? '除当前分支外还需核对 ' + child.other.length + ' 个先修。' + child.other.slice(0, 6).join('、') + (child.other.length > 6 ? '…' : '')
@@ -104,7 +108,7 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
       read++
       context = null
       mode.value = initial
-      mode.options[1].disabled = mode.options[2].disabled = true
+      mode.options[0].disabled = mode.options[1].disabled = mode.options[2].disabled = true
       update()
     }
     id.onchange = refresh

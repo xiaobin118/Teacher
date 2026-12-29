@@ -62,8 +62,9 @@ try {
   for (const width of [1320, 960, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 })
     if (width === 768) await page.emulateMedia({ reducedMotion: 'reduce' })
-    for (const tab of ['home', 'map', 'quiz', 'review', 'debug', 'lab']) {
+    for (const tab of ['home', 'map', 'quiz', 'review', 'debug', 'outcomes', 'lab']) {
       await navigate(tab)
+      if (tab === 'outcomes') await page.waitForSelector('.outcome-empty')
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, tab + ' at ' + width)
       if (width === 1320 && tab === 'map') {
         await page.waitForFunction(() => {
@@ -127,6 +128,7 @@ try {
   assert.equal(await page.inputValue('#transfer input'), '')
   assert.equal(await page.isDisabled('#transfer [data-copy]'), true)
   await page.fill('#transfer input', 'os.tlb')
+  assert.match(await page.inputValue('#transfer textarea'), /"role":"practice"/)
   assert.match(await page.inputValue('#transfer textarea'), /teacher_quiz_save/)
   assert.doesNotMatch(await page.inputValue('#transfer textarea'), /PRIVATE NOTES/)
   await page.keyboard.press('Escape')
@@ -259,6 +261,7 @@ try {
   await page.waitForSelector('#transfer input')
   assert.equal(await page.inputValue('#transfer input'), 'os.tlb')
   await page.waitForSelector('#transfer [name=mode] option[value=transfer]:enabled', { state: 'attached' })
+  assert.equal(await page.inputValue('#transfer [name=mode]'), 'near')
   await page.selectOption('#transfer [name=mode]', 'transfer')
   assert.match(await page.inputValue('#transfer textarea'), /os.shootdown/)
   assert.match(await page.textContent('#transfer [data-plan]'), /os.page/)
@@ -374,8 +377,18 @@ try {
   assert.match(await page.inputValue('#transfer textarea'), /"scenario":/)
   assert.doesNotMatch(await page.inputValue('#transfer textarea'), /全是负数时初始值过大/)
   await page.keyboard.press('Escape')
+  await navigate('outcomes')
+  await page.waitForSelector('[data-outcome-metric=practice]:has-text("0 / 1")')
+  assert.match(await page.textContent('[data-outcome-metric=retention]'), /暂无数据/)
+  await page.selectOption('[data-outcome-course]', 'csapp')
+  await page.waitForSelector('.outcome-empty')
+  await page.selectOption('[data-outcome-course]', 'smoke')
+  await page.waitForSelector('.outcome-context:has-text("smoke")')
+  await page.click('[data-outcome-refresh]')
+  await page.waitForSelector('.outcome-coverage')
+  if (process.env.TEACHER_PREVIEW) await page.screenshot({ path: join(process.env.TEACHER_PREVIEW, 'teacher-outcomes.png'), fullPage: true })
   assert.deepEqual(errors, [])
-  console.log('Passed navigation, responsive layouts, keyboard, graph persistence, lesson sync, experiments, quiz retries and restart')
+  console.log('Passed responsive navigation, graph persistence, lesson sync, experiments, quizzes, diagnosis, transfer, debugging, outcomes and restart')
 } finally {
   server.close()
   await browser?.close()

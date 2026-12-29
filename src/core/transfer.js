@@ -8,11 +8,12 @@ const valid = (e, now) => Number.isSafeInteger(e.timestamp) && e.timestamp >= 0 
 export function transferPlan(nodes, events, topic, now) {
   const source = nodes.find(node => node.id === topic)
   const targets = []
+  let known
   for (const node of nodes) {
     if (!node.prerequisites?.includes(topic)) continue
     const route = planPath(nodes, node.id, topic)
     if (route.status !== 'ok') continue
-    const known = new Set(planPath(nodes, topic).order)
+    known ??= new Set(planPath(nodes, topic).order)
     const other = route.order.filter(id => id !== node.id && !known.has(id))
     targets.push({ id: node.id, label: node.label || node.id, other })
   }

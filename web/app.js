@@ -3,12 +3,13 @@ import { openTransfer } from './transfer.js'
 import { mountReview } from './review.js'
 import { mountQuiz } from './quiz.js'
 import { mountDebug } from './debug.js'
+import { mountOutcomes } from './outcomes.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
 
 const byId = id => document.getElementById(id)
 const pages = { home: '学习工作台', map: '知识图谱', quiz: 'Quiz 练习', lab: '实验室',
-  lesson: '课程学习', review: '复习计划', debug: '读码调试' }
+  lesson: '课程学习', review: '复习计划', debug: '读码调试', outcomes: '学习成效' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
 const labels = {
   ask: '提问', explain: '讲解', example: '举例', counterexample: '反例', selfExplain: '自己解释',
@@ -42,7 +43,7 @@ function transfer(topic, label, reference, courseId = course?.courseId, debug = 
   })
 }
 let course = null, releaseCoach, releaseQuiz, releaseLab, releaseReview
-let labSession, quizSession
+let labSession, quizSession, releaseOutcomes
 let sequence = 0
 let pending = false
 
@@ -104,6 +105,8 @@ async function task(name, data, show, form) {
 function select(page) {
   releaseReview?.()
   releaseReview = null
+  releaseOutcomes?.()
+  releaseOutcomes = null
   sequence++
   releaseCoach?.()
   releaseCoach = null
@@ -128,6 +131,7 @@ function navigate(page) {
   select(page)
   if (page === 'home') task('dashboard', {}, showCourses)
   if (page === 'map') graph.show()
+  if (page === 'outcomes') releaseOutcomes = mountOutcomes(byId('outcomes'), { request })
   if (page === 'review') releaseReview = mountReview(byId('review'), {
     request, onLearn: openCourse,
     onMap(id) { select('map'); graph.show(id) },

@@ -108,7 +108,7 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
     handoff.hidden = !data.request
     if (data.request) {
       const prompt = '请调用 teacher_context 读取课程 ' + courseId + ' 的当前请求（' + intents[data.request] +
-        '），按请求生成内容并用对应工具保存，再读一次 teacher_context，用新版本调用 teacher_teach 把简短指导和一个问题发回课程。'
+        '），按请求生成内容并用对应工具保存，再用 brief=true 刷新 teacher_context。若会话或课程版本变更，重读完整上下文。用新版本调用 teacher_teach 把简短指导和一个问题发回课程。'
       const diagnostic = !hypothesis ? '' : data.request === 'quiz'
         ? ' 把 diagnosis 第一项当作待证伪的假设。用不同题族区分可能原因，先让学生预测，不给答案。'
         : data.request === 'example' ? ' 针对 diagnosis 第一项给一个对比例子和反例，提出独立验证问题，勿断言错因。' : ''
