@@ -8,6 +8,8 @@ import { classifyMaterial, suggestUnits } from './core/materials.js'
 import { planPath } from './core/path.js'
 import { runGraph } from './graph-service.js'
 import { dimensions } from './core/dimensions.js'
+import { decide, personalOrder } from './core/advisor.js'
+import { reasoningFocus } from './reasoning-service.js'
 import { readEvidence } from './quiz-service.js'
 
 const owner = { courseId, sessionId }
@@ -86,7 +88,7 @@ function crossCourse(store, owner, unit) {
   return { topic: unit.topic, status, order, blocked, matches: matches.slice(0, 40), total: matches.length }
 }
 
-function present(data, key) {
+function present(data, key, snapshot) {
   const { source, outline, progress, revision } = data
   const units = numbered(outline.units).map(unit => ({
     ...unit, topic: 'unit.' + key.slice(0, 20) + '.' + unit.id,
@@ -97,12 +99,9 @@ function present(data, key) {
     if (!target) fail('corrupt')
     target.links.push({ ...classify(link), personal: true })
   }
-  if (progress.track === 'personal') {
-    for (const u of units) u.reason = u.completed ? 'completed' : u.starred ? 'starred' : 'next'
-    units.sort((a, b) => Number(a.completed) - Number(b.completed) || Number(b.starred) - Number(a.starred))
-  }
+  const order = progress.track === 'personal' ? personalOrder(units, snapshot().nodes, snapshot().counts) : units
   return { courseId: source.courseId, sessionId: source.sessionId, title: source.title, digest: source.digest,
-    kind: outline.kind, url: outline.url, track: progress.track, revision, warnings: outline.warnings, units }
+    kind: outline.kind, url: outline.url, track: progress.track, revision, warnings: outline.warnings, units: order }
 }
 
 function excerpt(source, unit, offset = 0) {
@@ -133,7 +132,15 @@ export function runCurriculum(store, command, input, now = Date.now) {
     saveSource(store, context, title, content, outline)
   }
   const data = loadCurriculum(store, context)
-  const view = present(data, key)
+  let cached
+  function snapshot() {
+    if (cached) return cached
+    const { nodes } = runGraph(store, 'graph_get', {})
+    const events = readEvidence(store)
+    const time = now()
+    return cached = { nodes, events, time, counts: dimensions(events, nodes, time) }
+  }
+  const view = present(data, key, snapshot)
   if (command === 'curriculum_suggest') return { suggestions: suggestUnits(args.label, view.units) }
   if (command === 'curriculum_open' || command === 'curriculum_apply') {
     if (args.page) {
@@ -145,9 +152,10 @@ export function runCurriculum(store, command, input, now = Date.now) {
   const unit = view.units.find(u => u.id === args.unitId)
   if (command === 'learner_profile') {
     if (!unit) fail('not_found')
-    const { nodes } = runGraph(store, 'graph_get', {})
-    const counts = dimensions(readEvidence(store), nodes, now())
-    return { topic: unit.topic, evidence: counts.get(unit.topic) ?? null }
+    const { nodes, events, time, counts } = snapshot()
+    const focus = reasoningFocus(store, { ...owner, topic: unit.topic })
+    return { topic: unit.topic, evidence: counts.get(unit.topic) ?? null,
+      decision: decide(unit.topic, nodes, counts, events, time, focus) }
   }
   if (command === 'curriculum_map') {
     if (!unit) fail('not_found')
@@ -172,16 +180,17 @@ export function runCurriculum(store, command, input, now = Date.now) {
       list.splice(index, 1)
     }
     data.revision = store.writeResource(data.resource, data.revision, data.progress, owner).revision
-    return present(data, key)
+    return present(data, key, snapshot)
   }
   const changes = Object.fromEntries(Object.keys(flags).filter(k => args[k] !== undefined).map(k => [k, args[k]]))
   if (args.track) {
     if (args.unitId || Object.keys(changes).length) fail('invalid')
+    if (args.track === 'personal') snapshot()
     data.progress.track = args.track
   } else {
     if (!unit || !Object.keys(changes).length) fail('invalid')
     data.progress.changes[unit.id] = { ...data.progress.changes[unit.id], ...changes }
   }
   data.revision = store.writeResource(data.resource, data.revision, data.progress, owner).revision
-  return present(data, key)
+  return present(data, key, snapshot)
 }

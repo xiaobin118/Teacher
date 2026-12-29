@@ -94,6 +94,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   await call(first, 'reasoning_propose', { ...scope, id: pending.item.id, revision: pending.revision,
     hypothesis: 'May conflate miss with page fault', evidence: 'Always', suggestion: 'Test a present page' })
   await local('reasoning_review', { topic: page.topic, id: pending.item.id, revision: 3, action: 'accept' })
+  assert.equal((await call(first, 'learner_profile', { courseId, unitId: 'u1' })).decision.action, 'discuss')
   assert.deepEqual(await call(first, 'reasoning_pending', scope), { item: null })
   assert.doesNotMatch(JSON.stringify(await call(first, 'context', { courseId })), /private response|Always a fault/)
   const dashboard = await fetch(origin + '/api/dashboard', { method: 'POST',
