@@ -25,6 +25,9 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
+      - name: Check reader evidence and token budget
+        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
+        run: npm run bench:reader
       - name: Desktop and mobile workspace in Chrome
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         run: npm run test:ui

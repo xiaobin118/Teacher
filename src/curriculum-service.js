@@ -122,11 +122,16 @@ function present(data, key, snapshot) {
 
 function excerpt(source, unit, offset = 0) {
   const { line, endLine } = unit
-  const body = source.content.split('\n', endLine).slice(line - 1).join('\n')
+  const lines = source.content.split('\n', endLine)
+  const body = lines.slice(line - 1).join('\n')
   if (offset > body.length || /[\uDC00-\uDFFF]/.test(body.charAt(offset))) fail('invalid')
+  let pageStart = offset
+  for (let i = 0; i < line - 1; i++) pageStart += lines[i].length + 1
+  const pageLine = line + (body.slice(0, offset).match(/\n/g)?.length ?? 0)
   let end = Math.min(body.length, offset + 2400)
   if (/[\uDC00-\uDFFF]/.test(body.charAt(end))) end--
-  return { ...unit, digest: source.digest, offset, text: body.slice(offset, end), nextOffset: end < body.length ? end : null }
+  return { ...unit, digest: source.digest, offset, pageStart, pageLine,
+    text: body.slice(offset, end), nextOffset: end < body.length ? end : null }
 }
 
 export function runCurriculum(store, command, input, now = Date.now) {

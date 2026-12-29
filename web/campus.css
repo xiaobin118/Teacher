@@ -189,7 +189,8 @@ body:has(#campus:not([hidden])) .mast span:first-of-type { display:none }
 #campus .tutor-composer textarea.chat-preview { margin-top:8px; background:var(--base) }
 .reader-chat blockquote { margin:2px 32px 6px 6px; border-left:2px solid #999; color:var(--muted); padding-left:9px; max-height:88px; overflow:auto }
 .tutor-composer blockquote + button { position:absolute; right:10px; top:6px; font-size:16px }
-.chat-actions { margin-top:4px }
+.chat-actions { margin-top:4px; flex-wrap:wrap }
+#campus .chat-scope { width:auto; color:#333; font:inherit; font-size:12px; padding:4px 6px; min-height:28px; background:#f5f5f5; border:0; border-radius:6px; cursor:pointer }
 .chat-actions .ico { width:15px }
 .reader-chat .chat-send { margin-left:auto; justify-content:center; width:31px; height:31px; background:#161616; color:white; border-radius:50% }
 .reader-chat .chat-send:enabled:hover { color:white; background:#333 }
@@ -204,6 +205,12 @@ body:has(#campus:not([hidden])) .mast span:first-of-type { display:none }
 .chat-user { justify-self:end; background:#f2f2f2; border-radius:16px; padding:8px 14px; max-width:86%; min-width:0 }
 .chat-reply { min-width:0 }
 .chat-reply strong { display:block; margin-bottom:5px; font-size:13px }
+.chat-sources { margin-top:6px; font-size:13px; overflow-wrap:anywhere }
+.chat-sources summary,.chat-sources small { font-size:12px; color:var(--muted) }
+.chat-sources summary { width:fit-content; cursor:pointer; padding:2px 0 }
+.chat-sources summary:hover { color:var(--ink) }
+.chat-sources small { display:block; margin:8px 0 4px }
+.chat-sources blockquote { color:#333; margin:0 0 6px; padding-left:12px; border-color:#ddd; max-height:none }
 @container(max-width:570px) {
   #campus .tutor-composer textarea { font-size:16px }
   .chat-head { gap:4px 8px }

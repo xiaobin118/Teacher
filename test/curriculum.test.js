@@ -107,10 +107,16 @@ test('preview is read-only, accepted edition fixed, both tracks share progress a
   do {
     const page = await run('curriculum_unit', { ...owner, unitId: 'u1', offset })
     assert.ok(page.text.isWellFormed())
+    assert.equal(page.pageLine, offset ? 2 : 1)
+    assert.equal(page.pageStart, offset)
     text += page.text
     offset = page.nextOffset
   } while (offset !== null)
   assert.equal(text, '# First\n' + '💡'.repeat(2500))
+  const next = await run('curriculum_unit', { ...owner, unitId: 'u2' })
+  assert.equal(next.pageStart, text.length + 1)
+  assert.equal(next.pageLine, 3)
+  await assert.rejects(run('source_search', { ...owner, sessionId: 'new', query: 'First' }), { code: 'conflict' })
   await assert.rejects(run('curriculum_unit', { ...owner, unitId: 'u3' }), { code: 'not_found' })
   await assert.rejects(run('curriculum_open', { ...owner, sessionId: 'new' }), { code: 'conflict' })
 })

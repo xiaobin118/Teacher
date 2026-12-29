@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { publicAddress, siteTarget } from '../src/site-fetch.js'
 import { createDesktopStore } from '../src/adapters/desktop.js'
 import { createTeacher } from '../src/service.js'
+import { readerChat } from '../src/adapters/reader-chat.js'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,5 +34,19 @@ test('website preview freezes normalized rows with canonical anchors and never k
   assert.equal(page.links[0].url, 'https://course.edu/spring/a.pdf')
   assert.match(page.text, /TLB/)
   assert.doesNotMatch(page.text, /badCode|LRU/)
+  const chat = readerChat(run, { env: {} })
+  for (const [unitId, question, absent] of [['u1', 'LRU', 'TLB'], ['u2', 'TLB', 'LRU']]) {
+    const query = { courseId, sessionId, unitId, question, mode: 'local', history: [] }
+    assert.match((await chat.reply(query)).answer, /未匹配/)
+    const { sources } = await chat.reply({ ...query, scope: 'course' })
+    assert.equal(sources.length, 1)
+    assert.equal(sources[0].scope, 'course')
+    assert.ok(sources[0].text.includes(question))
+    assert.ok(!sources[0].text.includes(absent))
+    // The course title on line 1 belongs to the source but not to either unit.
+    const { line, endLine, text } = sources[0]
+    assert.equal(text, ['Systems', 'Memory', 'TLB Notes', 'Cache', 'LRU'].slice(line - 1, endLine).join('\n'))
+    assert.equal(endLine, unitId === 'u1' ? 5 : 3)
+  }
   await assert.rejects(run('curriculum_preview', { ...fields, url: 'file:///x' }), { code: 'invalid' })
 })

@@ -11,7 +11,7 @@ export const sourceTitle = z.string().trim().min(1).max(160)
 export const sourceText = z.string().max(3000000).refine(text => text.trim() && text.isWellFormed() && !text.includes('\0'))
 export const sourceCommands = {
   source_save: z.strictObject({ courseId, sessionId, title: sourceTitle, content: sourceText, reviewed: z.literal(true) }),
-  source_search: z.strictObject({ courseId, query: z.string().trim().min(1).max(160),
+  source_search: z.strictObject({ courseId, sessionId: sessionId.optional(), query: z.string().trim().min(1).max(160),
     limit: z.int().min(1).max(6).optional(), maxChars: z.int().min(80).max(6000).optional() }),
 }
 
