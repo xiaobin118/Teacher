@@ -1,2 +1,79 @@
 # Teacher
-A teacher plugin for deepseek, claude code, codex... agent  harness
+
+在 Codex、ChatGPT Desktop 和 Claude Code 之间接续一堂本地课。Teacher 记住目标、教学步骤和复核结果，由你选择何时继续、复核或结束。运行时无需安装 DSH。
+
+> 用 Teacher 给我开一堂中文操作系统课。课程 ID 用 os，目标是理解 TLB 未命中与缺页的区别，主题用 os.tlb。先问一个问题，等我回答。
+
+换到同一台电脑上的另一个已接入客户端后，可以说「用 Teacher 打开 os，告诉我上次停在哪一步，先别给答案」。如果已经回答过，Teacher 可以还原内置问题。对话中助手自拟的变体和你的回答需要你补充。
+
+## 快速开始
+
+需要 Node.js 22 或更高版本。将仓库放在固定位置，在仓库根目录安装。只使用桌面功能时可以省略开发依赖。
+
+```sh
+npm ci --omit=dev --ignore-scripts
+node bin/teacher.js list
+```
+
+初次运行会输出 `[]`。注册本地 MCP 后就能从对话中使用，或直接使用下方 CLI。无需启动常驻服务。请先检查是否已有同名配置，避免重复添加。
+
+### Windows PowerShell
+
+```powershell
+$node = (Get-Command node.exe).Source
+$server = (Resolve-Path bin/mcp.js).Path
+codex mcp add teacher -- $node $server
+codex mcp get teacher
+claude mcp add --scope local --transport stdio teacher -- $node $server
+claude mcp get teacher
+```
+
+### Linux 与 macOS
+
+```sh
+codex mcp add teacher -- "$(command -v node)" "$PWD/bin/mcp.js"
+claude mcp add --scope local --transport stdio teacher -- "$(command -v node)" "$PWD/bin/mcp.js"
+```
+
+按需执行对应客户端命令。在同一个 Codex 主机上，[ChatGPT Desktop、Codex CLI 与 IDE 共享 MCP 配置](https://developers.openai.com/codex/mcp/)。重载客户端或新建对话，在工具列表检查 `teacher`。首次调用遵循客户端授权提示。ChatGPT 网页端无法直接访问本机 stdio。[Claude Code 的 local 配置](https://code.claude.com/docs/en/mcp)只对当前用户在该项目下生效。客户端需使用同一个安装路径或同一个数据目录，容器和远端主机有各自的文件系统。
+
+移除注册可分别运行 `codex mcp remove teacher` 和 `claude mcp remove teacher -s local`。移除不会删除课程。移动仓库之前先备份课程并移除注册，之后在新位置重新添加。
+
+## 试一堂课
+
+以下 PowerShell 示例使用 UTF-8，把每次返回的会话 ID 和版本传给下一步。将课程 ID 换成尚未使用的名称。已有课程从 open 开始。
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+'{"courseId":"os","goal":"区分 TLB 未命中与缺页","topics":["os.tlb"]}' | node bin/teacher.js start
+$s = '{"courseId":"os"}' | node bin/teacher.js open | ConvertFrom-Json
+$s.prompt
+@{courseId=$s.courseId; sessionId=$s.sessionId; revision=$s.revision; action='hint'} |
+  ConvertTo-Json -Compress | node bin/teacher.js step
+```
+
+| MCP 工具 | CLI | 用法 |
+| --- | --- | --- |
+| `teacher_list` | list | 仅返回课程 ID、版本和状态 |
+| `teacher_start` | start | 提供 courseId、goal，可选最多 3 个 topics |
+| `teacher_open` | open | 读取当前 step、prompt、允许的 actions 和建议的 next |
+| `teacher_step` | step | 提供 courseId、sessionId、revision、action。仅 prerequisite 需要额外的 knowledgeId |
+| `teacher_path` | path | 给定 nodes、goalId 和可选 startId，计算先修顺序和最短路径，不写文件 |
+
+每次 start、open、step 可传 `language`，默认 zh，英文传 en。courseId 为 1 至 64 个小写 ASCII 字母、数字、下划线或连字符，以字母或数字开头，排除 Windows 设备名。目标限 240 个 UTF-16 代码单元。知识点 ID 可以包含点号，最长 80。内置专题包括 TLB（首个 topic 用 `os.tlb`）、互斥锁和 GQA，其他主题由客户端根据通用教学提示展开。不会自动调用模型。
+
+### 从跨课关系规划学习顺序
+
+```sh
+echo '{"nodes":[{"id":"csapp.address"},{"id":"os.paging","prerequisites":["csapp.address"]},{"id":"os.tlb","prerequisites":["os.paging"]}],"startId":"csapp.address","goalId":"os.tlb"}' | node bin/teacher.js path
+```
+
+示例返回 `csapp.address → os.paging → os.tlb`。每次最多 200 条声明，每个节点最多 20 个先修。path 是一条最短路线，order 包含目标所需的完整顺序。缺失、冲突或循环的先修会返回 unsafe 和 blocked。关系由调用方明确提供。原版可视化图谱仍由 DSH 提供。
+
+## 数据控制和开发
+
+- [操作手册](docs/operations.md) 介绍复核、归档、故障恢复和隐私边界。
+- [RFC 001](docs/rfc-001.md) 与 [设计及验收计划](docs/superpowers/plans/2026-12-29-teacher.md) 说明为什么保留 CLI 并选用本地 MCP。
+- [DSH 依赖审计与接入](docs/dsh-audit.md) 和 [上游来源](docs/upstream.md) 对照已发布的 3.5.0。Quiz、材料授权、工作台、实验和原有浏览器记录继续由 DSH 管理。
+
+开发和回归请运行 `npm ci --ignore-scripts` 与 `npm test`。开发依赖固定 `dsh-quiz-tutorial@3.5.0`，供真实包的状态、双语教学、图谱和双向重放对照测试使用。CI 配置覆盖 Windows、Ubuntu 和 Node 22、24。
