@@ -14,6 +14,29 @@ export async function classroom(t, courseId = 'systems') {
   return { run, owner: { courseId, sessionId }, root }
 }
 
+test('learner focus survives restart, is bounded, and invalidates a previous teaching turn', async t => {
+  const { run, owner } = await classroom(t)
+  const fields = { ...owner, kind: 'textbook', title: 'Private title', content: '# Unit\nPrivate words' }
+  const { token } = await run('curriculum_preview', fields)
+  await run('curriculum_apply', { ...fields, token, reviewed: true })
+  const { courseId } = owner
+  const before = await run('context', { courseId })
+  const update = { ...owner, revision: 0, focus: 'u1' }
+  const selected = await run('curriculum_update', update)
+  assert.equal(selected.focus, 'u1')
+  const turn = { ...owner, revision: before.revision, message: 'Explain', question: 'Compare?' }
+  await assert.rejects(run('teach', { ...turn, evidence: before.evidence }), { code: 'conflict' })
+  const context = await run('context', { courseId, brief: true })
+  assert.deepEqual(context.study, { unitId: 'u1', track: 'official', topic: selected.units[0].topic })
+  assert.doesNotMatch(JSON.stringify(context), /Private/)
+  await run('teach', { ...turn, evidence: context.evidence })
+  assert.equal((await run('context', { courseId })).card.message, 'Explain')
+  await run('curriculum_update', { ...update, revision: 1, focus: null })
+  const cleared = await run('context', { courseId })
+  assert.equal(cleared.study, undefined)
+  assert.equal(cleared.card, null)
+})
+
 test('cross-course map uses declared prerequisites and live mappings only, never chapter order', async t => {
   const { run, owner } = await classroom(t)
   const other = await run('start', { courseId: 'csapp', goal: 'Intro' })

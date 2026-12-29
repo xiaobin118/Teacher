@@ -289,7 +289,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       prerequisite: t('先修单元', 'Prerequisite'), next: t('建议下一步', 'Next up'),
       completed: t('已完成', 'Completed'),
     }
-    let selected = data.units.find(unit => unit.id === initialUnit) ??
+    let selected = data.units.find(unit => unit.id === (initialUnit ?? data.focus)) ??
       data.units.find(unit => unit.reason === 'review' || !unit.completed) ?? data.units[0]
     const head = el('header', '', 'campus-head')
     const meter = el('progress'), count = el('small')
@@ -368,7 +368,18 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const kicker = el('small'), heading = el('h3'), objective = el('p', '', 'campus-goal')
     const star = button('star', '', () => update({ unitId: selected.id, starred: !selected.starred }, star))
     const complete = button('complete', '', () => update({ unitId: selected.id, completed: !selected.completed }, complete))
-    const study = button('study', t('学习本单元 →', 'Study unit →'), () => onStudy(selected), 'cta')
+    const study = button('study', t('学习本单元 →', 'Study unit →'), () => {
+      run(t('正在切换课堂…', 'Opening lesson…'), async () => {
+        const unitId = selected.id
+        const result = await request('update', { revision: data.revision, focus: unitId })
+        if (!mounted()) return
+        data = result
+        selected = data.units.find(unit => unit.id === unitId)
+        refresh()
+        onStudy(selected)
+      })
+    }, 'cta')
+    const clear = button('clear', t('取消课堂聚焦', 'Clear focus'), () => update({ focus: null }, study))
     const topic = field('input', 'topic')
     topic.maxLength = 80
     topic.spellcheck = false
@@ -393,7 +404,8 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     topic.onkeydown = event => {
       if (!event.isComposing && event.key === 'Enter') save.click()
     }
-    tools.append(kicker, heading, objective, row(study, complete, star),
+    tools.append(kicker, heading, objective, row(study, complete, star, clear),
+      el('small', t('学习本单元后，课堂助手可看到单元编号与知识点 ID。正文按需读取。', 'Study shares unit and topic IDs with the tutor. Text is retrieved on request.')),
       row(label(t('知识点 ID', 'Knowledge topic ID'), topic), save),
       el('small', t('更改关联后，历史记录和已授权的回答仍保留在原知识点。', 'Changing the topic keeps history and sharing permissions under the old ID.')))
     reader.tabIndex = -1
@@ -405,6 +417,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       drawList()
       kicker.textContent = [lines(selected), reasons[selected.reason] ?? selected.reason].filter(Boolean).join(' · ')
       heading.textContent = selected.title
+      clear.hidden = selected.id !== data.focus
       objective.textContent = localize(selected.objective)
       star.textContent = selected.starred ? t('★ 已收藏', '★ Starred') : t('☆ 收藏', '☆ Star')
       complete.textContent = selected.completed ? t('✓ 已完成', '✓ Completed') : t('标为完成', 'Mark complete')

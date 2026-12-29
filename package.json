@@ -1,7 +1,7 @@
 {
   "name": "@xiaobin118/teacher",
   "private": true,
-  "version": "2.9.0",
+  "version": "3.0.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -14,6 +14,7 @@
   },
   "scripts": {
     "bench:context": "node scripts/bench-context.mjs",
+    "verify:course": "node scripts/verify-course.mjs",
     "test": "node --test",
     "test:ui": "node scripts/workspace-ui.mjs && node scripts/campus-ui.mjs",
     "teacher": "node bin/teacher.js",

@@ -52,7 +52,7 @@ const missed = {
   quiz: { title: '用新题检查思路', why: '之前有题没答对。试着独立解决一个相似的问题。', label: '请求新题' },
 }
 
-function handoffText({ courseId, request, focus }) {
+function handoffText({ courseId, request, focus, study }) {
   const topic = focus?.goalId
   const plan = focused[focus?.reason]
   let guidance = ''
@@ -66,7 +66,8 @@ function handoffText({ courseId, request, focus }) {
   if (request === 'quiz') guidance += '调用 teacher_quiz_save 保存新题集，不提前透露答案。'
   if (request === 'experiment' && !guidance) guidance = '请用 teacher_experiment_save 保存本课实验。'
   return '请调用 teacher_context 读取课程 ' + courseId + '，核对当前请求（' + intents[request] +
-    (topic ? '，focus.reason=' + focus.reason : '，未指定知识点') + '），如有变化请先确认。' +
+      (topic ? '，focus.reason=' + focus.reason : study ? '，单元 ' + study.unitId + '，知识点 ' + study.topic : '，未指定知识点') + '），如有变化请先确认。' +
+      (study && !topic ? '先用 teacher_learner_profile 核对下一步。按需读取本单元摘录，引用行号。' : '') +
     guidance + '完成后用 brief=true 刷新 teacher_context。若会话或课程版本变更，重读完整上下文。用新版本调用 teacher_teach 把简短指导和一个问题发回课程。'
 }
 
@@ -101,8 +102,10 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
   controls.hidden = true
   const caption = el('small')
   const handoff = el('div', '', 'coach-handoff')
+  const studyNote = el('small')
   handoff.hidden = true
-  box.append(head, primary, handoff, status, controls, summary)
+  box.append(head, studyNote, primary, handoff, status, controls, summary)
+  studyNote.hidden = true
   root.append(box)
   let alive = true, writing = false, expired = false, current, watchUntil = 0, sequence = 0
 
@@ -199,6 +202,8 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
     caption.textContent = (data.request ? '更改请求' : primary.childElementCount ? '也可以换一种方式' : '选择学习方式') +
       ' · 只在本机记录，需手动发给助手'
     for (const btn of controls.querySelectorAll('button')) btn.setAttribute('aria-pressed', String(btn.dataset.signal === data.request && !data.focus))
+    studyNote.hidden = !data.study
+    studyNote.textContent = data.study ? '课堂聚焦 · ' + data.study.unitId + ' · ' + data.study.topic : ''
     handoff.hidden = !data.request
     handoff.replaceChildren()
     if (data.request) {

@@ -6,6 +6,7 @@ import { focusedActions, recommend } from './core/policy.js'
 import { HISTORY_STABLE_ID_PATTERN } from './core/validation.js'
 import { diagnose } from './core/diagnosis.js'
 import { runGraph } from './graph-service.js'
+import { studyContext } from './curriculum-service.js'
 
 const strict = fields => z.strictObject(fields, { error: 'invalid' })
 const text = max => z.string().trim().min(1).max(max)
@@ -13,11 +14,12 @@ const courseId = z.string().refine(tutorialCourseKey)
 const version = { courseId, sessionId: text(80), revision: z.int().positive() }
 const request = z.enum(['hint', 'example', 'quiz', 'experiment', 'transfer'])
 const card = { message: text(1000), question: text(300) }
-const evidence = z.string().regex(/^\d{1,16}(\.\d{1,16}){3}$/)
+const evidence = z.string().regex(/^\d{1,16}(\.\d{1,16}){3,4}$/)
   .describe('Copy the current evidence token from teacher_context. Reopen on conflict.')
 const topic = z.string().regex(HISTORY_STABLE_ID_PATTERN)
 const focus = strict({ reason: z.enum(Object.keys(focusedActions)), goalId: topic }).optional()
 const entry = strict({ ...version, request: request.nullable(), baseline: z.int().nonnegative(),
+  unit: z.string().max(90).optional(),
   card: strict(card).nullable(), focus, parents: z.array(topic).max(20).optional() })
   .refine(row => (!row.focus || (!row.card && row.request === focusedActions[row.focus.reason]))
     && (!row.parents || row.focus?.reason === 'branches'))
@@ -42,11 +44,14 @@ export function runTeaching(store, name, args, lesson, now = Date.now) {
   const keys = ['graph', 'quizzes', 'experiments', 'coaching']
   const snapshot = new Map(keys.map(key => [key, store.readResource(key)]))
   const versions = Object.fromEntries(keys.map(key => [key, snapshot.get(key)?.revision ?? 0]))
-  const token = Object.values(versions).join('.')
+  const { resource, revision: studyRevision, study } = studyContext(store, lesson)
+  const unit = study && study.unitId + ':' + study.topic
+  const token = Object.values(versions).join('.') + (studyRevision ? '.' + studyRevision : '')
+  versions[resource] = studyRevision
   const history = library.safeParse(snapshot.get('coaching') === null ? [] : snapshot.get('coaching').value)
   if (!history.success) fail('corrupt')
   const rows = history.data
-  const prior = rows.find(row => row.courseId === courseId && row.sessionId === sessionId)
+  const prior = rows.find(row => row.courseId === courseId && row.sessionId === sessionId && row.unit === unit)
   const current = prior?.revision === revision ? prior : null
   const view = { readResource: key => snapshot.get(key),
     read: id => id === courseId ? { session: { sessionId } } : store.read(id) }
@@ -75,7 +80,7 @@ export function runTeaching(store, name, args, lesson, now = Date.now) {
     if (token !== args.evidence) fail('conflict')
     if (lesson.status !== 'active') fail('illegal')
     if (name === 'teach' && current?.focus && (request === 'quiz' || request === 'experiment')) fail('conflict')
-    const row = { courseId, sessionId, revision, request: args.request ?? null,
+    const row = { courseId, sessionId, revision, ...(unit ? { unit } : {}), request: args.request ?? null,
       card: name === 'teach' ? { message: args.message, question: args.question } : null }
     if (args.focus) {
       const { nodes, suggestion } = advice()
@@ -104,6 +109,7 @@ export function runTeaching(store, name, args, lesson, now = Date.now) {
   const { nodes, diagnosis, suggestion } = advice()
   const previousQuestion = lesson.step === 'respond' && prior?.revision === revision - 1 ? prior.card?.question : null
   const topics = new Set([...lesson.topics, ...(quiz?.weakTopics ?? [])])
+  if (study) topics.add(study.topic)
   if (request && current.focus) topics.add(current.focus.goalId)
   if (suggestion?.goalId) topics.add(suggestion.goalId)
   const related = nodes.filter(n => topics.has(n.id)).map(n => {
@@ -113,5 +119,6 @@ export function runTeaching(store, name, args, lesson, now = Date.now) {
   const context = { ...lesson, ...(previousQuestion ? { previousQuestion } : {}), evidence: token, quiz, experiment, related, request, card: current?.card ?? null,
     ...(current?.card && (activity > current.baseline || suggestion?.reason === 'retention') ? { cardPrior: true } : {}),
     ...(request && current.focus ? { focus: current.focus } : {}), diagnosis, suggestion }
+  if (study) context.study = study
   return args.brief ? briefContext(context) : context
 }

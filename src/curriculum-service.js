@@ -20,7 +20,7 @@ const unitId = z.string().regex(/^u[1-9]\d{0,2}$/)
 const track = z.enum(['official', 'personal'])
 const flags = { completed: z.boolean().optional(), starred: z.boolean().optional(), topic: sessionId.optional() }
 const supplement = { unitId, label: sourceTitle, url: publicUrl }
-const state = z.strictObject({ ...owner, track, changes: z.record(unitId, z.strictObject(flags)),
+const state = z.strictObject({ ...owner, track, focus: unitId.nullable().optional(), changes: z.record(unitId, z.strictObject(flags)),
   supplements: z.array(z.strictObject(supplement)).max(200).default([]) })
 export const curriculumCommands = {
   curriculum_evaluation: z.strictObject(reader),
@@ -34,7 +34,7 @@ export const curriculumCommands = {
   curriculum_open: z.strictObject({ ...reader, page: z.int().min(1).max(15).optional() }),
   curriculum_unit: z.strictObject({ ...reader, unitId, offset: z.int().min(0).max(3000000).optional() }),
   curriculum_update: z.strictObject({ ...owner, revision: z.int().nonnegative(), track: track.optional(),
-    unitId: unitId.optional(), ...flags }),
+    unitId: unitId.optional(), focus: unitId.nullable().optional(), ...flags }),
 }
 
 function textbook(content, title) {
@@ -57,6 +57,20 @@ function build(args) {
 const classify = link => ({ ...link, kind: classifyMaterial(link.label, link.url) })
 const numbered = units => units.map((unit, i) => ({ ...unit, id: 'u' + (i + 1), links: unit.links.map(classify) }))
 
+// Do not open the source file when refreshing teacher_context. Only a learner
+// click can select a unit. No chapter name, URL, or quoted text enters here.
+export function studyContext(store, { courseId, sessionId }) {
+  const key = hash(JSON.stringify([courseId, sessionId]))
+  const resource = 'study-' + key
+  const saved = store.readResource(resource)
+  if (!saved) return { resource, revision: 0 }
+  const parsed = state.safeParse(saved.value)
+  if (!parsed.success || parsed.data.courseId !== courseId || parsed.data.sessionId !== sessionId) fail('corrupt')
+  const { focus, track, changes } = parsed.data
+  const study = focus ? { unitId: focus, track, topic: changes[focus]?.topic ?? 'unit.' + key.slice(0, 20) + '.' + focus } : undefined
+  return { resource, revision: saved.revision, study }
+}
+
 export function loadCurriculum(store, context) {
   const { owner, key } = context
   const source = readSource(store, context)
@@ -65,7 +79,7 @@ export function loadCurriculum(store, context) {
   const saved = store.readResource(resource)
   const parsed = state.safeParse(saved ? saved.value : { ...owner, track: 'official', changes: {} })
   if (!parsed.success || parsed.data.courseId !== owner.courseId || parsed.data.sessionId !== owner.sessionId ||
-    Object.keys(parsed.data.changes).some(id => Number(id.slice(1)) > outline.units.length)) fail('corrupt')
+    [parsed.data.focus, ...Object.keys(parsed.data.changes)].some(id => id && Number(id.slice(1)) > outline.units.length)) fail('corrupt')
   return { resource, source, outline, revision: saved?.revision ?? 0, progress: parsed.data }
 }
 
@@ -103,7 +117,7 @@ function present(data, key, snapshot) {
   }
   const order = progress.track === 'personal' ? personalOrder(units, snapshot().nodes, snapshot().counts) : units
   return { courseId: source.courseId, sessionId: source.sessionId, title: source.title, digest: source.digest,
-    kind: outline.kind, url: outline.url, track: progress.track, revision, warnings: outline.warnings, units: order }
+    kind: outline.kind, url: outline.url, track: progress.track, focus: progress.focus ?? null, revision, warnings: outline.warnings, units: order }
 }
 
 function excerpt(source, unit, offset = 0) {
@@ -189,7 +203,11 @@ export function runCurriculum(store, command, input, now = Date.now) {
     return present(data, key, snapshot)
   }
   const changes = Object.fromEntries(Object.keys(flags).filter(k => args[k] !== undefined).map(k => [k, args[k]]))
-  if (args.track) {
+  if (args.focus !== undefined) {
+    if (args.track || args.unitId || Object.keys(changes).length ||
+      (args.focus && !view.units.some(u => u.id === args.focus))) fail('invalid')
+    data.progress.focus = args.focus
+  } else if (args.track) {
     if (args.unitId || Object.keys(changes).length) fail('invalid')
     if (args.track === 'personal') snapshot()
     data.progress.track = args.track
