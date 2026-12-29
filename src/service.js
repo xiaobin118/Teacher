@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { graphCommands, runGraph } from './graph-service.js'
-import { quizCommands, runQuiz } from './quiz-service.js'
+import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
+import { reviewQueue } from './core/review.js'
 import { experimentCommands, runExperiment } from './experiment-service.js'
 import { teachingCommands, runTeaching } from './teaching.js'
 import * as core from './core/index.js'
@@ -23,6 +24,7 @@ export const commands = {
   ...graphCommands, ...experimentCommands, ...quizCommands, ...teachingCommands,
   list: strict({}),
   dashboard: strict({}),
+  review_queue: strict({}),
   open: strict({ courseId, language }),
   start: strict({ courseId, goal: z.string().trim().min(1).max(240),
     topics: z.array(id).max(3).optional(), language }),
@@ -75,6 +77,13 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
       return store.archive(args.courseId, args.sessionId, args.revision)
     }
     if (command === 'list') return store.list()
+    if (command === 'review_queue') {
+      const items = reviewQueue(readEvidence(store), now())
+      const topics = new Set(items.map(item => item.topic))
+      const { nodes } = runGraph(store, 'graph_get', {})
+      const labels = Object.fromEntries(nodes.filter(n => topics.has(n.id)).map(n => [n.id, n.label || n.id]))
+      return { items, labels }
+    }
     if (command === 'dashboard') {
       if (!store.dashboard) fail('unsupported')
       return store.dashboard()

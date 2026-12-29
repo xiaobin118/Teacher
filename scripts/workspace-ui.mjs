@@ -62,7 +62,7 @@ try {
   for (const width of [1320, 960, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 })
     if (width === 768) await page.emulateMedia({ reducedMotion: 'reduce' })
-    for (const tab of ['home', 'map', 'quiz', 'lab']) {
+    for (const tab of ['home', 'map', 'quiz', 'review', 'lab']) {
       await navigate(tab)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, tab + ' at ' + width)
       if (width === 1320 && tab === 'map') {
@@ -236,6 +236,21 @@ try {
   await page.click('#graph-form .cta')
   await page.waitForSelector('#source:has-text("版本 3")')
   assert.deepEqual((await run('graph_get', {})).nodes[1].prerequisites, ['os.page'])
+  const savedMap = await run('graph_get', {})
+  await run('graph_save', { revision: savedMap.revision, nodes: [...savedMap.nodes, { id: 'os.tlb', label: '转换缓存' }] })
+  await navigate('review')
+  await page.waitForSelector('.rv-item[data-topic="os.tlb"][data-status=refresh]')
+  await page.click('[data-review-filter=scheduled]')
+  assert.equal(await page.locator('.rv-item').count(), 0)
+  await page.click('[data-review-filter=now]')
+  await page.click('[data-review-action=transfer]')
+  await page.waitForSelector('#transfer input')
+  assert.equal(await page.inputValue('#transfer input'), 'os.tlb')
+  await page.keyboard.press('Escape')
+  await page.click('[data-review-action=map]')
+  await page.waitForSelector('.tg-review:has-text("建议回顾")')
+  assert.equal(await page.textContent('.tg-summary h3'), '转换缓存')
+  assert.doesNotMatch(JSON.stringify(await run('review_queue', {})), /SECRET|options|outcomes|sessionId/)
   assert.deepEqual(errors, [])
   console.log('Passed navigation, responsive layouts, keyboard, graph persistence, lesson sync, experiments, quiz retries and restart')
 } finally {

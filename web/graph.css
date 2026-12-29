@@ -130,6 +130,7 @@
 }
 .tg-map .tg-summary { padding:18px; gap:12px }
 .tg-map .tg-summary small { color:var(--tg-accent); font-size:12px }
+.tg-map .tg-review { color:var(--muted); font-size:12px; margin-top:6px }
 .tg-map .tg-summary h3 { margin:4px 0 0; font-size:19px; line-height:1.4 }
 .tg-map .tg-summary button { width:100%; color:white; font-weight:600; background:var(--tg-accent); border:none; padding:10px }
 .tg-map .tg-summary button:hover:enabled { background:#134941 }

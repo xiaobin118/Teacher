@@ -176,6 +176,15 @@ export function initGraph({ request, onLearn, onTransfer, example }) {
       nodes: catalog.nodes, catalog, initialGoal, onSelect: breadcrumb,
       onLearn: (id, label) => onLearn(id, label, true),
     } : { nodes, onLearn, onRecall })
+    updateReview()
+  }
+
+  let readTicket = 0
+  async function updateReview() {
+    if (browsing || !release) return
+    const target = release, epoch = ++readTicket
+    const items = await request('review_queue').then(data => data.items, () => null)
+    if (epoch === readTicket && target === release) target.setReview(items)
   }
 
   function render(data) {
@@ -184,13 +193,24 @@ export function initGraph({ request, onLearn, onTransfer, example }) {
     mount(!data.revision)
   }
 
-  async function show() {
+  async function show(focus) {
     if (saving || dialog.open) return
     const id = ++ticket
     refresh.disabled = true
     try {
       const data = await request('graph_get')
-      if (id === ticket) render(data)
+      if (id !== ticket) return
+      const previous = release
+      render(data)
+      if (focus) {
+        if (!data.nodes.some(node => node.id === focus)) {
+          source.textContent = '个人图谱已更新，找不到该知识点。'
+          return
+        }
+        if (browsing) mount(false)
+        release.select(focus)
+      }
+      if (previous === release) updateReview()
     } catch (error) {
       if (id === ticket) source.textContent = (current ? '保留上次视图 · ' : '') +
         (errors[error.message] || '读取失败，请重试')
@@ -199,7 +219,7 @@ export function initGraph({ request, onLearn, onTransfer, example }) {
     }
   }
 
-  refresh.onclick = show
+  refresh.onclick = () => show()
   edit.onclick = () => {
     // A read that was started before editing must not silently rebase a draft.
     ticket++

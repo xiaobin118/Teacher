@@ -183,7 +183,7 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
     </section>
     <aside id="node-detail">
       <div class="tg-summary">
-        <div><small></small><h3 tabindex="-1" aria-live="polite"></h3></div>
+        <div><small></small><h3 tabindex="-1" aria-live="polite"></h3><p class="tg-review" hidden></p></div>
         <button type="button">开始学习</button>
         <button type="button" id="recall-open">合上图，回忆先修</button>
       </div>
@@ -209,6 +209,14 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
   from.add(new Option('不指定起点', ''))
   for (const p of points.values()) from.add(new Option(p.label + ' · ' + p.id, p.id))
   const history = []
+  const badges = { refresh: '建议回顾', due: '到期复习', scheduled: '已排期', assisted: '借助提示', unverified: '未说明', retry: '重练' }
+  let states = new Map(), unavailable = false
+  function reviewBadge() {
+    const node = find('.tg-review')
+    node.hidden = !!catalog
+    node.textContent = unavailable ? '复习记录暂不可用' : states.has(selected)
+      ? '练习记录 · ' + badges[states.get(selected)] : '暂无练习记录'
+  }
   let selected, plan, view, mode = 'local'
   let scale = 1, autoFit = true
   const reset = button('100%', () => fit(true))
@@ -262,9 +270,10 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
       const role = roles.get(p.id)
       let caption = p.id === selected ? '目标' : p.id === from.value ? '起点' : titles[role]
       if (p.blocked) caption = '待检查'
+      else if (states.has(p.id)) caption = badges[states.get(p.id)]
       const label = nodeLabel(p.label)
       const g = svg('g', { transform: `translate(${p.x} ${p.y})`, tabindex: p.id === selected ? 0 : -1,
-        role: 'button', 'aria-label': p.label + ' ' + p.id, 'aria-pressed': p.id === selected,
+        role: 'button', 'aria-label': p.label + ' ' + p.id + (states.has(p.id) ? ' ' + badges[states.get(p.id)] : ''), 'aria-pressed': p.id === selected,
         'data-id': p.id, class: role ? 'tg-' + role : 'tg-other' })
       g.append(svg('title', {}, p.label + ' · ' + p.id),
         svg('rect', { x: -77, y: -33, width: 154, height: 66, rx: 11 }),
@@ -379,6 +388,7 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
     const heading = find('h3')
     heading.textContent = p.label
     heading.title = id
+    reviewBadge()
     learn.disabled = plan.status === 'unsafe'
     find('#recall-open').disabled = !onRecall || plan.status !== 'ok'
     showPlan()
@@ -443,6 +453,13 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
   })
   observer.observe(field)
   const cleanup = () => observer.disconnect()
+  cleanup.setReview = items => {
+    if (catalog) return
+    unavailable = !items
+    states = new Map((items || []).map(item => [item.topic, item.status]))
+    reviewBadge()
+    draw()
+  }
   cleanup.select = id => {
     if (!points.has(id)) return
     rememberGoal(id)

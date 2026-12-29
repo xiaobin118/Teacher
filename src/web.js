@@ -8,10 +8,11 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/transfer.js', '/recall.js', '/recall.css',
+  '/review.js', '/review.css',
   '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
 assets.set('/', assets.get('/index.html'))
 const routes = new Map([
-  'list', 'dashboard', 'open', 'step', 'start', 'context', 'signal', 'graph_get', 'graph_save',
+  'list', 'dashboard', 'review_queue', 'open', 'step', 'start', 'context', 'signal', 'graph_get', 'graph_save',
   'quiz_list', 'quiz_open', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
 ].map(name => ['/api/' + name, name]))
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
