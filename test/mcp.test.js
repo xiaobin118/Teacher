@@ -38,7 +38,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
     ['context', 'curriculum_map', 'curriculum_open', 'curriculum_unit', 'daily_plan', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
-      'list', 'open', 'path', 'quiz_list', 'quiz_save', 'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
+      'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
   const focus = tools.find(tool => tool.name === 'teacher_graph_focus')
@@ -65,6 +65,23 @@ test('MCP clients and a local CLI share one course across process restarts', asy
     headers: { origin, 'Content-Type': 'application/json', 'X-Teacher': hash.slice(1) },
     body: JSON.stringify({ courseId }) })
   assert.deepEqual(await response.json(), start)
+  const local = async (command, data) => {
+    const res = await fetch(origin + '/api/' + command, { method: 'POST',
+      headers: { origin, 'Content-Type': 'application/json', 'X-Teacher': hash.slice(1) },
+      body: JSON.stringify({ courseId, sessionId: start.sessionId, ...data }) })
+    assert.equal(res.status, 200)
+    return res.json()
+  }
+  const book = { kind: 'textbook', title: 'OS', content: '# Addresses\nStudy translation' }
+  const preview = await local('curriculum_preview', book)
+  await local('curriculum_apply', { ...book, token: preview.token, reviewed: true })
+  await local('curriculum_link', { unitId: 'u1', action: 'add', label: 'private', url: 'https://private.example/', revision: 0 })
+  const page = await call(first, 'curriculum_unit', { courseId, unitId: 'u1' })
+  assert.match(page.text, /translation/)
+  assert.doesNotMatch(JSON.stringify(page), /private|links|https:/)
+  const profile = await call(first, 'learner_profile', { courseId, unitId: 'u1' })
+  assert.equal(profile.evidence, null)
+  assert.equal(profile.topic, page.topic)
   const dashboard = await fetch(origin + '/api/dashboard', { method: 'POST',
     headers: { origin, 'Content-Type': 'application/json', 'X-Teacher': hash.slice(1) }, body: '{}' })
   const [row] = await dashboard.json()

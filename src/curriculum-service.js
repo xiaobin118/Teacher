@@ -7,6 +7,8 @@ import { fetchPage } from './site-fetch.js'
 import { classifyMaterial, suggestUnits } from './core/materials.js'
 import { planPath } from './core/path.js'
 import { runGraph } from './graph-service.js'
+import { dimensions } from './core/dimensions.js'
+import { readEvidence } from './quiz-service.js'
 
 const owner = { courseId, sessionId }
 const reader = { courseId, sessionId: sessionId.optional() }
@@ -18,6 +20,7 @@ const supplement = { unitId, label: sourceTitle, url: publicUrl }
 const state = z.strictObject({ ...owner, track, changes: z.record(unitId, z.strictObject(flags)),
   supplements: z.array(z.strictObject(supplement)).max(200).default([]) })
 export const curriculumCommands = {
+  learner_profile: z.strictObject({ ...reader, unitId }),
   curriculum_map: z.strictObject({ ...reader, unitId }),
   curriculum_suggest: z.strictObject({ ...owner, label: sourceTitle }),
   curriculum_link: z.strictObject({ ...owner, revision: z.int().nonnegative(), ...supplement, action: z.enum(['add', 'remove']) }),
@@ -111,7 +114,7 @@ function excerpt(source, unit, offset = 0) {
   return { ...unit, digest: source.digest, offset, text: body.slice(offset, end), nextOffset: end < body.length ? end : null }
 }
 
-export function runCurriculum(store, command, input) {
+export function runCurriculum(store, command, input, now = Date.now) {
   const parsed = curriculumCommands[command].safeParse(input)
   if (!parsed.success) fail('invalid')
   const args = parsed.data
@@ -140,6 +143,12 @@ export function runCurriculum(store, command, input) {
     return view
   }
   const unit = view.units.find(u => u.id === args.unitId)
+  if (command === 'learner_profile') {
+    if (!unit) fail('not_found')
+    const { nodes } = runGraph(store, 'graph_get', {})
+    const counts = dimensions(readEvidence(store), nodes, now())
+    return { topic: unit.topic, evidence: counts.get(unit.topic) ?? null }
+  }
   if (command === 'curriculum_map') {
     if (!unit) fail('not_found')
     return crossCourse(store, owner, unit)
