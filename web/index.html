@@ -53,6 +53,7 @@
   <main class="desk">
     <header class="mast">
       <button id="menu" aria-controls="sidebar" aria-label="切换导航"><svg class="ico"><use href="#i-panel"/></svg></button>
+      <button id="campus-back"><svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>返回课堂</button>
       <span>Teacher</span><span aria-hidden="true">/</span><b id="crumb">工作台</b>
       <button id="new" class="cta"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>新建课程</button>
     </header>
@@ -121,6 +122,72 @@
     </section>
     <section id="quiz" hidden></section>
     <section id="campus" hidden></section>
+    <template id="course-landscape">
+      <svg class="course-art" aria-hidden="true" viewBox="0 0 850 190" preserveAspectRatio="xMaxYMid slice">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1">
+            <stop stop-color="#c5ded8"/><stop offset=".63" stop-color="#f3e9ca"/><stop offset="1" stop-color="#cde0d5"/>
+          </linearGradient>
+          <linearGradient id="water" x2=".1" y2="1">
+            <stop stop-color="#efecd2"/><stop offset="1" stop-color="#9bc6be"/>
+          </linearGradient>
+          <linearGradient id="summit" x2="0" y2="1">
+            <stop stop-color="#447e78"/><stop offset="1" stop-color="#b8d2bf"/>
+          </linearGradient>
+          <linearGradient id="haze">
+            <stop stop-color="#e7f1e9"/><stop offset=".3" stop-color="#e7f1e9" stop-opacity=".88"/><stop offset=".64" stop-color="#e7f1e9" stop-opacity="0"/>
+          </linearGradient>
+          <g id="fir">
+            <path d="M0 0l-2.3 8 1.4-.6-3.5 6.7 2.7-.9-5 7.3 4-1.4-5.9 7.1 5.7-1.6-7 8 5.6-1.6-7.5 8.2 5.3-.9-6 6.2L0 42l12 2-6-6.6 4.4 1.4L4 30l5.7 1.7-6.9-7.4 5.7 1.4-6-7.5 4.4 1.5-5.2-7.3 3.2 1.7L1 7l1.5 1z"/>
+            <path d="M0 20v31" stroke="currentColor" stroke-width="1.5"/>
+          </g>
+          <g id="grove">
+            <use href="#fir" transform="translate(0 15) scale(.55 .65)"/>
+            <use href="#fir" transform="translate(9 7) scale(.7 .88)"/>
+            <use href="#fir" x="22"/>
+            <use href="#fir" transform="translate(34 16) scale(.58 .72)"/>
+            <use href="#fir" transform="translate(44 10) scale(.8)"/>
+          </g>
+          <filter id="paper-grain"><feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="3" stitchTiles="stitch"/></filter>
+        </defs>
+        <path fill="url(#sky)" d="M0 0h850v190H0z"/>
+        <circle fill="#ffae69" cx="587" cy="67" r="34"/>
+        <path fill="#fffae5" opacity=".62" d="M379 47q31-2 64-7 11-1 25 2l51 1-23 2-33-1zM594 57l51-4 42 2-34 2zM260 75l86-8 65 5z"/>
+        <path fill="#a9c9ba" d="M140 95l106-43 25 7 23-6 65 29 37-8 55 13 33-15 18-3 22-13 13 6 15 1 42 24 56-23 62 1 138-42v120H140z"/>
+        <path fill="url(#summit)" d="M150 110l118-12 59-20 26-3 52-24 11 2 21-8 15 7 15 1 21 12 9-2 28 20 24 4 20 13 31 6 27-18 28-9 14-11 16 1 39-22 22 7 46-22 58 2v111H150z"/>
+        <path fill="#d5e1c9" opacity=".68" d="M201 105q154 11 284-7l-58 13 159 4-105 12zM510 116l108-12 103 3-48 9z"/>
+        <path fill="#568c80" d="M590 130l54-22 15-2 27-13 21-2 54-20 17 1 49-25 23 5v87z"/>
+        <path fill="url(#water)" d="M0 128h850v62H0z"/>
+        <path fill="#407a71" d="M0 121l307-41 31 6 43-2 32 15 17-1 27 7 31 14 24 3 28 9-344 7z"/>
+        <g fill="#407a71" color="#407a71">
+          <use href="#grove" transform="translate(323 56) scale(.72)"/><use href="#grove" transform="translate(355 67) scale(.54)"/>
+          <use href="#grove" transform="translate(382 68) scale(.68)"/><use href="#grove" transform="translate(415 81) scale(.46)"/>
+          <use href="#grove" transform="translate(439 88) scale(.45)"/><use href="#grove" transform="translate(461 101) scale(.28)"/>
+        </g>
+        <path fill="#28665f" d="M646 133l54-13 15-11 38-7 22-21 75-26v80z"/>
+        <g fill="#28665f" color="#28665f">
+          <use href="#grove" transform="translate(685 109) scale(.31)"/><use href="#grove" transform="translate(705 94) scale(.45)"/>
+          <use href="#grove" transform="translate(731 80) scale(.6)"/><use href="#grove" transform="translate(754 65) scale(.7)"/>
+          <use href="#grove" transform="translate(785 32) scale(.98)"/><use href="#grove" transform="translate(824 15) scale(1.2)"/>
+        </g>
+        <path fill="#51938b" opacity=".44" d="M217 134h286l-91 7 45 2-136 22zM852 134H646l82 5-36 3 158 21z"/>
+        <path stroke="#fff5d3" stroke-width="2" stroke-linecap="round" d="M566 130h53m-61 5h46m-23 5h39m-67 5h48m-20 6h32m-64 7h45m-14 7h46m-58 8h26m-9 9h38M491 149h26m144-2h38m-26 30h31"/>
+        <g transform="translate(610 152)">
+          <path d="M0 0h36l-7 4H6zM18-39h1V1h-1z" fill="#253f3b"/>
+          <path d="M16-36L2-3h14z" fill="#fffbe0"/><path d="M21-28l12 25H21z" fill="#da7949"/>
+          <path d="M4 7h27m-20 4h16m-8 4h10" stroke="#55857c"/>
+        </g>
+        <path d="M0 190v-92l331 14 109 30 67 12-29 5 98 31zM678 190l51-18 25-3 33-13 63-20v54z" fill="#174d49"/>
+        <g fill="#174d49" color="#174d49">
+          <use href="#grove" transform="translate(330 57) scale(1.45)"/><use href="#grove" transform="translate(399 107) scale(.93)"/>
+          <use href="#grove" transform="translate(444 128) scale(.56)"/><use href="#grove" transform="translate(723 142) scale(.72)"/>
+          <use href="#grove" transform="translate(760 105) scale(1.3)"/><use href="#grove" transform="translate(798 36) scale(2.6)"/>
+        </g>
+        <path d="M477 28q7 0 9 5 3-7 10-7m4-10q5 0 7 3 2-5 7-5m-3 23q4 0 6 4 2-6 7-6m139 3q5 0 7 4 3-6 8-6" fill="none" stroke="#30534e" stroke-width="1.65" stroke-linecap="round"/>
+        <path fill="url(#haze)" d="M0 0h850v190H0z"/>
+        <path filter="url(#paper-grain)" opacity=".1" d="M0 0h850v190H0z"/>
+      </svg>
+    </template>
     <section id="debug" hidden></section>
     <section id="review" hidden></section>
     <section id="outcomes" hidden></section>

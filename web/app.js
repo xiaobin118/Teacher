@@ -127,7 +127,7 @@ function select(page) {
   for (const id of Object.keys(pages)) byId(id).hidden = id !== page
   byId('title').textContent = pages[page]
   for (const item of document.querySelectorAll('.rail button')) {
-    if (item.dataset.page === (page === 'lesson' ? 'home' : page)) item.setAttribute('aria-current', 'page')
+    if (item.dataset.page === (['lesson', 'campus'].includes(page) ? 'home' : page)) item.setAttribute('aria-current', 'page')
     else item.removeAttribute('aria-current')
   }
   byId('crumb').textContent = page === 'home' ? '工作台' : pages[page]
@@ -294,8 +294,8 @@ search.oninput = renderLibrary
 function openCampus(session, initialUnit) {
   const { courseId, sessionId } = session
   const root = element('div')
-  const back = button('← 返回课堂', () => openCourse(courseId))
-  byId('campus').replaceChildren(back, root)
+  byId('campus').replaceChildren(root)
+  byId('campus-back').onclick = () => openCourse(courseId)
   mountCampus({ root, call: request, courseId, sessionId, initialUnit, language: 'zh',
     onStudy(unit) {
       task('open', { courseId }, lesson => {

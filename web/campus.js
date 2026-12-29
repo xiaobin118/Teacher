@@ -33,6 +33,17 @@ function button(id, text, run, style = 'plain') {
   btn.onclick = run
   return btn
 }
+function icon(path) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('class', 'ico')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('aria-hidden', 'true')
+  const shape = document.createElementNS(svg.namespaceURI, 'path')
+  shape.setAttribute('d', path)
+  svg.append(shape)
+  return svg
+}
+
 function safeLink(raw) {
   if (!URL.canParse(raw)) return
   const url = new URL(raw)
@@ -305,7 +316,13 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     }
     const progress = row(count, meter)
     if (data.url) progress.append(links([{ label: t('课程原网页', 'Source page'), url: data.url }]))
-    head.append(row(el('h2', data.title), toggle), progress, warnings(data.warnings, false))
+    const banner = el('div', '', 'campus-cover')
+    const eyebrow = el('span', t('课程路线', 'Course roadmap'), 'campus-eyebrow')
+    eyebrow.prepend(icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'))
+    const intro = el('div', '', 'campus-intro')
+    intro.append(eyebrow, el('h2', data.title), progress)
+    banner.append(document.getElementById('course-landscape').content.cloneNode(true), intro)
+    head.append(banner, warnings(data.warnings, false))
     const layout = el('div', '', 'campus-layout')
     const outline = el('nav', '', 'campus-card campus-outline')
     const search = field('input', 'search'), list = el('div', '', 'campus-list')
@@ -314,7 +331,21 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     search.placeholder = t('搜索单元或知识点', 'Find a unit or topic')
     search.setAttribute('aria-label', search.placeholder)
     search.oninput = drawList
-    outline.append(search, list)
+    const browse = button('browse', t('课程目录', 'Course outline'), () => {
+      const opened = browse.getAttribute('aria-expanded') === 'true'
+      browse.setAttribute('aria-expanded', String(!opened))
+    }, '')
+    browse.setAttribute('aria-expanded', 'false')
+    browse.setAttribute('aria-controls', 'campus-navigator')
+    browse.prepend(icon('M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1'))
+    browse.append(icon('m6 9 6 6 6-6'))
+    const navigator = field('div', 'navigator')
+    const find = el('div', '', 'campus-find')
+    find.append(icon('M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l5 5'), search)
+    const navHead = row(el('strong', t('课程目录', 'Course outline')), el('small', data.units.length + t(' 个单元', ' units')))
+    toggle.setAttribute('aria-label', t('学习顺序，共享进度', 'Study order, shared progress'))
+    navigator.append(navHead, toggle, find, list)
+    outline.append(browse, navigator)
     const detail = el('div', '', 'campus-detail')
     const reader = el('article', '', 'campus-card campus-reader')
     const tools = el('div', '', 'campus-tools')
@@ -332,15 +363,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         item.type = 'button'
         item.dataset.unitId = unit.id
         if (data.track === 'official') item.dataset.level = unit.level
-        item.onclick = () => {
-          alert.replaceChildren()
-          selected = unit
-          showUnit()
-          reader.focus({ preventScroll: true })
-          if (reader.getBoundingClientRect().top < 0 || reader.getBoundingClientRect().top > window.innerHeight / 2) {
-            reader.scrollIntoView({ block: 'start' })
-          }
-        }
+        item.onclick = () => choose(unit)
         if (unit.id === selected.id) {
           item.setAttribute('aria-current', 'step')
           current = item
@@ -352,7 +375,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         }
         const title = el('span', unit.title)
         const why = reasons[unit.reason] ?? unit.reason
-        if (why && data.track === 'personal') title.append(el('small', why))
+        if (why && data.track === 'personal' && ['review', 'prerequisite'].includes(unit.reason)) title.append(el('small', why))
         item.append(number, title)
         if (unit.starred) item.append(el('span', '★', 'campus-gold'))
         items.push(item)
@@ -365,7 +388,17 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         }
       }
     }
-    const kicker = el('small'), heading = el('h3'), objective = el('p', '', 'campus-goal')
+    function choose(unit) {
+      if (!unit) return
+      alert.replaceChildren()
+      browse.setAttribute('aria-expanded', 'false')
+      selected = unit
+      showUnit()
+      reader.focus({ preventScroll: true })
+      const top = reader.getBoundingClientRect().top
+      if (top < 0 || top > window.innerHeight / 2) reader.scrollIntoView({ block: 'start' })
+    }
+    const kicker = el('small', '', 'campus-kicker'), heading = el('h3'), objective = el('p', '', 'campus-goal')
     const star = button('star', '', () => update({ unitId: selected.id, starred: !selected.starred }, star))
     const complete = button('complete', '', () => update({ unitId: selected.id, completed: !selected.completed }, complete))
     const study = button('study', t('学习本单元 →', 'Study unit →'), () => {
@@ -397,29 +430,73 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const drafts = new Map()
     topic.oninput = () => {
       save.disabled = topic.value.trim() === selected.topic
-      study.disabled = !save.disabled
+      study.disabled = settings.open && !save.disabled
       if (save.disabled) drafts.delete(selected.id)
       else drafts.set(selected.id, topic.value)
     }
     topic.onkeydown = event => {
       if (!event.isComposing && event.key === 'Enter') save.click()
     }
-    tools.append(kicker, heading, objective, row(study, complete, star, clear),
-      el('small', t('学习本单元后，课堂助手可看到单元编号与知识点 ID。正文按需读取。', 'Study shares unit and topic IDs with the tutor. Text is retrieved on request.')),
+    const settings = field('details', 'settings')
+    const settingsTitle = el('summary', t('知识点关联', 'Topic mapping'))
+    settingsTitle.prepend(icon('M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2'))
+    settings.append(settingsTitle,
       row(label(t('知识点 ID', 'Knowledge topic ID'), topic), save),
       el('small', t('更改关联后，历史记录和已授权的回答仍保留在原知识点。', 'Changing the topic keeps history and sharing permissions under the old ID.')))
+    const focus = button('reading', '', () => {
+      setReading(!box.classList.contains('is-reading'))
+      reader.scrollIntoView({ block: 'start' })
+    }, 'plain')
+    function setReading(enabled) {
+      box.classList.toggle('is-reading', enabled)
+      focus.setAttribute('aria-pressed', String(enabled))
+      focus.title = enabled ? t('退出专注阅读', 'Exit reading mode') : t('专注阅读', 'Reading mode')
+      focus.setAttribute('aria-label', focus.title)
+      focus.replaceChildren(icon(enabled
+        ? 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6'
+        : 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5'))
+      if (enabled) focus.append(t('退出专注', 'Exit'))
+    }
+    setReading(false)
+    panel.onkeydown = event => {
+      if (event.key === 'Escape' && box.classList.contains('is-reading')) {
+        setReading(false)
+        focus.focus()
+      }
+    }
+    const meta = row(kicker, row(star, focus))
+    settings.ontoggle = () => { study.disabled = settings.open && drafts.has(selected.id) }
+    const actions = row(study, complete, clear)
+    actions.classList.add('campus-actions')
+    const privacy = el('small', t('课堂助手将获取单元与知识点 ID，原文按需读取。', 'Your tutor receives IDs. Text is retrieved on request.'), 'campus-privacy')
+    study.setAttribute('aria-describedby', 'campus-privacy')
+    privacy.id = 'campus-privacy'
+    tools.append(meta, heading)
+    const nav = el('div', '', 'unit-switch')
+    const index = () => data.units.indexOf(selected)
+    const before = button('before', t('上一节', 'Previous'), () => choose(data.units[index() - 1]), '')
+    const after = button('after', t('下一节', 'Next'), () => choose(data.units[index() + 1]), '')
+    before.prepend(icon('m15 6-6 6 6 6'))
+    after.append(icon('m9 6 6 6-6 6'))
+    nav.append(before, settings, after)
+    const resources = el('div')
     reader.tabIndex = -1
     function refresh() {
       for (const btn of toggle.children) btn.setAttribute('aria-pressed', String(btn.dataset.track === data.track))
       meter.max = data.units.length
       meter.value = data.units.filter(unit => unit.completed).length
-      count.textContent = t('两种顺序共享进度', 'Shared progress') + ' · ' + meter.value + ' / ' + meter.max
+      count.textContent = t('已完成 ', 'Completed ') + meter.value + ' / ' + meter.max + t(' 单元', ' units')
+      before.disabled = index() === 0
+      after.disabled = index() === data.units.length - 1
+      before.title = data.units[index() - 1]?.title ?? ''
+      after.title = data.units[index() + 1]?.title ?? ''
+      before.hidden = after.hidden = data.units.length === 1
       drawList()
-      kicker.textContent = [lines(selected), reasons[selected.reason] ?? selected.reason].filter(Boolean).join(' · ')
+      kicker.replaceChildren(el('b', t('单元 ', 'Unit ') + String(index() + 1).padStart(2, '0')), el('span', lines(selected)))
       heading.textContent = selected.title
       clear.hidden = selected.id !== data.focus
       objective.textContent = localize(selected.objective)
-      star.textContent = selected.starred ? t('★ 已收藏', '★ Starred') : t('☆ 收藏', '☆ Star')
+      star.replaceChildren(icon('M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z'), selected.starred ? t('已收藏', 'Saved') : t('收藏', 'Save'))
       complete.textContent = selected.completed ? t('✓ 已完成', '✓ Completed') : t('标为完成', 'Mark complete')
       star.setAttribute('aria-pressed', String(selected.starred))
       complete.setAttribute('aria-pressed', String(selected.completed))
@@ -437,8 +514,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         selected = data.units.find(unit => unit.id === selected.id)
         refresh()
         if (selected.id === unitId) {
-          const old = tools.nextElementSibling
-          old.replaceWith(links(selected.links))
+          resources.replaceChildren(links(selected.links))
           return selected.links
         }
       })
@@ -457,15 +533,17 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     }
     function showUnit() {
       const excerpt = el('section', '', 'campus-excerpt')
-      reader.replaceChildren(tools, links(selected.links), excerpt)
+      settings.open = drafts.has(selected.id)
+      resources.replaceChildren(links(selected.links))
+      reader.replaceChildren(tools, excerpt, resources, objective, actions, privacy, nav)
       refresh()
-      read(selected.id, excerpt)
+      read(selected, excerpt)
       extras()
     }
     showUnit()
   }
 
-  function read(unitId, excerpt) {
+  function read({ id: unitId, title }, excerpt) {
     const text = field('div', 'text')
     text.tabIndex = 0
     const info = el('small')
@@ -486,12 +564,17 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         if (step > 0) pages.push(offset)
         if (step < 0) pages.pop()
         nextOffset = result.nextOffset
-        text.textContent = result.text
+        // Hide only a repeated Markdown heading. Preserve code, whitespace
+        // and literal source characters without interpreting arbitrary HTML.
+        const first = !offset && /^ {0,3}#{1,6}[ \t]+([^\n]+)\n+/.exec(result.text)
+        text.textContent = first && first[1].replace(/\s+#+\s*$/, '').trim() === title &&
+          result.text.slice(first[0].length).trim() ? result.text.slice(first[0].length) : result.text
+        pager.hidden = !offset && result.nextOffset == null
         text.scrollTop = 0
         info.textContent = t('第 ' + pages.length + ' 页', 'Page ' + pages.length)
         if (step) {
           text.focus({ preventScroll: true })
-          text.scrollIntoView({ block: 'nearest' })
+          text.scrollIntoView({ block: box.classList.contains('is-reading') ? 'start' : 'nearest' })
         }
       } catch {
         if (!mounted() || !panel.contains(excerpt)) return
