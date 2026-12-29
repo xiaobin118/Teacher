@@ -322,11 +322,16 @@ try {
   await page.click('#campus-font')
   await preview('cs336-mobile')
   await page.click('#campus-larger')
+  // The compact first lesson can be shorter than a tall phone in Linux
+  // Chrome. Exercise sticky positioning only after scrolling past its origin.
+  await page.setViewportSize({ width: 390, height: 520 })
   await page.locator('#campus-text h4').nth(1).selectText()
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  assert.ok((await page.locator('.campus-detail').boundingBox()).y < 0)
   assert.equal((await page.locator('.reading-toolbar').boundingBox()).y, 0)
   await page.click('#campus-guide')
   await page.waitForSelector('.companion-drawer[open]')
+  await page.setViewportSize({ width: 390, height: 844 })
   await pin.click()
   assert.equal(await quote.textContent(), '手算一轮 BPE')
   await preview('cs336-assistant')
