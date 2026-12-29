@@ -1,0 +1,7 @@
+node_modules/
+.teacher/
+*.log
+.env
+.env.*
+.DS_Store
+coverage/
