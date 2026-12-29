@@ -37,7 +37,8 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const first = await connect()
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
-    ['teacher_list', 'teacher_open', 'teacher_path', 'teacher_start', 'teacher_step', 'teacher_workspace'])
+    ['context', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_get', 'graph_save',
+      'list', 'open', 'path', 'quiz_list', 'quiz_save', 'start', 'step', 'teach', 'workspace'].map(t => 'teacher_' + t))
   assert.ok(!JSON.stringify(tools).includes(env.TEACHER_DATA_DIR))
   const path = await call(first, 'path', { nodes: [{ id: 'bits' }, { id: 'page', prerequisites: ['bits'] }],
     startId: 'bits', goalId: 'page' })
@@ -117,4 +118,60 @@ test('CLI rejects duplicate input keys, including escaped spellings', t => {
   assert.equal(bad.status, 1)
   assert.deepEqual(bad.result, { error: 'invalid' })
   assert.deepEqual(cli(env, 'list', '').result, [])
+})
+
+test('real MCP and browser endpoints exchange learning data across a server restart', async t => {
+  const env = workspace(t)
+  async function connect() {
+    const client = new Client({ name: 'teacher-host', version: '1' })
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [script('mcp')], env }))
+    t.after(() => client.close())
+    const tool = async (name, args = {}) => {
+      const reply = await client.callTool({ name: 'teacher_' + name, arguments: args })
+      assert.ok(!reply.isError, reply.content[0].text)
+      return JSON.parse(reply.content[0].text)
+    }
+    const { origin, hash } = new URL((await tool('workspace')).url)
+    const post = async (name, args) => {
+      const response = await fetch(origin + '/api/' + name, { method: 'POST',
+        headers: { origin, 'Content-Type': 'application/json', 'X-Teacher': hash.slice(1) },
+        body: JSON.stringify(args) })
+      assert.ok(response.ok, String(response.status))
+      return response.json()
+    }
+    return { client, tool, post }
+  }
+  const { client, tool, post } = await connect()
+  const courseId = 'math'
+  const { sessionId, revision } = await tool('start', { courseId, goal: '梯度下降', topics: ['gradient'] })
+  const nodes = [{ id: 'slope' }, { id: 'gradient', prerequisites: ['slope'] }]
+  await tool('graph_save', { revision: 0, nodes })
+  const state = await post('context', { courseId })
+  await post('signal', { courseId, sessionId, revision, evidence: state.evidence, request: 'experiment' })
+  assert.equal((await tool('context', { courseId })).request, 'experiment')
+  const spec = { title: '沿斜率下降', question: '下一步 x 是多少？', unit: '', transfer: '步长加倍后呢？',
+    frames: [{ label: '起点', value: 4, note: '对 x² 取学习率 0.25。' },
+      { label: '一步', value: 2, note: '4 - 8 × 0.25 = 2。' }] }
+  const saved = await tool('experiment_save', { courseId, spec })
+  const quizId = 'math-gradient'
+  await tool('quiz_save', { courseId, quizId, title: '方向', questions: [
+    { type: 'single', prompt: '通常沿什么方向下降？', options: ['正梯度', '负梯度'], correct: [1],
+      explanation: 'hidden until grading', knowledgeId: 'gradient' },
+  ] })
+  await client.close()
+  const other = await connect()
+  assert.deepEqual((await other.post('graph_get', {})).nodes, nodes)
+  assert.deepEqual((await other.post('experiment_open', { experimentId: saved.experimentId })).spec, spec)
+  await other.post('experiment_observe', { experimentId: saved.experimentId, revision: 1, observed: 2, predicted: 1 })
+  const quiz = await other.post('quiz_open', { quizId })
+  assert.doesNotMatch(JSON.stringify(quiz), /hidden until grading|explanation/)
+  await other.post('quiz_submit', { quizId, revision: quiz.revision, answers: [[0]] })
+  const ctx = await other.tool('context', { courseId })
+  assert.equal(ctx.request, null)
+  assert.equal(ctx.experiment.latest.predicted, 1)
+  assert.equal(ctx.suggestion.knowledgeId, 'slope')
+  assert.doesNotMatch(JSON.stringify(ctx), /hidden until grading|正梯度|学习率/)
+  const card = { message: '回到斜率的含义。', question: '如果导数为正，往哪边走？' }
+  await other.tool('teach', { courseId, sessionId, revision, evidence: ctx.evidence, ...card })
+  assert.deepEqual((await other.post('context', { courseId })).card, card)
 })

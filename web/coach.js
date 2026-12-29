@@ -1,0 +1,136 @@
+const intents = { hint: '给我提示', example: '换个例子', quiz: '出一组题', experiment: '设计实验', transfer: '换个情境' }
+const reasons = {
+  missed: '根据未通过的题目，建议回到关键环节。',
+  transfer: '换个场景，检查能否独立运用。',
+  unfinished: '可以接着完成上次实验。',
+  untried: '有新题集可以练习。',
+}
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag)
+  if (cls) node.className = cls
+  node.textContent = text ?? ''
+  return node
+}
+
+function action(label, fn) {
+  const node = el('button', label, 'plain')
+  node.type = 'button'
+  node.onclick = fn
+  return node
+}
+
+export function mountCoach(root, { request, course, navigate, onLearn, labels }) {
+  const { courseId, revision, sessionId } = course
+  const box = el('section', '', 'coach')
+  const head = el('div', '', 'coach-row')
+  head.append(el('strong', '学习反馈'), action('Quiz 练习', () => navigate('quiz')),
+    action('实验室', () => navigate('lab')))
+  const summary = el('div', '', 'coach-summary')
+  const status = el('small')
+  status.setAttribute('role', 'status')
+  const controls = el('div', '', 'coach-row')
+  const handoff = el('div', '', 'coach-handoff')
+  handoff.hidden = true
+  box.append(head, summary, controls, handoff, status)
+  root.append(box)
+  let alive = true, loading = false, expired = false, current, watchUntil = 0
+
+  function render(data) {
+    if (data.request && data.request !== current?.request) watchUntil = Date.now() + 120000
+    if (data.card) watchUntil = 0
+    if (data.previousQuestion) {
+      const original = root.querySelector('blockquote')
+      if (original) original.textContent = '上一步 AI 提问 · ' + data.previousQuestion
+    }
+    current = data
+    const { suggestion, experiment, quiz, card } = data
+    summary.replaceChildren()
+    const results = []
+    if (quiz?.latest) {
+      results.push((quiz.latest.retry ? '错题重练' : '最近练习') + '  ' + quiz.latest.correct + '/' + quiz.latest.total)
+      if (quiz.weakTopics.length) results.push('待复习  ' + quiz.weakTopics.join('、'))
+    }
+    if (experiment?.latest) {
+      const { observed, steps, predicted } = experiment.latest
+      results.push('已观察 ' + observed + '/' + steps + ' 步，预测 ' + predicted + ' 次')
+    }
+    if (results.length) summary.append(el('div', results.join('  ·  '), 'coach-stats'))
+    if (suggestion && suggestion.reason !== 'requested') {
+      const { reason, knowledgeId, action: next } = suggestion
+      const row = el('div', '', 'coach-row advice')
+      row.append(el('span', reasons[reason]))
+      const label = knowledgeId ? '回顾 ' + knowledgeId : labels[next] ?? (next === 'experiment' ? '打开实验' : '去练习')
+      row.append(action(label, () => {
+        if (next === 'quiz' || next === 'experiment') navigate(next === 'quiz' ? 'quiz' : 'lab')
+        else {
+          const control = root.parentElement.querySelector('[data-action="' + next + '"]')
+          if (control) {
+            if (knowledgeId) control.dataset.suggested = knowledgeId
+            control.click()
+          }
+        }
+      }))
+      summary.append(row)
+    }
+    if (card) {
+      const note = el('section', '', 'coach-note')
+      note.append(el('strong', 'AI 讲解'), el('div', card.message), el('b', card.question))
+      summary.append(note)
+    }
+    if (course.status !== 'active') return
+    if (!controls.childElementCount) {
+      for (const [key, text] of Object.entries(intents)) {
+        const button = action(text, () => signal(key))
+        button.dataset.signal = key
+        controls.append(button)
+      }
+    }
+    for (const btn of controls.children) btn.setAttribute('aria-pressed', String(btn.dataset.signal === data.request))
+    handoff.hidden = !data.request
+    if (data.request) {
+      const prompt = '请调用 teacher_context 读取课程 ' + courseId + ' 的当前请求（' + intents[data.request] +
+        '），按请求生成内容并用对应工具保存，再读一次 teacher_context，用新版本调用 teacher_teach 把简短指导和一个问题发回课程。'
+      handoff.replaceChildren(el('small', '请求已存在本机。把下面这段话发给已连接 Teacher 的 AI 助手，回复会显示在这里。'),
+        el('div', prompt), action('复制给助手', async () => {
+          try {
+            await navigator.clipboard.writeText(prompt)
+            status.textContent = '已复制'
+          } catch { status.textContent = '请手动复制上方文字。' }
+        }))
+    }
+  }
+
+  async function sync(intent) {
+    if (!alive || expired || loading) return
+    loading = true
+    try {
+      if (intent) await request('signal', { courseId, revision, sessionId, evidence: current.evidence, request: intent })
+      const result = await request('context', { courseId })
+      if (!alive) return
+      if (result.sessionId !== sessionId || result.revision !== revision) {
+        expired = true
+        controls.hidden = handoff.hidden = true
+        summary.replaceChildren(action('课程已更新，重新打开', () => onLearn(courseId)))
+        return
+      }
+      if (current?.evidence !== result.evidence) render(result)
+      status.textContent = ''
+    } catch (error) {
+      if (alive) status.textContent = error.message === 'conflict'
+        ? '其他窗口有更新。请刷新课程后重新选择。' : '反馈暂时不可用，请刷新课程。'
+    } finally { loading = false }
+  }
+  const signal = key => sync(key)
+  const refresh = () => { if (!document.hidden && !root.closest('[hidden]')) sync() }
+  // A resource and the follow-up card can arrive in two separate commits.
+  // Poll only the local service, never the model, for a bounded interval.
+  const timer = setInterval(() => { if (Date.now() < watchUntil) refresh() }, 3200)
+  window.addEventListener('focus', refresh)
+  sync()
+  return () => {
+    alive = false
+    clearInterval(timer)
+    window.removeEventListener('focus', refresh)
+  }
+}

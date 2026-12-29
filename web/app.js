@@ -1,10 +1,10 @@
-import { mountGraph } from './graph.js'
+import { initGraph } from './graph-library.js'
+import { mountQuiz } from './quiz.js'
+import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
-import { planPath } from '../src/core/path.js'
-import { parseJson } from '../src/parse-json.js'
 
 const byId = id => document.getElementById(id)
-const pages = { home: '学习工作台', map: '知识图谱', lab: '实验室', lesson: '课程学习' }
+const pages = { home: '学习工作台', map: '知识图谱', quiz: 'Quiz 练习', lab: '实验室', lesson: '课程学习' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
 const labels = {
   ask: '提问', explain: '讲解', example: '举例', counterexample: '反例', selfExplain: '自己解释',
@@ -25,7 +25,9 @@ const example = [
   ['math.gradient', '梯度'], ['ml.optimization', '梯度下降', 'math.gradient'],
   ['ml.loss', '损失函数'], ['dl.training', '神经网络训练', 'ml.optimization', 'ml.loss'],
 ].map(([id, label, ...prerequisites]) => ({ id, label, prerequisites }))
-let nodes = example
+const graph = initGraph({ request, onLearn: start, example })
+let course = null, releaseCoach, releaseQuiz, releaseLab
+let labSession, quizSession
 let sequence = 0
 let pending = false
 
@@ -71,7 +73,10 @@ async function task(name, data, show, form) {
   } catch (error) {
     if (ticket === sequence) {
       message(errors[error.message] ?? '无法连接教学服务，请检查本机服务和访问链接。', target)
-      if (name === 'list') byId('courses').replaceChildren()
+      if (name === 'dashboard') {
+        showCourses([])
+        byId('courses').replaceChildren()
+      }
     }
   } finally {
     if (write) {
@@ -83,6 +88,8 @@ async function task(name, data, show, form) {
 
 function select(page) {
   sequence++
+  releaseCoach?.()
+  releaseCoach = null
   if (compact.matches) toggleRail(false)
   message('')
   for (const id of Object.keys(pages)) byId(id).hidden = id !== page
@@ -103,29 +110,35 @@ function navigate(page) {
   if (pending) return
   select(page)
   if (page === 'home') task('dashboard', {}, showCourses)
-  if (page === 'map' && !byId('graph-root').childElementCount) drawGraph()
-  if (page === 'lab' && !byId('lab').childElementCount) mountExperiment(byId('lab'))
+  if (page === 'map') graph.show()
+  const props = { request, course, onLearn: openCourse }
+  if (page === 'lab' && (!releaseLab || course?.sessionId !== labSession)) {
+    releaseLab?.()
+    labSession = course?.sessionId
+    releaseLab = mountExperiment(byId('lab'), props)
+  } else if (page === 'lab') {
+    byId('lab').querySelector('[data-refresh]')?.click()
+  }
+  if (page === 'quiz' && (!releaseQuiz || course?.sessionId !== quizSession)) {
+    releaseQuiz?.()
+    quizSession = course?.sessionId
+    releaseQuiz = mountQuiz(byId('quiz'), props)
+  } else if (page === 'quiz') {
+    byId('quiz').querySelector('[data-refresh-list]')?.click()
+  }
 }
 
-function start(topic) {
+function start(topic, label) {
   if (pending) return
   const form = byId('course-form')
   form.reset()
   message('', form.querySelector('[role=alert]'))
   if (topic) {
-    form.elements.goal.value = '理解' + (nodes.find(n => n.id === topic)?.label || topic)
+    form.elements.goal.value = '理解' + (label || topic).slice(0, 238)
     form.elements.topics.value = topic
     form.elements.courseId.value = topic.replaceAll('.', '-').slice(0, 64)
   }
   byId('start').showModal()
-}
-
-let releaseGraph
-function drawGraph() {
-  releaseGraph?.()
-  byId('source').textContent = (nodes === example ? '跨课程示例' : '自定义图谱') + ' · ' + nodes.length + ' 个节点'
-  byId('graph-root').replaceChildren()
-  releaseGraph = mountGraph(byId('graph-root'), { nodes, onLearn: start })
 }
 
 function openCourse(courseId) {
@@ -211,6 +224,7 @@ search.oninput = renderLibrary
 
 function showLesson(s) {
   select('lesson')
+  course = s
   const { courseId, sessionId, revision } = s
   const root = byId('lesson')
   const top = element('div', '', 'desk-row')
@@ -222,7 +236,7 @@ function showLesson(s) {
     element('h2', s.goal))
   if (s.prompt) {
     card.append(element('strong', labels[s.step]))
-    if (s.localPrompt) card.append(element('blockquote', s.localPrompt.text))
+    if (s.localPrompt) card.append(element('blockquote', '内置题面 · ' + s.localPrompt.text))
     card.append(element('p', s.prompt))
   }
   if (s.review) card.append(element('small', '仅记录回答动作。可在本机 CLI 复核，或选择下一个学习步骤。'))
@@ -233,11 +247,12 @@ function showLesson(s) {
       if (['finish', 'cancel'].includes(action) && !confirm('确定要' + labels[action] + '吗？此操作不可撤回。')) return
       const args = { courseId, sessionId, revision, action }
       if (action === 'prerequisite') {
-        args.knowledgeId = prompt('输入先修知识点 ID，例如 math.gradient')?.trim()
+        args.knowledgeId = prompt('输入先修知识点 ID，例如 math.gradient', control.dataset.suggested ?? '')?.trim()
         if (!args.knowledgeId) return
       }
       task('step', args, showLesson)
     }, action === s.next ? 'cta' : 'plain')
+    control.dataset.action = action
     if (['cancel', 'finish'].includes(action)) control.classList.add('danger')
     return control
   }
@@ -257,6 +272,7 @@ function showLesson(s) {
   else layout.className = ''
   layout.append(card)
   root.replaceChildren(top, layout)
+  releaseCoach = mountCoach(card, { request, course, navigate, onLearn: openCourse, labels })
   card.focus({ preventScroll: true })
   if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' })
 }
@@ -279,29 +295,6 @@ byId('course-form').onsubmit = event => {
   }, form)
 }
 
-const editor = byId('graph-form')
-byId('edit').onclick = () => {
-  message('', editor.querySelector('[role=alert]'))
-  editor.elements.nodes.value = JSON.stringify(nodes, null, 2)
-  byId('editor').showModal()
-}
-byId('sample').onclick = () => { editor.elements.nodes.value = JSON.stringify(example, null, 2) }
-editor.onsubmit = event => {
-  event.preventDefault()
-  let parsed
-  try {
-    if (editor.elements.nodes.value.length > 1048576) throw new Error()
-    parsed = parseJson(editor.elements.nodes.value)
-    planPath(parsed, parsed[0].id)
-    if (new Set(parsed.map(n => n.id)).size !== parsed.length) throw new Error()
-  } catch {
-    message('请提供 1 至 200 个有效节点，ID 不能重复。请参考示例中的字段和格式。', editor.querySelector('[role=alert]'))
-    return
-  }
-  nodes = parsed
-  drawGraph()
-  byId('editor').close()
-}
 const compact = matchMedia('(max-width: 930px)')
 const rail = byId('sidebar'), menu = byId('menu'), grip = byId('resize')
 let activePage = 'home'

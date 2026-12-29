@@ -16,7 +16,7 @@ test('workspace serves only approved assets and authenticated same-origin comman
   const post = (cmd, override = {}, body = '{}') => fetch(origin + '/api/' + cmd,
     { method: 'POST', headers: { ...headers, ...override }, body })
   for (const name of ['/', '/index.html', '/app.js', '/style.css', '/graph.css', '/graph.js',
-    '/experiment.css', '/experiment.js', '/src/core/path.js', '/src/core/validation.js', '/src/parse-json.js']) {
+    '/coach.js', '/coach.css', '/quiz.js', '/quiz.css', '/graph-library.js', '/experiment.css', '/experiment.js', '/src/core/path.js', '/src/core/validation.js', '/src/parse-json.js']) {
     const res = await fetch(origin + name)
     assert.equal(res.status, 200, name)
     assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/)
@@ -28,7 +28,7 @@ test('workspace serves only approved assets and authenticated same-origin comman
   for (const fields of [{origin:'https://example.org'}, {'x-teacher':'1'}, {'content-type':'text/plain'}]) {
     assert.equal((await post('list', fields)).status, 403)
   }
-  for (const cmd of ['archive','review','constructor']) assert.equal((await post(cmd)).status, 404)
+  for (const cmd of ['archive','review','teach','constructor']) assert.equal((await post(cmd)).status, 404)
   for (const body of ['{"a":0,"a":1}', '{', ' '.repeat(65537)]) {
     assert.equal((await post('start', {}, body)).status, 400)
   }

@@ -1,0 +1,14 @@
+.coach { border-top:1px solid var(--line); padding-top:20px; margin-top:26px; overflow-wrap:anywhere }
+.coach .coach-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+.coach .coach-row strong { margin-right:auto; color:var(--ink); font-size:16px }
+.coach .plain { font-size:13px; padding:7px 11px }
+.coach .plain[aria-pressed=true] { color:var(--accent); background:var(--tint); border-color:#c7baef }
+.coach-summary { margin:16px 0 }
+.coach-stats { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums }
+.coach .advice { margin-top:10px; justify-content:space-between }
+.coach-note,.coach-handoff { background:#f7f6ff; border-radius:10px; padding:16px; margin-top:16px; line-height:1.75; white-space:pre-wrap }
+.coach-note b { display:block; margin-top:8px }
+.coach-handoff { background:var(--base); font-size:13px }
+.coach-handoff div { margin:6px 0 12px; user-select:all }
+.coach [role=status]:not(:empty) { margin-top:10px }
+@media(max-width:700px) { .coach .plain { min-height:40px } }

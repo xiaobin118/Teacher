@@ -62,7 +62,7 @@ try {
   for (const width of [1320, 960, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 })
     if (width === 768) await page.emulateMedia({ reducedMotion: 'reduce' })
-    for (const tab of ['home', 'map', 'lab']) {
+    for (const tab of ['home', 'map', 'quiz', 'lab']) {
       await navigate(tab)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, tab + ' at ' + width)
       if (width === 1320 && tab === 'map') {
@@ -97,14 +97,68 @@ try {
   assert.equal(await page.inputValue('[name=topics]'), 'os.tlb')
   await page.fill('[name=courseId]', 'smoke')
   await page.click('#course-form .cta')
-  await page.click('.lesson-actions .cta')
+  await page.click('[data-signal=experiment]')
+  await page.waitForSelector('.coach-handoff')
+  const ctx = await run('context', { courseId: 'smoke' })
+  assert.equal(ctx.request, 'experiment')
+  const saved = await run('experiment_save', { courseId: 'smoke', spec: {
+    title: '缓存访问', unit: '', kind: 'state', question: '下一次是否命中？', transfer: '换一种访问顺序呢？',
+    frames: [{ label: '访问 A', value: '未命中', note: '缓存为空。' },
+      { label: '再次访问 A', value: '命中', note: 'A 已缓存。' }],
+  } })
+  const { sessionId, revision, evidence } = await run('context', { courseId: 'smoke' })
+  await run('teach', { courseId: 'smoke', sessionId, revision, evidence,
+    message: '请先观察第一次填充。', question: '同一页再次访问会怎样？' })
+  await page.waitForSelector('.coach-note:has-text("第一次填充")')
+  await page.click('[data-action=respond]')
+  await page.waitForSelector('blockquote:has-text("同一页再次访问")')
+  await page.click('.coach button:has-text("实验室")')
+  await page.waitForSelector('#lab h2:has-text("缓存访问")')
+  await page.fill('[name=guess]', '命中')
+  await page.click('#lab [type=submit]')
+  await page.click('#lab [data-observe]')
+  await page.waitForSelector('[data-observation]:has-text("已回传")')
+  const seen = await run('experiment_open', { experimentId: saved.experimentId })
+  assert.deepEqual(seen.observation, { observed: 2, predicted: 1, complete: true })
+  await page.click('#lab [data-learn]')
+  await run('quiz_save', { courseId: 'smoke', quizId: 'quiz-1', title: '迁移练习', questions: [
+    { type: 'single', knowledgeId: 'os.tlb', prompt: '首次访问空缓存命中吗？',
+      options: ['是', '否'], correct: [1], explanation: '尚无条目。' },
+    { type: 'multiple', knowledgeId: 'os.tlb', prompt: '选择两种可能的结果。',
+      options: ['命中', '未命中', '必然缺页'], correct: [0, 1], explanation: '检查映射。' },
+  ] })
+  await page.click('.coach button:has-text("Quiz")')
+  await page.click('.qz button:has-text("开始练习")')
+  await page.check('.qz input[type=radio] >> nth=0')
+  await page.check('.qz input[type=checkbox] >> nth=0')
+  await page.check('.qz input[type=checkbox] >> nth=1')
+  await page.click('.qz [type=submit]')
+  await page.waitForSelector('.qz-score')
+  assert.deepEqual((await run('context', { courseId: 'smoke' })).quiz.weakTopics, ['os.tlb'])
+  await page.click('.qz button:has-text("重练错题")')
+  await page.check('.qz input[type=radio] >> nth=1')
+  await page.click('.qz [type=submit]')
+  await page.click('.qz button:has-text("返回课程")')
+  await page.waitForSelector('.coach-stats:has-text("错题重练")')
+  assert.equal((await run('context', { courseId: 'smoke' })).quiz.next, 'transfer')
   await page.waitForSelector('#lesson blockquote')
   assert.equal((await run('open', { courseId: 'smoke' })).revision, 2)
   await page.reload()
   await page.click('.course-link:has-text("smoke")')
   await page.waitForSelector('#lesson blockquote')
+  await navigate('map')
+  await page.click('#edit')
+  await page.fill('#graph-id', 'os.page')
+  await page.fill('#graph-label', '页表')
+  await page.click('#graph-apply')
+  await page.click('#graph-form .cta')
+  await page.waitForSelector('#editor', { state: 'hidden' })
+  await page.reload()
+  await navigate('map')
+  await page.waitForSelector('#source:has-text("版本 1")')
+  assert.equal((await run('graph_get', {})).nodes[0].id, 'os.page')
   assert.deepEqual(errors, [])
-  console.log('Passed course navigation, responsive layout, keyboard, graph, experiments and restart')
+  console.log('Passed navigation, responsive layouts, keyboard, graph persistence, lesson sync, experiments, quiz retries and restart')
 } finally {
   server.close()
   await browser?.close()

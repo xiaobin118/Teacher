@@ -84,7 +84,7 @@ export function mountGraph(root, { nodes, onLearn }) {
   box.className = 'tg-map'
   root.replaceChildren(box)
   if (!points.size) {
-    box.textContent = '当前没有知识点，请先添加课程。'
+    box.textContent = '当前图谱为空。点击「编辑图谱数据」添加知识点或载入示例。'
     return
   }
   // Only static markup. All course content is assigned as text.
@@ -200,7 +200,7 @@ export function mountGraph(root, { nodes, onLearn }) {
     if (field.clientWidth) autoFit ? fit() : center()
   })
   observer.observe(field)
-  learn.onclick = () => onLearn(selected)
+  learn.onclick = () => onLearn(selected, points.get(selected).label)
   from.onchange = () => select(selected)
   let matches = [], next = 0
   search.oninput = () => {

@@ -9,6 +9,37 @@
   color: var(--tg-ink);
   min-width: 0;
 }
+.tg-library { display:flex; flex-wrap:wrap; gap:8px }
+#map > .desk-row { gap:10px }
+#editor { width:min(700px,94vw) }
+#graph-form :is(label,footer), #graph-form { min-width:0 }
+#graph-form textarea { font:13px/1.6 ui-monospace,Consolas,monospace; background:#fafafc; tab-size:2 }
+#graph-form [role=alert] { margin:0 }
+#graph-form .tg-compare {
+  display:grid; gap:12px; justify-items:start; padding:14px; border-radius:12px;
+  border:1px solid #ded9f6; background:var(--tint);
+}
+#graph-form .tg-compare > div { display:grid; gap:10px; width:100% }
+#graph-form .tg-compare textarea { background:white }
+#graph-form .tg-compare button { font-size:13px }
+#graph-form footer { flex-wrap:wrap; gap:8px }
+#graph-form .tg-node {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px;
+  min-width:0; margin:0; padding:16px; border:1px solid #e6e0fb;
+  border-radius:12px; background:#f8f7ff;
+}
+#graph-form .tg-node :is(input,select) {
+  display:block; background:#fff; width:100%; border:1px solid #d6d6db;
+  border-radius:8px; margin-top:4px; padding:8px 10px; font:400 14px/1.5 system-ui;
+}
+#graph-form .tg-node input:read-only { background:#efeff5; color:var(--muted) }
+#graph-form .tg-node div { display:flex; grid-column:1/-1; justify-content:space-between; align-items:center; gap:8px }
+#graph-form .tg-node .plain { color:var(--accent); white-space:nowrap }
+@media (max-width:560px) {
+  #graph-form .tg-node { grid-template-columns:minmax(0,1fr); gap:8px; padding:10px }
+  #graph-form .tg-node div { flex-wrap:wrap }
+}
+#graph-root .tg-map:only-child:not(:has(.tg-tools)) { padding:48px 18px; text-align:center; color:var(--muted) }
 .tg-map :is(.tg-tools, .tg-summary, .tg-route, .tg-route div, .tg-zoom) {
   display: flex;
   align-items: center;

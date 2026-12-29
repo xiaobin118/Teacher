@@ -4,19 +4,24 @@ import { readFile } from 'node:fs/promises'
 import { parseJson } from './parse-json.js'
 import { publicError } from './service.js'
 
-const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css',
+const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
+  '/quiz.js', '/quiz.css', '/coach.js', '/coach.css',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
 assets.set('/', assets.get('/index.html'))
-const routes = new Map(['list', 'dashboard', 'open', 'step', 'start'].map(name => ['/api/' + name, name]))
+const routes = new Map([
+  'list', 'dashboard', 'open', 'step', 'start', 'context', 'signal', 'graph_get', 'graph_save',
+  'quiz_list', 'quiz_open', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
+].map(name => ['/api/' + name, name]))
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
-async function input(req) {
+async function input(req, command) {
+  const limit = ['experiment_save', 'graph_save'].includes(command) ? 1024 * 1024 : 65536
   const chunks = []
   let size = 0
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length
-    if (size > 65536) {
+    if (size > limit) {
       req.resume()
       throw new Error()
     }
@@ -51,7 +56,7 @@ export async function startWorkspace(run) {
       if (req.headers.origin !== 'http://' + host || req.headers['x-teacher'] !== token ||
         !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'])) return denied()
       let body
-      try { body = await input(req) } catch { return json(400, { error: 'invalid' }) }
+      try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
       return json(200, await run(command, body))
     } catch (error) {
       const result = publicError(error)

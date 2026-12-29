@@ -8,13 +8,24 @@
 
 ## 打开交互工作台
 
-安装依赖后，在 Codex 桌面端说「调用 teacher_workspace，在本机内置浏览器打开学习工作台」。旧会话若只看到五个工具，重载 MCP 服务或新建会话。也可以从终端独立运行 `npm run workspace`，在本机浏览器打开输出的完整链接。
+安装依赖后，在 Codex 桌面端说「调用 teacher_workspace，在本机内置浏览器打开学习工作台」。旧会话若看不到 teacher_context，重载 MCP 服务或新建会话。也可以从终端独立运行 `npm run workspace`，在本机浏览器打开输出的完整链接。
 
 - **工作台** 与对话共用同一份课程文件。可以按目标或 ID 搜索、按状态筛选，或直接接着上次学习。卡片上的四段标记表示已访问的教学环节，不代表成绩或掌握程度。跨客户端更新后点击刷新，核对当前步骤再继续。
-- **知识图谱** 支持搜索、缩放、查看先修路径和从节点开课。可在「编辑图谱数据」中粘贴自定义节点数组。默认显示跨课程示例。
+- **[知识图谱](docs/graph.md)** 支持搜索、缩放、查看先修路径和从节点开课。通过表单或 JSON 编辑，保存后所有同目录客户端共享。未保存过图谱时显示跨课程示例。
 - **实验室** 让学生先预测，再逐步观察、回放和尝试迁移问题。任何学科均可用 [实验 JSON](docs/experiments.md) 描述数值变化或离散状态。
 
-自定义图谱和实验仅保留在当前页面。工作台链接含临时访问凭据，不要分享。终端启动时用 Ctrl+C 停止，MCP 启动时随该服务进程退出。参见 [Mermaid 架构图与权限边界](docs/rfc-002.md)。
+- **[Quiz 练习](docs/quiz.md)** 支持按课出题、单多选、交卷解析和重练错题。点「返回课程」查看复习建议。
+- **[学习反馈](docs/teaching.md)** 可在课程页向已连接的助手请求提示、示例、练习、实验或迁移问题。助手可以把讲解发回当前课程。
+
+保存的图谱、实验和题集会跨重启保留。编辑草稿和未提交选项仅在页面内。工作台链接含临时访问凭据，不要分享。终端启动时用 Ctrl+C 停止，MCP 启动时随该服务进程退出。参见 [Mermaid 架构图与权限边界](docs/rfc-002.md)。
+
+### 在对话和工作台之间继续学习
+
+> 用 Teacher 打开课程 net，如果还没有就以「带宽与延迟」为目标开课。用 teacher_context 查看当前进度。设计一个固定延迟、逐步提高带宽的预测实验，用 teacher_experiment_save 关联到这门课。再用 teacher_quiz_save 保存两道独立迁移题，先不要透露答案。打开 teacher_workspace。
+
+在实验室做预测、回传次数，然后到 Quiz 交卷。回到对话后可以说「重新读取 net 的 teacher_context，针对我最需要复习的知识点，用 teacher_teach 发回一个提示和一个问题」。
+
+AI 内容由当前助手按用户请求生成。工作台不会自行购买模型服务、发送对话或在后台唤醒模型。需要支持 MCP 的客户端和用户许可。请核对 AI 编写的实验假设与题目答案。
 
 ## 快速开始
 
@@ -64,6 +75,10 @@ $s.prompt
 
 | MCP 工具 | CLI | 用法 |
 | --- | --- | --- |
+| `teacher_context` / `teacher_teach` | context / teach | 读取本课证据和请求，再用原版本写回教学卡片 |
+| `teacher_graph_get` / `teacher_graph_save` | graph_get / graph_save | 读取和按版本保存全局图谱 |
+| `teacher_experiment_save` / `teacher_experiment_list` / `teacher_experiment_open` | 对应的 experiment_* 命令 | 设计、保存、查找或查看实验 |
+| `teacher_quiz_save` / `teacher_quiz_list` | quiz_save / quiz_list | 生成题集、查看进度 |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |
 | `teacher_workspace` | npm run workspace | 按需打开本地工作台，返回私有链接 |
 | `teacher_start` | start | 提供 courseId、goal，可选最多 3 个 topics |
@@ -85,7 +100,7 @@ echo '{"nodes":[{"id":"csapp.address"},{"id":"os.paging","prerequisites":["csapp
 
 - [操作手册](docs/operations.md) 介绍复核、归档、故障恢复和隐私边界。
 - [RFC 001](docs/rfc-001.md) 与 [设计及验收计划](docs/superpowers/plans/2026-12-29-teacher.md) 说明为什么保留 CLI 并选用本地 MCP。
-- [DSH 依赖审计与接入](docs/dsh-audit.md) 和 [上游来源](docs/upstream.md) 对照已发布的 3.5.0。Quiz、材料授权、工作台、实验和原有浏览器记录继续由 DSH 管理。
+- [DSH 依赖审计与接入](docs/dsh-audit.md) 和 [上游来源](docs/upstream.md) 对照已发布的 3.5.0。桌面练习与 DSH 的题集、材料授权、浏览器历史相互独立。
 
 界面变更遵循 [交互设计与验收标准](docs/workspace-design.md)，使用已安装的 Chrome 或 Edge 执行 `npm run test:ui`。
 

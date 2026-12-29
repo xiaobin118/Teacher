@@ -60,3 +60,22 @@
 .teacher-trial .trail li:last-child { border-color:#e69c65; box-shadow:0 0 0 3px #fce9d8; animation:appear .18s ease-out }
 .teacher-trial .trail small { display:block; margin-bottom:6px; font-size:12px; font-weight:500; color:var(--muted) }
 .teacher-trial .trail small::before { content:counter(frame,decimal-leading-zero) ' / '; color:#a94e10 }
+.teacher-trial .trial-library {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+}
+.teacher-trial .trial-library label { font-weight: 600 }
+.teacher-trial .trial-library input { width: min(224px, 100%); font-weight: 400 }
+.teacher-trial .trial-create { display: flex; gap: 10px; width: 100%; flex-wrap: wrap }
+.teacher-trial .trial-create input { flex: 1 1 240px; min-width: 0; background: #fffbf6 }
+.teacher-trial :is([data-copy], [data-save], [data-observe]) { background: #fff3e7; border-color: #f1d4bc; color: #984008 }
+.teacher-trial [data-prompt] { white-space: pre-wrap; font-family: inherit; padding: 10px; background: var(--base); user-select: all }
+.teacher-trial :is([data-feedback], [data-observation]) { display: block; font-size: 13px; color: var(--muted) }
+.teacher-trial [data-feedback]:empty { display: none }
+.teacher-trial [data-observe] { margin: 6px 0 }
+.teacher-trial .trial-library button { overflow-wrap: anywhere }
