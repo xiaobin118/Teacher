@@ -4,6 +4,7 @@ import { mountReview } from './review.js'
 import { openMemory } from './memory.js'
 import { mountQuiz } from './quiz.js'
 import { mountDebug } from './debug.js'
+import { mountPractice } from './practice.js'
 import { mountOutcomes } from './outcomes.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
@@ -13,7 +14,7 @@ import { unitGuide } from './unit-guide.js'
 
 const byId = id => document.getElementById(id)
 const pages = { home: '学习工作台', campus: '课程路线', map: '知识图谱', quiz: 'Quiz 练习', lab: '实验室',
-  lesson: '课程学习', review: '复习计划', debug: '读码调试', outcomes: '学习成效' }
+  lesson: '课程学习', review: '复习计划', debug: '读码调试', practice: '动手练习', outcomes: '学习成效' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
 const labels = {
   ask: '提问', explain: '讲解', example: '举例', counterexample: '反例', selfExplain: '自己解释',
@@ -159,6 +160,7 @@ function navigate(page) {
   })
   const props = { request, course, onLearn: openCourse }
   // Keep the in-memory trace and draft across tab switches.
+  if (page === 'practice' && !byId('practice').childElementCount) mountPractice(byId('practice'))
   if (page === 'debug' && !byId('debug').childElementCount) mountDebug(byId('debug'), {
     request, get course() { return course },
     onTransfer: (id, topic, description) => transfer(topic, description, true, id, 'debug'),

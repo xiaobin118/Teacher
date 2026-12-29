@@ -5,6 +5,7 @@ import { parseJson } from './parse-json.js'
 import { publicError } from './service.js'
 import { addPdfAssets } from './pdf-assets.js'
 import { readerChat } from './adapters/reader-chat.js'
+import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
 const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
@@ -14,6 +15,8 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
   '/debug.js', '/debug.css', '/src/core/debug.js',
+  '/practice.js', '/practice.css', '/practice-worker.js', '/src/core/practice-math.js', '/src/core/practice-code.js',
+  '/src/core/practice-runner.js',
   '/outcomes.js', '/outcomes.css',
   '/memory.js', '/memory.css', '/percent.js',
   '/daily.js', '/daily.css',
@@ -22,6 +25,8 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
 assets.set('/', assets.get('/index.html'))
 addPdfAssets(assets)
+addPracticeAssets(assets)
+const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
   'reader_chat', 'reader_chat_status',
   'reasoning_topics', 'reasoning_list', 'reasoning_submit', 'reasoning_review',
@@ -57,7 +62,7 @@ export async function startWorkspace(run, options) {
   const token = randomBytes(32).toString('hex')
   let host
   const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
-    res.setHeader('Content-Security-Policy', policy)
+    res.setHeader('Content-Security-Policy', req.url === '/practice-worker.js' ? workerPolicy : policy)
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
@@ -71,7 +76,8 @@ export async function startWorkspace(run, options) {
         const type = /\.m?js$/.test(file.pathname) ? 'text/javascript' :
           file.pathname.endsWith('.css') ? 'text/css' : 'text/html'
         const data = await readFile(file)
-        return res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(data)
+        const body = req.url.startsWith('/quickjs/core/') ? resolvePracticeImports(data) : data
+        return res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(body)
       }
       const command = routes.get(req.url)
       if (req.method !== 'POST' || !command) return json(404, { error: 'not_found' })

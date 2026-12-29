@@ -23,6 +23,8 @@ test('workspace serves only approved assets and authenticated same-origin comman
     '/materials.js', '/materials.css', '/pdf.js', '/pdfjs/pdf.mjs', '/pdfjs/pdf.worker.mjs',
     '/model.js', '/model.css', '/src/core/model.js',
     '/debug.js', '/debug.css', '/src/core/debug.js',
+    '/practice.js', '/practice.css', '/practice-worker.js', '/src/core/practice-math.js', '/src/core/practice-code.js',
+    '/src/core/practice-runner.js', '/quickjs/core/index.mjs', '/quickjs/browser/index.mjs', '/quickjs/ffi-types.mjs',
     '/outcomes.js', '/outcomes.css',
     '/memory.js', '/memory.css', '/percent.js',
     '/daily.js', '/daily.css',
@@ -30,9 +32,14 @@ test('workspace serves only approved assets and authenticated same-origin comman
     const res = await fetch(origin + name)
     assert.equal(res.status, 200, name)
     assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+    if (name === '/practice-worker.js') {
+      assert.match(res.headers.get('content-security-policy'), /'wasm-unsafe-eval'/)
+      assert.match(res.headers.get('content-security-policy'), /connect-src 'none'/)
+    } else assert.doesNotMatch(res.headers.get('content-security-policy'), /unsafe-eval/)
     assert.ok(!(await res.text()).includes(hash.slice(1)))
   }
-  for (const name of ['/src/local.js', '/.teacher/os.json', '/%2e%2e/package.json', '/api/list']) {
+  for (const name of ['/src/local.js', '/.teacher/os.json', '/%2e%2e/package.json', '/api/list',
+    '/quickjs/core/index.mjs.map', '/quickjs/browser/package.json']) {
     assert.equal((await fetch(origin + name)).status, 404)
   }
   for (const fields of [{origin:'https://example.org'}, {'x-teacher':'1'}, {'content-type':'text/plain'}]) {
