@@ -62,7 +62,7 @@ try {
   for (const width of [1320, 960, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 850 })
     if (width === 768) await page.emulateMedia({ reducedMotion: 'reduce' })
-    for (const tab of ['home', 'map', 'quiz', 'review', 'lab']) {
+    for (const tab of ['home', 'map', 'quiz', 'review', 'debug', 'lab']) {
       await navigate(tab)
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, tab + ' at ' + width)
       if (width === 1320 && tab === 'map') {
@@ -356,6 +356,24 @@ try {
   respond()
   await page.waitForSelector('[data-feedback]:has-text("已保留当前输入")')
   assert.equal(await page.inputValue('[name=guess]'), '17')
+  await navigate('debug')
+  await page.fill('[data-predict]', '-1')
+  await page.click('[data-debug-submit]')
+  await page.click('[data-next]')
+  await page.selectOption('[data-bug-line]', '1')
+  await page.fill('[data-reason]', '全是负数时初始值过大')
+  if (process.env.TEACHER_PREVIEW) await page.screenshot({ path: join(process.env.TEACHER_PREVIEW, 'teacher-debug.png'), fullPage: true })
+  await page.click('[data-diagnose]')
+  await page.fill('[data-verify]', '-2')
+  await page.click('[data-debug-submit]')
+  await page.waitForSelector('[data-debug-result]')
+  await page.selectOption('[data-debug-course]', 'smoke')
+  await page.click('[data-debug-transfer]')
+  await page.fill('#transfer input', 'code.maximum')
+  assert.match(await page.inputValue('#transfer textarea'), /"role":"debug"/)
+  assert.match(await page.inputValue('#transfer textarea'), /"scenario":/)
+  assert.doesNotMatch(await page.inputValue('#transfer textarea'), /全是负数时初始值过大/)
+  await page.keyboard.press('Escape')
   assert.deepEqual(errors, [])
   console.log('Passed navigation, responsive layouts, keyboard, graph persistence, lesson sync, experiments, quiz retries and restart')
 } finally {

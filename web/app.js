@@ -2,11 +2,13 @@ import { initGraph } from './graph-library.js'
 import { openTransfer } from './transfer.js'
 import { mountReview } from './review.js'
 import { mountQuiz } from './quiz.js'
+import { mountDebug } from './debug.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
 
 const byId = id => document.getElementById(id)
-const pages = { home: '学习工作台', map: '知识图谱', quiz: 'Quiz 练习', lab: '实验室', lesson: '课程学习', review: '复习计划' }
+const pages = { home: '学习工作台', map: '知识图谱', quiz: 'Quiz 练习', lab: '实验室',
+  lesson: '课程学习', review: '复习计划', debug: '读码调试' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
 const labels = {
   ask: '提问', explain: '讲解', example: '举例', counterexample: '反例', selfExplain: '自己解释',
@@ -29,8 +31,8 @@ const example = [
 ].map(([id, label, ...prerequisites]) => ({ id, label, prerequisites }))
 const graph = initGraph({ request, onLearn: start, example, onTransfer: transfer })
 
-function transfer(topic, label, reference, courseId = course?.courseId) {
-  openTransfer({ request, topic, label, reference, courseId, onStart: start,
+function transfer(topic, label, reference, courseId = course?.courseId, debug = false) {
+  openTransfer({ request, topic, label, reference, courseId, debug, onStart: start,
     onQuiz(filter) {
       select('quiz')
       releaseQuiz?.()
@@ -132,6 +134,11 @@ function navigate(page) {
     onTransfer: (courseId, topic) => transfer(topic, topic, false, courseId),
   })
   const props = { request, course, onLearn: openCourse }
+  // Keep the in-memory trace and draft across tab switches.
+  if (page === 'debug' && !byId('debug').childElementCount) mountDebug(byId('debug'), {
+    request, get course() { return course },
+    onTransfer: (id, topic, description) => transfer(topic, description, true, id, true),
+  })
   if (page === 'lab' && (!releaseLab || course?.sessionId !== labSession)) {
     releaseLab?.()
     labSession = course?.sessionId

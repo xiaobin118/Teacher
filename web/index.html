@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./model.css">
   <link rel="stylesheet" href="./coach.css">
   <link rel="stylesheet" href="./quiz.css">
+  <link rel="stylesheet" href="./debug.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -36,6 +37,7 @@
       <button data-page="map"><svg class="ico"><use href="#i-map"/></svg>知识图谱</button>
       <button data-page="lab"><svg class="ico"><use href="#i-lab"/></svg>实验室</button>
       <button data-page="quiz"><svg class="ico"><use href="#i-quiz"/></svg>Quiz 练习</button>
+      <button data-page="debug"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>读码调试</button>
       <button data-page="review"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l4 2"/></svg>复习计划</button>
     </nav>
     <div id="recent" hidden><small>最近学习</small><div></div></div>
@@ -112,6 +114,7 @@
       <div id="graph-root"></div>
     </section>
     <section id="quiz" hidden></section>
+    <section id="debug" hidden></section>
     <section id="review" hidden></section>
     <section id="lab" hidden></section>
     <section id="lesson" hidden></section>
