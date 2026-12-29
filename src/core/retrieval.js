@@ -53,7 +53,7 @@ export function indexText(content) {
 }
 
 // Width folding preserves UTF-16 positions, including for code samples.
-const fold = text => text.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+export const fold = text => text.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
   .replace(/İ/g, 'i').toLowerCase()
 const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu
 const word = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}_]+(?:\+\+|#)?/gu
@@ -62,7 +62,7 @@ const ignored = new Set([
   ...'什么 为什 如何 怎么 请问 解释 一个 这个 哪些 以及 的 与 和 是'.split(' '),
 ])
 
-function queryTerms(query) {
+function queryTerms(query, patterns = true) {
   const terms = new Map()
   for (const part of query.match(cjk) ?? []) {
     const chars = [...part]
@@ -75,12 +75,14 @@ function queryTerms(query) {
   for (const token of query.match(word) ?? []) {
     // Preserve technical names such as C++, C# and page_fault as units.
     const literal = token.replaceAll('+', '\\+')
-    terms.set(token, new RegExp('(?<![\\p{Script=Latin}\\p{N}_])' + literal
+    terms.set(token, patterns && new RegExp('(?<![\\p{Script=Latin}\\p{N}_])' + literal
       + '(?![\\p{Script=Latin}\\p{N}_]|\\+\\+|#)', 'u'))
   }
   for (const token of ignored) terms.delete(token)
   return terms
 }
+
+export const vocabulary = text => new Set(queryTerms(fold(text), false).keys())
 
 // An unbroken paragraph can force a cut inside a Chinese phrase. Extend
 // only the search range that contains its beginning, never the saved index.
@@ -108,7 +110,7 @@ function excerpt(content, row, anchor, budget) {
   return { start, end, line, text: content.slice(start, end) }
 }
 
-export function retrieve(content, index, query, { limit = 3, maxChars = 2400 } = {}) {
+export function retrieve(content, index, query, { limit = 3, maxChars = 2400 } = {}, rerank) {
   if (!Number.isSafeInteger(limit) || !Number.isSafeInteger(maxChars) || limit < 1 || maxChars < 1) return []
   if (!query.isWellFormed()) return []
   const phrase = fold(query.trim())
@@ -150,13 +152,15 @@ export function retrieve(content, index, query, { limit = 3, maxChars = 2400 } =
   candidates.sort((a, b) => b.score - a.score || a.row.start - b.row.start)
 
   const results = [], seen = new Set()
-  for (const { row, anchor, exact } of candidates) {
+  const ranked = rerank && candidates.length ? rerank(candidates) : candidates
+  for (const { row, anchor, exact, semantic } of ranked) {
     if (results.some(hit => hit.end > row.start && hit.start < row.end)) continue
     const key = fold(content.slice(row.start, row.end)).replace(/\s+/g, ' ')
     if (seen.has(key)) continue
     const focus = exact >= 0 && phrase.length <= maxChars ? { at: exact, length: phrase.length } : anchor
-    const result = excerpt(content, row, focus, Math.min(maximum, maxChars))
+    const result = excerpt(content, row, focus, Math.min(semantic ? 1000 : maximum, maxChars))
     if (!result) continue
+    if (semantic) result.semantic = true
     const snippet = fold(result.text).replace(/\s+/g, ' ')
     if (seen.has(snippet)) continue
     seen.add(key)

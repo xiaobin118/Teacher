@@ -67,12 +67,38 @@ try {
   assert.equal(cross.sources[0].scope, 'course')
   assert.match(cross.sources[0].text, /历史位置的键和值/)
   assert.doesNotMatch(messages.at(-1).content, /2BTDH/)
+  for (const [unitId, question, evidence] of [
+    ['u1', '本节讲了什么？', '分词器'],
+    ['u2', '本页的原理是什么？', '2BTDH'],
+    ['u7', '上面的数字怎么算出来的？', '有效 token'],
+  ]) {
+    const result = await chat.reply({ ...owner, unitId, scope: 'course', question, mode: 'model', history: [] })
+    assert.equal(result.sources.length, 1)
+    assert.ok(JSON.parse(messages.at(-1).content).material.includes(evidence))
+  }
+
+  // Synthetic long conversation from the same offline notes. Swap only the
+  // history to compare identical requests with and without compaction.
+  const history = [0, 6, 12].map((start, i) => ({
+    question: ['BPE 如何选择相邻对？', '并行训练的主要问题是什么？', '最后如何评测？'][i],
+    answer: cs336.lessons.slice(start, start + 6).flat().join('\n'),
+  }))
+  const long = await chat.reply({ ...owner, unitId: 'u1', question: 'BPE 平局怎么处理？', mode: 'model', history })
+  assert.equal(long.compressed, true)
+  assert.ok(messages.some(m => m.role === 'assistant' && m.content.includes('平局')))
+  assert.equal(messages.at(-3).content, history.at(-1).question)
+  const fullHistory = [messages[0], ...history.flatMap(turn => [
+    { role: 'user', content: turn.question }, { role: 'assistant', content: turn.answer },
+  ]), messages.at(-1)]
   for (const tokenizer of ['o200k_base', 'cl100k_base']) {
     const codec = getEncoding(tokenizer)
     const sum = key => rows.reduce((total, row) => total + codec.encode(JSON.stringify(row[key])).length, 0)
     const before = sum('baseline'), after = sum('messages')
     assert.ok(after < before)
+    const conversation = [fullHistory, messages].map(value => codec.encode(JSON.stringify(value)).length)
+    assert.ok(conversation[1] < conversation[0])
     console.log(JSON.stringify({ tokenizer, evidenceHits: rows.length,
+      conversation,
       questionPayload: [sum('full'), sum('selected')], messages: [before, after],
       savedPercent: Number((100 * (1 - after / before)).toFixed(1)) }))
   }

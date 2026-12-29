@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { tutorialCourseKey } from './core/index.js'
 import { indexText, retrieve } from './core/retrieval.js'
+import { hybridRetrieve } from './core/hybrid.js'
 import { safeSiteUrl } from './site.js'
 
 export const hash = text => createHash('sha256').update(text).digest('hex')
@@ -12,7 +13,7 @@ export const sourceText = z.string().max(3000000).refine(text => text.trim() && 
 export const sourceCommands = {
   source_save: z.strictObject({ courseId, sessionId, title: sourceTitle, content: sourceText, reviewed: z.literal(true) }),
   source_search: z.strictObject({ courseId, sessionId: sessionId.optional(), query: z.string().trim().min(1).max(160),
-    limit: z.int().min(1).max(6).optional(), maxChars: z.int().min(80).max(6000).optional() }),
+    hybrid: z.boolean().optional(), limit: z.int().min(1).max(6).optional(), maxChars: z.int().min(80).max(6000).optional() }),
 }
 
 export const publicUrl = z.string().max(2048).refine(url => !!safeSiteUrl(url))
@@ -84,5 +85,6 @@ export function runSource(store, command, input) {
   const context = scope(store, args)
   if (command === 'source_save') return saveSource(store, context, args.title, args.content)
   const { digest, title, content, index } = readSource(store, context)
-  return { title, digest, hits: retrieve(content, index, args.query, args) }
+  const search = args.hybrid ? hybridRetrieve : retrieve
+  return { title, digest, hits: search(content, index, args.query, args) }
 }

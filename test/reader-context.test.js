@@ -2,6 +2,19 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { courseContext, pageContext, searchQuery } from '../src/core/reader-context.js'
 
+test('personalization expands a matching passage toward a nearby example or transfer exercise only', () => {
+  const unit = { text: ['上一段内容'.repeat(10), '先读图', 'FIFO 淘汰最早到达的页面。', '依次访问页面。',
+    '例如，三帧装满后访问第四页。', '后续内容'.repeat(10)].join('\n\n') }
+  const ask = move => pageContext(unit, 'FIFO', undefined, move).page.text
+  assert.doesNotMatch(ask(), /三帧/)
+  assert.match(ask('example'), /三帧/)
+  assert.doesNotMatch(ask('example'), /后续/)
+  assert.equal(ask('transfer'), ask())
+  unit.text = unit.text.replace('例如，三帧装满后访问第四页。', '换个情境，队列如何实现？')
+  assert.match(ask('transfer'), /队列/)
+  assert.doesNotMatch(ask('example'), /队列/)
+})
+
 test('long PDF prose without blank lines keeps the surrounding sentences and exact line range', () => {
   const before = '在一台机器上运行测量。\n'.repeat(73)
   const target = '先观察输入。\n循环依赖是死锁的必要条件之一。\n再尝试构造反例。'
