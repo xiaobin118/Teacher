@@ -1,4 +1,5 @@
 import { initGraph } from './graph-library.js'
+import { openTransfer } from './transfer.js'
 import { mountQuiz } from './quiz.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
@@ -25,7 +26,18 @@ const example = [
   ['math.gradient', '梯度'], ['ml.optimization', '梯度下降', 'math.gradient'],
   ['ml.loss', '损失函数'], ['dl.training', '神经网络训练', 'ml.optimization', 'ml.loss'],
 ].map(([id, label, ...prerequisites]) => ({ id, label, prerequisites }))
-const graph = initGraph({ request, onLearn: start, example })
+const graph = initGraph({ request, onLearn: start, example, onTransfer: transfer })
+
+function transfer(topic, label, reference, courseId = course?.courseId) {
+  openTransfer({ request, topic, label, reference, courseId, onStart: start,
+    onQuiz(filter) {
+      select('quiz')
+      releaseQuiz?.()
+      quizSession = filter
+      releaseQuiz = mountQuiz(byId('quiz'), { request, course: { courseId: filter }, onLearn: openCourse })
+    },
+  })
+}
 let course = null, releaseCoach, releaseQuiz, releaseLab
 let labSession, quizSession
 let sequence = 0

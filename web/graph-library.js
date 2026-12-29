@@ -1,6 +1,7 @@
 import { mountGraph } from './graph.js'
 import { catalog } from './catalog.js'
 import { initOutline } from './outline.js'
+import { openRecall } from './recall.js'
 import { parseJson } from '../src/parse-json.js'
 import { planPath } from '../src/core/path.js'
 
@@ -99,7 +100,7 @@ function nodeEditor(field, alert) {
   return { panel, load, dirty: () => dirty }
 }
 
-export function initGraph({ request, onLearn, example }) {
+export function initGraph({ request, onLearn, onTransfer, example }) {
   const source = byId('source'), edit = byId('edit'), sample = byId('sample')
   const dialog = byId('editor'), form = byId('graph-form'), field = form.elements.nodes
   const alert = form.querySelector('[role=alert]'), save = form.querySelector('.cta')
@@ -151,10 +152,30 @@ export function initGraph({ request, onLearn, example }) {
     browsing = reference
     describe()
     if (!reference) breadcrumb(null)
+    const snapshot = current
+    const nodes = reference ? catalog.nodes : snapshot.nodes
+    const onRecall = goalId => openRecall({
+      goalId, nodes, catalog: reference ? catalog : undefined,
+      onTransfer: id => onTransfer(id, nodes.find(n => n.id === id)?.label ?? id, reference),
+      onDraft(parentId, id) {
+        if (reference || current.revision !== snapshot.revision || browsing) {
+          source.textContent = '图谱已切换，请重新核对关系。'
+          return
+        }
+        edit.click()
+        field.value = pretty(nodes.map(n => n.id === id
+          ? { ...n, prerequisites: [...(n.prerequisites ?? []), parentId] } : n))
+        editor.load()
+        byId('graph-node').value = id
+        byId('graph-node').dispatchEvent(new Event('change'))
+        byId('graph-parents').focus()
+      },
+    })
     release = mountGraph(root, reference ? {
+      onRecall,
       nodes: catalog.nodes, catalog, initialGoal, onSelect: breadcrumb,
       onLearn: (id, label) => onLearn(id, label, true),
-    } : { nodes: current.nodes, onLearn })
+    } : { nodes, onLearn, onRecall })
   }
 
   function render(data) {

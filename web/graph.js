@@ -150,7 +150,7 @@ function layoutView(graph, mode, target, plan) {
   return { points, edges, ...arrange(levels.filter(Boolean)) }
 }
 
-export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelect }) {
+export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelect, onRecall }) {
   const graph = graphLayout(nodes)
   const { points, edges } = graph
   const box = document.createElement('section')
@@ -185,6 +185,7 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
       <div class="tg-summary">
         <div><small></small><h3 tabindex="-1" aria-live="polite"></h3></div>
         <button type="button">开始学习</button>
+        <button type="button" id="recall-open">合上图，回忆先修</button>
       </div>
       <div class="tg-route">
         <label>路线起点<select></select></label>
@@ -379,6 +380,7 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
     heading.textContent = p.label
     heading.title = id
     learn.disabled = plan.status === 'unsafe'
+    find('#recall-open').disabled = !onRecall || plan.status !== 'ok'
     showPlan()
     showRelations()
     detail.scrollTop = 0
@@ -394,6 +396,7 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
   }
   toggle.onclick = () => showDetail(detail.hidden)
   learn.onclick = () => onLearn(selected, points.get(selected).label)
+  find('#recall-open').onclick = () => onRecall(selected)
   back.onclick = () => {
     const previous = history.pop()
     mode = previous.mode
