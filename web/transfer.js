@@ -95,7 +95,11 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
       create.hidden = false
       return
     }
-    if (rows.some(r => r.courseId === courseId)) select.value = courseId
+    if (courseId === '') {
+      select.add(new Option('请选择关联课程', ''), 0)
+      select.value = ''
+      create.hidden = false
+    } else if (rows.some(r => r.courseId === courseId)) select.value = courseId
     status.textContent = reference ? '示例 ' + topic + ' · 请核对含义，手动指定个人知识点 ID。' : label
     if (courseId && !rows.some(r => r.courseId === courseId)) {
       select.add(new Option('原课程不可用，请重新选择', ''), 0)

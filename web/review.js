@@ -38,7 +38,7 @@ function date(ms) {
   return node
 }
 
-export function mountReview(root, { request, onLearn, onMap, onTransfer }) {
+export function mountReview(root, { request, onLearn, onMap, onTransfer, onMemory }) {
   let alive = true, data, filter = 'all'
   const box = el('div', '', 'rv')
   box.innerHTML = `
@@ -109,6 +109,7 @@ export function mountReview(root, { request, onLearn, onMap, onTransfer }) {
       actions.append(control)
     }
     action('learn', '回课程', () => onLearn(courseId))
+    action('memory', '学习记录', () => onMemory(topic, label))
     if (known) action('map', '看图谱', () => onMap(topic))
     action('transfer', '请出新题', () => onTransfer(courseId, topic), status === 'scheduled' ? 'plain' : 'cta')
     card.append(info, actions)

@@ -1,0 +1,165 @@
+import { percent } from './percent.js'
+
+const states = {
+  empty: ['还没有作答记录', '先独立做一道新题，看看自己会怎么解。'],
+  unverified: ['待独立验证', '有作答记录，暂时没有符合统计条件的独立首答。'],
+  missed: ['独立首答有误', '回到课程梳理解题思路，再独立试一道新题。'],
+  initial: ['已独立答对', '隔一段时间换个情境，再试试能否独立解题。'],
+  retained: ['延迟复测答对', '间隔至少 7 天后独立答对了新题。可以尝试跨知识点应用。'],
+  lapsed: ['延迟复测有误', '以前独立答对过，后来复测时答错了。可以回到课程检查哪一步卡住了。'],
+}
+const kinds = {
+  practice: '基础练习', near: '同类变式', transfer: '跨知识点迁移', retention: '延迟复测', debug: '读码调试',
+}
+const excluded = {
+  retry: '重做原题', familiar: '见过题目或题族', assisted: '使用过帮助', unknown: '作答方式不明',
+  untagged: '缺少题族标记', unlinked: '无法确认先修关系', noBaseline: '缺少此前作答记录', early: '复测间隔不足 7 天',
+}
+const localTime = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+})
+
+function el(tag, text, className) {
+  const node = document.createElement(tag)
+  if (text != null) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
+function time(ms) {
+  const node = el('time', localTime.format(ms))
+  node.dateTime = new Date(ms).toISOString()
+  return node
+}
+
+function overview(panel, data) {
+  const [title, note] = states[data.state]
+  panel.className = 'memory-summary'
+  panel.replaceChildren(el('h3', title), el('p', note))
+  if (data.lastAt != null) {
+    const dates = el('dl')
+    for (const [name, ms] of [['最近作答', data.lastAt], ['最近独立首答', data.lastIndependentAt], ['复习计划时间', data.dueAt]]) {
+      const pair = el('div')
+      const value = el('dd')
+      value.append(ms == null ? '暂无' : time(ms))
+      pair.append(el('dt', name), value)
+      dates.append(pair)
+    }
+    panel.append(dates)
+  }
+}
+
+function score(name, { correct, total }) {
+  const row = el('div')
+  const result = el('dd')
+  if (total) result.append(el('b', percent(correct, total)), el('span', correct + ' / ' + total))
+  else result.append(el('span', '暂无数据'))
+  row.append(el('dt', name), result)
+  return row
+}
+
+function results(data) {
+  const panel = el('section', '', 'memory-results')
+  const metrics = el('dl', '', 'memory-metrics')
+  metrics.append(score('全部独立首答', data.independent), score('其中 · 延迟复测', data.retention),
+    score('其中 · 跨知识点迁移', data.transfer))
+  panel.append(el('h3', '独立首答正确率'), metrics)
+  if (data.courses.length) {
+    const courses = el('dl', '', 'memory-courses')
+    for (const row of data.courses) courses.append(score(row.courseId, row))
+    panel.append(el('h4', '各课程独立首答'), courses)
+  }
+  panel.append(el('p', '答对数 / 作答数仅统计符合条件的新题首答。复习时间由复习队列单独安排。'))
+  return panel
+}
+
+function timeline({ history, omitted }) {
+  const panel = el('section', '', 'memory-history')
+  panel.append(el('h3', '最近作答'))
+  const list = el('ol')
+  for (const { timestamp, courseId, kind, correct } of history) {
+    const item = el('li')
+    const counted = Object.hasOwn(kinds, kind)
+    const name = counted ? kinds[kind] : '未计入 · ' + (Object.hasOwn(excluded, kind) ? excluded[kind] : '信息不足')
+    item.className = counted ? (correct ? 'memory-hit' : 'memory-miss') : 'memory-excluded'
+    item.append(time(timestamp), el('span', courseId), el('span', name), el('b', correct ? '答对' : '答错'))
+    list.append(item)
+  }
+  panel.append(list)
+  if (omitted) panel.append(el('p', '另有 ' + omitted + ' 条更早的作答记录未展示。'))
+  return panel
+}
+
+export function openMemory({ request, topic, label, onTransfer, onLearn }) {
+  const opener = document.activeElement
+  const dialog = el('dialog', '', 'desk-dialog')
+  dialog.id = 'memory'
+  dialog.setAttribute('aria-labelledby', 'memory-title')
+  dialog.innerHTML = `
+    <header>
+      <h2 id="memory-title"><small>知识点记录</small><span></span></h2>
+      <button type="button" class="plain" data-memory-close>关闭</button>
+    </header>
+    <div class="memory-body" role="region" aria-label="知识点作答详情" tabindex="0">
+      <section role="status"></section>
+    </div>
+    <footer hidden>
+      <label>课程<select data-memory-course></select></label>
+      <small hidden>可在下一步选择或新建课程。</small>
+      <button type="button" data-memory-learn class="plain">回课程</button>
+      <button type="button" data-memory-transfer class="cta">请出新题</button>
+    </footer>`
+  const find = selector => dialog.querySelector(selector)
+  const body = find('.memory-body'), close = find('[data-memory-close]')
+  const select = find('select'), learn = find('[data-memory-learn]'), transfer = find('[data-memory-transfer]')
+  find('h2 span').textContent = label || topic
+  if (label && label !== topic) find('h2 small').append(' · ' + topic)
+
+  function actions(courses) {
+    const empty = courses.length === 0
+    find('label').hidden = learn.hidden = empty
+    find('footer small').hidden = !empty
+    if (courses.length > 1) select.add(new Option('请选择课程', ''))
+    for (const { courseId } of courses) select.add(new Option(courseId, courseId))
+    select.onchange = () => {
+      learn.disabled = !select.value
+      transfer.disabled = !empty && !select.value
+    }
+    select.onchange()
+    learn.onclick = () => { dialog.close(); onLearn(select.value) }
+    transfer.onclick = () => { dialog.close(); onTransfer(select.value, topic) }
+    find('footer').hidden = false
+  }
+
+  const summary = find('[role=status]')
+  async function load() {
+    close.focus()
+    body.replaceChildren(summary)
+    summary.textContent = '正在读取作答记录…'
+    try {
+      const data = await request('topic_memory', { topic })
+      if (!dialog.open) return
+      overview(summary, data)
+      body.append(results(data))
+      if (data.history.length) body.append(timeline(data))
+      actions(data.courses)
+      dialog.dataset.memoryState = data.state
+    } catch {
+      if (!dialog.open) return
+      const error = el('p', '暂时无法读取作答记录，请检查本机服务后重试。')
+      error.setAttribute('role', 'alert')
+      const retry = el('button', '重试', 'plain')
+      retry.type = 'button'
+      retry.onclick = load
+      body.replaceChildren(error, retry)
+    }
+  }
+  close.onclick = () => dialog.close()
+  dialog.onclose = () => {
+    dialog.remove()
+    if (document.activeElement === document.body && opener?.isConnected) opener.focus()
+  }
+  document.body.append(dialog)
+  dialog.showModal()
+  load()
+}

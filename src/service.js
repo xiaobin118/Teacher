@@ -5,6 +5,7 @@ import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
 import { reviewQueue } from './core/review.js'
 import { transferPlan } from './core/transfer.js'
 import { summarizeAttempts } from './core/outcomes.js'
+import { topicMemory } from './core/memory.js'
 import { experimentCommands, runExperiment } from './experiment-service.js'
 import { teachingCommands, runTeaching, briefContext } from './teaching.js'
 import * as core from './core/index.js'
@@ -30,6 +31,7 @@ export const commands = {
   list: strict({}),
   dashboard: strict({}),
   review_queue: strict({}),
+  topic_memory: strict({ topic: id }),
   transfer_plan: strict({ topic: id }),
   outcomes: strict({ courseId: courseId.optional() }),
   open: strict({ courseId, language }),
@@ -103,9 +105,11 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
       }
       return { courses, ...stats, context }
     }
-    if (command === 'transfer_plan') {
+    if (command === 'topic_memory' || command === 'transfer_plan') {
       const { nodes } = runGraph(store, 'graph_get', {})
-      return transferPlan(nodes, readEvidence(store), args.topic, now())
+      const events = readEvidence(store)
+      return command === 'topic_memory' ? topicMemory(events, nodes, args.topic, now())
+        : transferPlan(nodes, events, args.topic, now())
     }
     if (command === 'review_queue') {
       const items = reviewQueue(readEvidence(store), now())

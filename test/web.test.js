@@ -22,6 +22,7 @@ test('workspace serves only approved assets and authenticated same-origin comman
     '/model.js', '/model.css', '/src/core/model.js',
     '/debug.js', '/debug.css', '/src/core/debug.js',
     '/outcomes.js', '/outcomes.css',
+    '/memory.js', '/memory.css', '/percent.js',
     '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js', '/src/core/path.js', '/src/core/validation.js', '/src/parse-json.js']) {
     const res = await fetch(origin + name)
     assert.equal(res.status, 200, name)

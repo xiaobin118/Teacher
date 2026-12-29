@@ -1,6 +1,7 @@
 import { initGraph } from './graph-library.js'
 import { openTransfer } from './transfer.js'
 import { mountReview } from './review.js'
+import { openMemory } from './memory.js'
 import { mountQuiz } from './quiz.js'
 import { mountDebug } from './debug.js'
 import { mountOutcomes } from './outcomes.js'
@@ -30,9 +31,18 @@ const example = [
   ['math.gradient', '梯度'], ['ml.optimization', '梯度下降', 'math.gradient'],
   ['ml.loss', '损失函数'], ['dl.training', '神经网络训练', 'ml.optimization', 'ml.loss'],
 ].map(([id, label, ...prerequisites]) => ({ id, label, prerequisites }))
-const graph = initGraph({ request, onLearn: start, example, onTransfer: transfer })
+const graph = initGraph({ request, onLearn: start, example, onTransfer: transfer, onMemory: memory })
+
+function memory(topic, label) {
+  if (pending) return
+  sequence++ // A delayed course-open response must not replace the modal's page.
+  openMemory({ request, topic, label, onLearn: openCourse,
+    onTransfer: id => transfer(topic, label, false, id) })
+}
 
 function transfer(topic, label, reference, courseId = course?.courseId, debug = false) {
+  if (pending) return
+  sequence++
   openTransfer({ request, topic, label, reference, courseId, debug, onStart: start,
     onQuiz(filter) {
       select('quiz')
@@ -133,7 +143,7 @@ function navigate(page) {
   if (page === 'map') graph.show()
   if (page === 'outcomes') releaseOutcomes = mountOutcomes(byId('outcomes'), { request })
   if (page === 'review') releaseReview = mountReview(byId('review'), {
-    request, onLearn: openCourse,
+    request, onLearn: openCourse, onMemory: memory,
     onMap(id) { select('map'); graph.show(id) },
     onTransfer: (courseId, topic) => transfer(topic, topic, false, courseId),
   })

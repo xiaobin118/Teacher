@@ -102,7 +102,7 @@ function nodeEditor(field, alert) {
   return { panel, load, dirty: () => dirty }
 }
 
-export function initGraph({ request, onLearn, onTransfer, example }) {
+export function initGraph({ request, onLearn, onTransfer, onMemory, example }) {
   const source = byId('source'), edit = byId('edit'), sample = byId('sample')
   const dialog = byId('editor'), form = byId('graph-form'), field = form.elements.nodes
   const alert = form.querySelector('[role=alert]'), save = form.querySelector('.cta')
@@ -191,7 +191,7 @@ export function initGraph({ request, onLearn, onTransfer, example }) {
       onRecall,
       nodes: catalog.nodes, catalog, initialGoal, onSelect: breadcrumb,
       onLearn: (id, label) => onLearn(id, label, true),
-    } : { nodes, onLearn, onRecall, sources: snapshot.sources })
+    } : { nodes, onLearn, onRecall, onMemory, sources: snapshot.sources })
     updateReview()
   }
 

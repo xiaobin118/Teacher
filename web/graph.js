@@ -150,7 +150,7 @@ function layoutView(graph, mode, target, plan) {
   return { points, edges, ...arrange(levels.filter(Boolean)) }
 }
 
-export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelect, onRecall, sources }) {
+export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelect, onRecall, onMemory, sources }) {
   const graph = graphLayout(nodes)
   const { points, edges } = graph
   const box = document.createElement('section')
@@ -186,6 +186,7 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
         <div><small></small><h3 tabindex="-1" aria-live="polite"></h3><p class="tg-review" hidden></p></div>
         <button type="button">开始学习</button>
         <button type="button" id="recall-open">合上图，回忆先修</button>
+        <button type="button" id="memory-open" hidden>查看学习记录</button>
       </div>
       <div class="tg-route">
         <label>路线起点<select></select></label>
@@ -409,6 +410,11 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
   }
   toggle.onclick = () => showDetail(detail.hidden)
   learn.onclick = () => onLearn(selected, points.get(selected).label)
+  if (onMemory && !catalog) {
+    const historyButton = find('#memory-open')
+    historyButton.hidden = false
+    historyButton.onclick = () => onMemory(selected, points.get(selected).label)
+  }
   find('#recall-open').onclick = () => onRecall(selected)
   back.onclick = () => {
     const previous = history.pop()

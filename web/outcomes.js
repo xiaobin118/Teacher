@@ -1,3 +1,5 @@
+import { percent } from './percent.js'
+
 const metrics = {
   practice: '基础练习', near: '同类变式', transfer: '跨知识点迁移', retention: '延迟复测', debug: '读码调试',
 }
@@ -6,7 +8,6 @@ const reasons = {
   untagged: '缺少题族标记', unlinked: '无法确认先修关系', noBaseline: '缺少此前作答记录', early: '复测间隔不足 7 天',
 }
 const number = new Intl.NumberFormat('zh-CN')
-const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
 
 function el(tag, text, className) {
   const node = document.createElement(tag)
@@ -38,7 +39,7 @@ function firstAnswers(data) {
     name.scope = 'row'
     row.append(name, el('td', total ? number.format(correct) + ' / ' + number.format(total) : '—'))
     const rate = el('div', '', 'outcome-rate')
-    if (total) rate.append(bar(correct, total), el('b', percent.format(correct / total)))
+    if (total) rate.append(bar(correct, total), el('b', percent(correct, total)))
     else rate.append(el('span', '暂无数据'))
     row.insertCell().append(rate)
   }
@@ -57,7 +58,7 @@ function coveragePanel({ eligible, checked }) {
     </svg>`
   const ratio = eligible ? checked / eligible : 0
   graphic.querySelector('circle:last-child').setAttribute('stroke-dasharray', (ratio * 100) + ' 100')
-  graphic.append(el('strong', eligible ? percent.format(ratio) : '—'))
+  graphic.append(el('strong', percent(checked, eligible)))
   panel.append(graphic, el('b', eligible
     ? '已复测 ' + number.format(checked) + ' / ' + number.format(eligible) + ' 个知识点'
     : '暂无满 7 天的知识点'))
