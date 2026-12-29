@@ -26,6 +26,21 @@ const record = z.strictObject({
   outline: outlineSchema.optional(),
   courseId, sessionId, title: sourceTitle, content: sourceText, digest: z.string().regex(/^[a-f0-9]{64}$/),
   index: z.array(z.strictObject({ start: z.int().nonnegative(), end: z.int().positive(), line: z.int().positive() })).min(1).max(20000),
+}).refine(({ outline, content }) => {
+  if (!outline) return true
+  let last = 0
+  for (const { line, endLine } of outline.units) {
+    if (line <= last || endLine < line) return false
+    last = endLine
+  }
+  // Gaps are valid. Check the final boundary without splitting the entire book.
+  let offset = 0
+  for (let line = 1; line < last; line++) {
+    const newline = content.indexOf('\n', offset)
+    if (newline < 0) return false
+    offset = newline + 1
+  }
+  return true
 })
 export function fail(code) { throw Object.assign(new Error(code), { code }) }
 

@@ -3,6 +3,7 @@ import { graphCommands, runGraph } from './graph-service.js'
 import { materialCommands, runMaterial } from './material-service.js'
 import { sourceCommands, runSource } from './source-service.js'
 import { curriculumCommands, runCurriculum } from './curriculum-service.js'
+import { reasoningCommands, runReasoning } from './reasoning-service.js'
 import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
 import { reviewQueue } from './core/review.js'
 import { transferPlan } from './core/transfer.js'
@@ -23,6 +24,7 @@ const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', '
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
 
 const resources = [
+  [reasoningCommands, runReasoning],
   [curriculumCommands, runCurriculum],
   [sourceCommands, runSource],
   [materialCommands, runMaterial],
@@ -32,6 +34,7 @@ const resources = [
 ]
 
 export const commands = {
+  ...reasoningCommands,
   ...curriculumCommands,
   ...sourceCommands,
   ...materialCommands,

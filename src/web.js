@@ -20,6 +20,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
 assets.set('/', assets.get('/index.html'))
 addPdfAssets(assets)
 const routes = new Map([
+  'reasoning_list', 'reasoning_submit', 'reasoning_review',
   'learner_profile',
   'site_fetch', 'curriculum_suggest', 'curriculum_link', 'curriculum_map',
   'curriculum_preview', 'curriculum_apply', 'curriculum_open', 'curriculum_unit', 'curriculum_update',

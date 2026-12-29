@@ -100,6 +100,25 @@ test('repeated h1 sections stay separate and unrelated tables do not override th
   checkLines(result)
 })
 
+test('administrative tables stay in the source without displacing lectures', () => {
+  for (const heading of ['Assignments', 'Course staff', '课程作业', '助教']) {
+    const result = extractSite(`<h2>${heading}</h2>
+      <table><tr><th>#<th>Description<th>Due</tr><tr><td>1<td>Report<td><a href="/task">Friday</a></table>
+      <h2>Lecture 1: Introduction</h2><p>Overview</p><h2>Lecture 2: Models</h2><p>Details</p>`, url)
+    assert.deepEqual(result.units.map(u => u.title), ['Lecture 1: Introduction', 'Lecture 2: Models'])
+    assert.match(result.content, /Report/)
+    checkLines(result)
+  }
+})
+
+test('a generic description header alone does not identify a schedule', () => {
+  const html = '<table><tr><th>Description<th>Due</tr><tr><td>Report<td>Friday</table>'
+  const result = extractSite(html + '<h2>Lecture 1</h2><p>Overview</p>', url)
+  assert.deepEqual(result.units.map(u => u.title), ['Lecture 1'])
+  const schedule = extractSite('<h2>Schedule</h2>' + html, url)
+  assert.deepEqual(schedule.units.map(u => u.title), ['Report'])
+})
+
 test('unknown structure warns without inventing a lesson', () => {
   for (const html of ['', '<frameset><frame></frameset>', '<script>load()</script>', '<h1>Sign in</h1><p>Please log in.</p>']) {
     const result = extractSite(html, url)

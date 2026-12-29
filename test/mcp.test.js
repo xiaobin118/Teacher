@@ -38,7 +38,8 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
     ['context', 'curriculum_map', 'curriculum_open', 'curriculum_unit', 'daily_plan', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
-      'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
+      'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
+      'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
   const focus = tools.find(tool => tool.name === 'teacher_graph_focus')
@@ -82,6 +83,19 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const profile = await call(first, 'learner_profile', { courseId, unitId: 'u1' })
   assert.equal(profile.evidence, null)
   assert.equal(profile.topic, page.topic)
+  const question = { topic: page.topic, question: 'What happens?', answer: 'private response' }
+  const scope = { courseId, sessionId: start.sessionId, topic: page.topic }
+  await local('reasoning_submit', { ...question, revision: 0, share: false })
+  assert.deepEqual(await call(first, 'reasoning_pending', scope), { item: null })
+  await local('reasoning_submit', { ...question, answer: 'Always a fault', revision: 1, share: true })
+  const pending = await call(first, 'reasoning_pending', scope)
+  assert.equal(pending.item.answer, 'Always a fault')
+  assert.doesNotMatch(JSON.stringify(pending), /private response/)
+  await call(first, 'reasoning_propose', { ...scope, id: pending.item.id, revision: pending.revision,
+    hypothesis: 'May conflate miss with page fault', evidence: 'Always', suggestion: 'Test a present page' })
+  await local('reasoning_review', { topic: page.topic, id: pending.item.id, revision: 3, action: 'accept' })
+  assert.deepEqual(await call(first, 'reasoning_pending', scope), { item: null })
+  assert.doesNotMatch(JSON.stringify(await call(first, 'context', { courseId })), /private response|Always a fault/)
   const dashboard = await fetch(origin + '/api/dashboard', { method: 'POST',
     headers: { origin, 'Content-Type': 'application/json', 'X-Teacher': hash.slice(1) }, body: '{}' })
   const [row] = await dashboard.json()

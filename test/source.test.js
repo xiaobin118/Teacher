@@ -5,6 +5,26 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createDesktopStore } from '../src/adapters/desktop.js'
 import { createTeacher } from '../src/service.js'
+import { readSource, saveSource } from '../src/source-service.js'
+
+test('saved unit ranges must be ordered, non-overlapping and inside the normalized text', () => {
+  const context = { owner: { courseId: 'os', sessionId: 'one' }, key: 'example' }
+  let record
+  const store = {
+    writeResource(key, revision, value) { record = value },
+    readResource() { return { value: record } },
+  }
+  const unit = (line, endLine) => ({ title: 'Lesson', level: 1, line, endLine, objective: 'Read', links: [] })
+  const content = 'Intro\r\nFirst\r\nMore\r\nOther\r\nLast'
+  const outline = { kind: 'textbook', warnings: [], units: [unit(2, 3), unit(5, 5)] }
+  saveSource(store, context, 'OS', content, outline)
+  assert.deepEqual(readSource(store, context).outline, outline)
+  for (const units of [[unit(2, 1)], [unit(2, 3), unit(3, 4)], [unit(4, 4), unit(2, 2)], [unit(5, 6)]]) {
+    record.outline.units = units
+    assert.throws(() => readSource(store, context), { code: 'corrupt' })
+    assert.throws(() => saveSource(store, context, 'OS', content, { ...outline, units }), { code: 'invalid' })
+  }
+})
 
 test('one reviewed edition per session, exact bounded excerpts, no implicit disclosure across restart or archive', async t => {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-index-'))

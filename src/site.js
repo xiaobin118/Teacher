@@ -112,7 +112,7 @@ function readPage(html, base, warnings) {
 
 const syllabus = /^(?:(?:course |weekly )?(?:syllabus|schedule|outline|curriculum|lectures?|lessons?|modules?|units?|topics?|chapters?|contents?)\b|课程(?:表|大纲|安排|目录|内容|计划)|教学(?:大纲|计划|安排)|目录|章节|课表)/i
 const numbered = /^(?:(?:week|lecture|lesson|module|unit|chapter|class|lec)\.?\s*\d+|第[一二三四五六七八九十百零〇两\d]+[章节讲周课]|单元\s*[\d一二三四五六七八九十]+)/i
-const admin = /^(?:(?:course )?(?:staff|instructors?|logistics|contact|announcements?|office hours|prerequisites?|policies|grading|faq|honor code|assignments?|resources?|sponsors?)\b|授课教师|联系方式|先修要求|评分|课程公告|助教)/i
+const admin = /^(?:(?:course )?(?:staff|instructors?|logistics|contact|announcements?|office hours|prerequisites?|policies|grading|faq|honor code|assignments?|homework|resources?|sponsors?)\b|授课教师|联系方式|先修要求|评分|课程公告|助教|(?:课程)?作业(?:安排|列表|提交)?(?:$|[\s:：]))/i
 const cancelled = /^(?:no (?:class|lecture)|holidays?\b|spring break|cancelled|停课|放假|不上课|休课)/i
 
 function schedule(lines, warnings) {
@@ -120,7 +120,7 @@ function schedule(lines, warnings) {
   let table, column, objective, context = ''
   for (const [index, line] of lines.entries()) {
     if (line.level) context = line.text
-    if (!line.cells) continue
+    if (!line.cells || admin.test(context)) continue
     const cells = line.cells
     if (line.table !== table) {
       table = line.table
@@ -131,7 +131,9 @@ function schedule(lines, warnings) {
     const lecture = cells.findIndex(c => /^(?:lectures?|lessons?|modules?|单元|课程)$/i.test(c))
     const cue = cells.some(c => /^(?:#|date|week|time|slides|readings?|(?:course )?materials?|日期|周次|课次|时间|课件|资料)$/i.test(c))
     const header = topic >= 0 ? topic : description >= 0 ? description : lecture
-    if (header >= 0 && (cue || line.header || syllabus.test(context))) {
+    // A generic Description column also occurs in task and staff tables.
+    const courseHeader = line.header && (topic >= 0 || lecture >= 0)
+    if (header >= 0 && (cue || courseHeader || syllabus.test(context))) {
       column = header
       objective = cells.findIndex(c => /^(?:(?:learning )?(?:objectives?|goals?)|教学目标|学习目标|目标)$/i.test(c))
       continue
