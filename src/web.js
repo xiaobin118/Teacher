@@ -16,7 +16,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
 assets.set('/', assets.get('/index.html'))
 addPdfAssets(assets)
 const routes = new Map([
-  'material_preview', 'material_apply',
+  'material_preview', 'material_apply', 'transfer_plan',
   'list', 'dashboard', 'review_queue', 'open', 'step', 'start', 'context', 'signal', 'graph_get', 'graph_save',
   'quiz_list', 'quiz_open', 'quiz_hint', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
 ].map(name => ['/api/' + name, name]))

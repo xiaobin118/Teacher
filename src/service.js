@@ -3,6 +3,7 @@ import { graphCommands, runGraph } from './graph-service.js'
 import { materialCommands, runMaterial } from './material-service.js'
 import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
 import { reviewQueue } from './core/review.js'
+import { transferPlan } from './core/transfer.js'
 import { experimentCommands, runExperiment } from './experiment-service.js'
 import { teachingCommands, runTeaching } from './teaching.js'
 import * as core from './core/index.js'
@@ -28,6 +29,7 @@ export const commands = {
   list: strict({}),
   dashboard: strict({}),
   review_queue: strict({}),
+  transfer_plan: strict({ topic: id }),
   open: strict({ courseId, language }),
   start: strict({ courseId, goal: z.string().trim().min(1).max(240),
     topics: z.array(id).max(3).optional(), language }),
@@ -80,6 +82,10 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
       return store.archive(args.courseId, args.sessionId, args.revision)
     }
     if (command === 'list') return store.list()
+    if (command === 'transfer_plan') {
+      const { nodes } = runGraph(store, 'graph_get', {})
+      return transferPlan(nodes, readEvidence(store), args.topic, now())
+    }
     if (command === 'review_queue') {
       const items = reviewQueue(readEvidence(store), now())
       const topics = new Set(items.map(item => item.topic))
