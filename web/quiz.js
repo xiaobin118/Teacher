@@ -103,7 +103,7 @@ export function mountQuiz(root, { request, course, onLearn }) {
       function renderList() {
         const decks = result.quizzes.filter(q => !filter || q.courseId === filter)
         const title = el('div')
-        title.append(el('h2', '自主练习'), el('p', decks.length + ' 份题集 · 交卷后查看解析'))
+        title.append(el('p', decks.length + ' 份题集 · 交卷后查看解析'))
         const refresh = button('刷新题库', list)
         refresh.dataset.refreshList = ''
         view.replaceChildren(row(title, row(select, refresh)))

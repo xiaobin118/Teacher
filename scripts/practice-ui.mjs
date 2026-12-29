@@ -39,7 +39,9 @@ try {
   page.on('console', msg => {
     if (msg.type() === 'error' && !msg.text().includes('404')) errors.push(msg.text().slice(0, 160))
   })
-  const nav = page.locator('nav [data-page=practice]')
+  const nav = page.getByRole('button', { name: '测验练习', exact: true })
+  const calculations = page.getByRole('button', { name: '计算与编程', exact: true })
+  const decks = page.getByRole('button', { name: '课程题集', exact: true })
   const answer = page.locator('#practice-answer')
   const runButton = page.locator('#practice-run')
   const even = page.locator('#practice [data-topic="code.even"]')
@@ -89,7 +91,13 @@ try {
   }
 
   await page.goto(server.url)
+  assert.equal(await page.locator('nav [data-page=practice]').count(), 0)
   await nav.click()
+  assert.equal(await decks.getAttribute('aria-pressed'), 'true')
+  await calculations.click()
+  assert.equal(await nav.getAttribute('aria-current'), 'page')
+  assert.equal(await calculations.getAttribute('aria-pressed'), 'true')
+  assert.ok(await page.locator('#quiz-decks').isHidden())
   const prompt = page.locator('#practice-prompt')
   const original = await prompt.innerText()
   assert.ok(original.trim(), 'Expected a derivative exercise')
@@ -132,6 +140,12 @@ try {
   const details = await results.textContent()
   for (const { label } of tests) assert.ok(details.includes(label), 'Missing test case ' + label)
   await preview('teacher-practice.png', results.locator('summary').first())
+  await decks.click()
+  assert.ok(await panel.isHidden())
+  await page.locator('#quiz-decks [data-refresh-list]').waitFor()
+  await calculations.click()
+  assert.equal(await answer.inputValue(), solution)
+  assert.equal(await results.locator('details').count(), tests.length)
   await page.click('#practice-custom summary')
   await page.fill('#practice-args', '[-80]')
   await page.fill('#practice-expected', 'false')
@@ -174,6 +188,7 @@ try {
 
   await page.reload()
   await nav.click()
+  await calculations.click()
   await even.click()
   await page.locator('textarea#practice-answer').waitFor()
   assert.equal(await answer.inputValue(), solution)
@@ -183,6 +198,10 @@ try {
     await page.click('[data-topic="' + id + '"]')
     await submit(codeProblem(id).solution, 'pass')
   }
+  await page.click('nav [data-page=home]')
+  assert.ok(await calculations.isHidden())
+  await nav.click()
+  assert.equal(await decks.getAttribute('aria-pressed'), 'true')
   assert.deepEqual(errors, [])
   console.log('Passed desktop math, variants, JavaScript errors, timeout recovery, test results, draft reload and network isolation')
 } finally {

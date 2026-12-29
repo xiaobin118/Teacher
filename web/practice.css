@@ -72,10 +72,17 @@
     overflow:hidden;
     clip-path:inset(50%);
   }
+  #quiz:has(#practice:not([hidden])) {
+    display:flex;
+    flex:1;
+    min-height:0;
+    animation:none;
+  }
   #practice {
     --catalogue:clamp(194px,17vw,244px);
     --inset:clamp(18px,2vw,32px);
     flex:1;
+    min-width:0;
     min-height:0;
     grid-template-columns:var(--catalogue) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr);

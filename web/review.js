@@ -138,7 +138,7 @@ export function mountReview(root, { request, onLearn, onMap, onTransfer, onMemor
     if (!total) {
       const empty = el('section', '', 'rv-empty')
       if (!data.items.length) {
-        empty.append(el('h2', '还没有复习记录'), el('p', '在「Quiz 练习」中提交一份题集，再回到这里刷新。'))
+        empty.append(el('h2', '还没有复习记录'), el('p', '在「测验练习」中提交一份课程题集，再回到这里刷新。'))
       } else {
         empty.append(el('h2', query ? '没有匹配的知识点' : '这一组暂时没有知识点'),
           button('查看全部', () => {

@@ -44,7 +44,6 @@
       <small>练习与复习</small>
       <button data-page="lab"><svg class="ico"><use href="#i-lab"/></svg>实验室</button>
       <button data-page="quiz"><svg class="ico"><use href="#i-quiz"/></svg>测验练习</button>
-      <button data-page="practice"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h16M5 16l1-4L17 1l4 4L10 16H5zM15 3l4 4"/></svg>动手练习</button>
       <button data-page="debug"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>读码调试</button>
       <button data-page="review"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l4 2"/></svg>复习计划</button>
       <button data-page="outcomes"><svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V6m5 10V9"/></svg>学习成效</button>
@@ -58,6 +57,10 @@
       <button id="menu" aria-controls="sidebar" aria-label="切换导航"><svg class="ico"><use href="#i-panel"/></svg></button>
       <button id="campus-back"><svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>返回课堂</button>
       <span>Teacher</span><span aria-hidden="true">/</span><b id="crumb">工作台</b>
+      <div id="quiz-modes" role="group" aria-label="题型" hidden>
+        <button aria-controls="quiz-decks" aria-pressed="true">课程题集</button>
+        <button aria-controls="practice" aria-pressed="false">计算与编程</button>
+      </div>
       <button id="new" class="cta"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>新建课程</button>
     </header>
     <div class="content">
@@ -103,10 +106,12 @@
       <div class="desk-row"><span id="source">跨课程示例</span><button id="edit" class="plain">编辑图谱数据</button></div>
       <div id="graph-root"></div>
     </section>
-    <section id="quiz" hidden></section>
+    <section id="quiz" hidden>
+      <div id="quiz-decks"></div>
+      <div id="practice" hidden></div>
+    </section>
     <section id="campus" hidden></section>
     <section id="debug" hidden></section>
-    <section id="practice" hidden></section>
     <section id="review" hidden></section>
     <section id="outcomes" hidden></section>
     <section id="lab" hidden></section>

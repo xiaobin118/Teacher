@@ -186,7 +186,7 @@ try {
       hints: ['先只考虑缓存本身。', '回忆命中条件。'],
       options: ['命中', '未命中', '必然缺页'], correct: [0, 1], explanation: '检查映射。' },
   ] })
-  await page.click('.coach button:has-text("Quiz")')
+  await page.click('.coach button:has-text("测验练习")')
   const quizContext = await run('context', { courseId: 'smoke' })
   await run('teach', { courseId: 'smoke', sessionId, revision: quizContext.revision, evidence: quizContext.evidence,
     message: '先独立尝试这组题。', question: '怎样判断是否命中？' })
@@ -195,6 +195,10 @@ try {
   await page.check('.qz input[type=checkbox] >> nth=0')
   await page.selectOption('.qz [name=assistance]', 'alone')
   await page.check('.qz input[type=checkbox] >> nth=1')
+  await page.click('#quiz-modes [aria-controls=practice]')
+  await page.click('#quiz-modes [aria-controls=quiz-decks]')
+  assert.equal(await page.locator('.qz input:checked').count(), 3)
+  assert.equal(await page.inputValue('.qz [name=assistance]'), 'alone')
   await page.click('.qz [data-hint="1"]')
   await page.waitForSelector('.qz-hints:has-text("先只考虑缓存本身")')
   const hinted = await run('quiz_open', { quizId: 'quiz-1' })

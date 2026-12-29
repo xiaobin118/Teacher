@@ -137,7 +137,7 @@ export function mountOutcomes(root, { request }) {
         empty.append(el('strong', data.courses.length ? '暂无符合条件的独立首答' : '还没有课程'),
           el('p', data.courses.length
             ? '试着独立完成一道已标注题族的新题，交卷前标明作答方式。暂无数据时无法判断正确率。'
-            : '先在工作台新建课程，再到 Quiz 练习中完成新题。'))
+            : '先在工作台新建课程，再到「测验练习」中完成课程题集。'))
         body.append(empty)
       }
       body.append(grid, el('p', '这里只汇总符合条件的作答。题目难度和参与复测的情况会影响结果，无法据此判断某种教学方式是否有效。'))

@@ -13,8 +13,8 @@ import { cs336 } from './cs336.js'
 import { unitGuide } from './unit-guide.js'
 
 const byId = id => document.getElementById(id)
-const pages = { home: '学习工作台', campus: '课程路线', map: '知识图谱', quiz: 'Quiz 练习', lab: '实验室',
-  lesson: '课程学习', review: '复习计划', debug: '读码调试', practice: '动手练习', outcomes: '学习成效' }
+const pages = { home: '学习工作台', campus: '课程路线', map: '知识图谱', quiz: '测验练习', lab: '实验室',
+  lesson: '课程学习', review: '复习计划', debug: '读码调试', outcomes: '学习成效' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
 const labels = {
   ask: '提问', explain: '讲解', example: '举例', counterexample: '反例', selfExplain: '自己解释',
@@ -52,7 +52,7 @@ function transfer(topic, label, reference, courseId = course?.courseId, preferre
       select('quiz')
       releaseQuiz?.()
       quizSession = filter
-      releaseQuiz = mountQuiz(byId('quiz'), { request, course: { courseId: filter }, onLearn: openCourse })
+      releaseQuiz = mountQuiz(byId('quiz-decks'), { request, course: { courseId: filter }, onLearn: openCourse })
     },
   })
 }
@@ -116,6 +116,21 @@ async function task(name, data, show, form) {
   }
 }
 
+// Keep both editors mounted so switching question types preserves unsent answers.
+const quizModes = byId('quiz-modes')
+function showQuizMode(mode) {
+  for (const control of quizModes.children) {
+    const panel = byId(control.getAttribute('aria-controls'))
+    panel.hidden = panel.id !== mode
+    control.setAttribute('aria-pressed', String(!panel.hidden))
+  }
+  const practice = byId('practice')
+  if (!practice.hidden && !practice.childElementCount) mountPractice(practice)
+}
+for (const control of quizModes.children) {
+  control.onclick = () => showQuizMode(control.getAttribute('aria-controls'))
+}
+
 function select(page) {
   releaseCampus?.()
   releaseCampus = null
@@ -132,6 +147,8 @@ function select(page) {
   else if (previous === 'campus') toggleRail(desktopRail)
   message('')
   for (const id of Object.keys(pages)) byId(id).hidden = id !== page
+  quizModes.hidden = page !== 'quiz'
+  if (page === 'quiz' || previous === 'quiz') showQuizMode('quiz-decks')
   byId('title').textContent = pages[page]
   for (const item of document.querySelectorAll('.rail button')) {
     if (item.dataset.page === (['lesson', 'campus'].includes(page) ? 'home' : page)) item.setAttribute('aria-current', 'page')
@@ -160,7 +177,6 @@ function navigate(page) {
   })
   const props = { request, course, onLearn: openCourse }
   // Keep the in-memory trace and draft across tab switches.
-  if (page === 'practice' && !byId('practice').childElementCount) mountPractice(byId('practice'))
   if (page === 'debug' && !byId('debug').childElementCount) mountDebug(byId('debug'), {
     request, get course() { return course },
     onTransfer: (id, topic, description) => transfer(topic, description, true, id, 'debug'),
@@ -175,7 +191,7 @@ function navigate(page) {
   if (page === 'quiz' && (!releaseQuiz || course?.sessionId !== quizSession)) {
     releaseQuiz?.()
     quizSession = course?.sessionId
-    releaseQuiz = mountQuiz(byId('quiz'), props)
+    releaseQuiz = mountQuiz(byId('quiz-decks'), props)
   } else if (page === 'quiz') {
     byId('quiz').querySelector('[data-refresh-list]')?.click()
   }

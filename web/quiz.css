@@ -1,3 +1,12 @@
+#quiz-modes { display:flex; gap:2px; padding:3px; margin-left:8px; background:#f3f3f3; border-radius:8px }
+#quiz-modes button { padding:4px 12px; border-radius:6px; white-space:nowrap; font-size:13px }
+#quiz-modes button:hover { color:var(--ink) }
+#quiz-modes button[aria-pressed=true] { background:white; color:var(--ink); font-weight:600; box-shadow:0 1px 3px #0002 }
+@media (max-width:600px) {
+  .mast:has(#quiz-modes:not([hidden])) { height:auto; padding-block:6px; flex-wrap:wrap }
+  #quiz-modes { order:1; margin:0; width:100% }
+  #quiz-modes button { flex:1 }
+}
 .qz { overflow-wrap:anywhere; container-type:inline-size }
 .qz-view { padding:0; margin:0; border:0; min-width:0; scroll-margin-top:20px }
 .qz[aria-busy] { pointer-events:none; opacity:.74 }

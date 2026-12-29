@@ -90,7 +90,7 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
   const box = el('section', '', 'coach')
   box.setAttribute('aria-label', '学习反馈')
   const head = el('div', '', 'coach-row')
-  head.append(el('strong', '学习反馈'), action('Quiz 练习', () => navigate('quiz')),
+  head.append(el('strong', '学习反馈'), action('测验练习', () => navigate('quiz')),
     action('实验室', () => navigate('lab')))
   const primary = el('div')
   const summary = el('div', '', 'coach-summary')

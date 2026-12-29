@@ -127,7 +127,7 @@ export function mountDaily(root, { request, onLearn, onMemory, onPractice }) {
         note.textContent = '按复习到期时间和先修关系安排。打开任务不会标记完成。'
         copy.disabled = list.hidden = assistant.hidden = false
       } else {
-        note.textContent = scheduled ? '等到复习时间再来试试新题。' : '提交 Quiz 练习后，这里会根据作答记录安排复习。'
+        note.textContent = scheduled ? '等到复习时间再来试试新题。' : '在「测验练习」中提交课程题集后，这里会根据作答记录安排复习。'
       }
       count.textContent = stats.join(' · ')
     } catch {

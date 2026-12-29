@@ -91,7 +91,7 @@ try {
 
 **把练习留在工作台**
 
-> 用 `teacher_quiz_save` 给 loops 保存一道基础练习。knowledgeId 用 python.positive_sum，给这类题一个稳定的 familyId。先别给答案，等我在「Quiz 练习」交卷后，再读 `teacher_learner_profile`，和我讨论下一步。
+> 用 `teacher_quiz_save` 给 loops 保存一道基础练习。knowledgeId 用 python.positive_sum，给这类题一个稳定的 familyId。先别给答案，等我在「测验练习」交卷后，再读 `teacher_learner_profile`，和我讨论下一步。
 
 ## 写下思路，选择谁能读
 
