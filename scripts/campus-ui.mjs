@@ -13,7 +13,7 @@ const run = createTeacher(createDesktopStore(root))
 const channel = process.env.TEACHER_BROWSER || (process.platform === 'win32' ? 'msedge' : 'chrome')
 let server, browser
 try {
-  server = await startWorkspace(run, { env: {} })
+  server = await startWorkspace(run, { env: {}, demo: true })
   browser = await chromium.launch({ channel, headless: true })
   const desktop = { width: 1320, height: 850 }
   const page = await browser.newPage({ viewport: desktop })

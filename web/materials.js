@@ -72,8 +72,8 @@ export function openMaterials({ request, onSaved, extractPdf }) {
         <p>请先移除私人信息。正文仅在本机处理，确认导入后会在个人图谱中保留来源、行号和摘录。</p>
         <label id="material-format">选择本地文件<input type="file" id="material-file"></label>
         <div class="mat-grid">
-          <label>资料名称<input id="material-title" maxlength="100" spellcheck="false" autocomplete="off" placeholder="例如，操作系统笔记" autofocus></label>
-          <label>章节或页码（可选）<input id="material-locator" maxlength="160" spellcheck="false" autocomplete="off" placeholder="例如，第 3 章，第 12 页"></label>
+          <label>资料名称<input id="material-title" maxlength="100" spellcheck="false" autocomplete="off" autofocus></label>
+          <label>章节或页码（可选）<input id="material-locator" maxlength="160" spellcheck="false" autocomplete="off"></label>
         </div>
         <label>正文<textarea rows="7" id="material-content" spellcheck="false" autocomplete="off"
           placeholder="粘贴正文或 Markdown，最多 25 万字符。优先提取标题和列表，未找到时尝试短行。"></textarea></label>

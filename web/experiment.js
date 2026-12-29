@@ -203,6 +203,7 @@ export function experimentPrompt(requirement, courseId) {
 }
 
 function editorSource(spec) {
+  if (!spec) return ''
   const pretty = JSON.stringify(spec, null, 2)
   return pretty.length <= 65536 ? pretty : JSON.stringify(spec)
 }
@@ -272,7 +273,7 @@ function mountTrace(panel, choose) {
   return { load, render }
 }
 
-export function mountExperiment(root, { request, course, onLearn } = {}) {
+export function mountExperiment(root, { request, course, onLearn, demo = false } = {}) {
   const panel = document.createElement('section')
   panel.className = 'teacher-trial'
   panel.innerHTML = `
@@ -282,7 +283,7 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
       <button type="button" data-refresh>刷新实验库</button>
       <button type="button" data-learn hidden>返回课程</button>
       <div class="trial-create">
-        <input data-requirement aria-label="实验需求" maxlength="240" placeholder="想观察什么变化？例如，学习率改变后误差如何变化">
+        <input data-requirement aria-label="实验需求" maxlength="240" placeholder="你想观察什么变化？">
         <button type="button" data-copy>复制 AI 生成提示</button>
       </div>
       <pre data-prompt hidden aria-label="生成提示"></pre>
@@ -290,6 +291,7 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
     </section>
     <header><strong>交互实验</strong><select aria-label="选择实验"></select></header>
     <details data-model></details>
+    <div data-player>
     <h2></h2><p data-question></p>
     <div class="trial-stage">
       <div class="trial-reading"><span data-label></span><b data-value></b><span data-index></span></div>
@@ -314,6 +316,7 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
       <p data-status role="status"></p>
       <button type="button" data-observe hidden>回传观察与预测次数</button>
       <small data-observation></small></aside>
+    </div>
     <details data-spec><summary>编辑参数或导入 JSON 实验（可见全部步骤）</summary>
       <p>编辑各步的观测值与说明，或粘贴自己的实验。加载 JSON 会切换到固定步骤，移除当前参数模型。读码实验中修改代码后，请同步更新所有输入的步骤。保存会在本机新建一份实验。</p>
       <textarea data-editor aria-label="实验 JSON" spellcheck="false" maxlength="65536"></textarea>
@@ -333,7 +336,7 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
   library.hidden = !request
   find('[data-save]').hidden = !request
   filter.value = course?.courseId ?? ''
-  for (const [i, spec] of examples.entries()) select.add(new Option(spec.title, String(i)))
+  if (demo) for (const [i, spec] of examples.entries()) select.add(new Option(spec.title, String(i)))
   const custom = new Option('自定义实验', 'custom')
   custom.disabled = true
   select.add(custom)
@@ -405,6 +408,9 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
   }
   function load(data, record = null, model = null) {
     if (model && !matchesExperiment(model, data)) throw new Error('invalid')
+    find('[data-player]').hidden = false
+    find('[data-save]').hidden = !request
+    custom.textContent = '自定义实验'
     stop()
     recipe = model
     builder.restore(model)
@@ -446,7 +452,7 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
     load(data, null, model)
     dirty = true
   }
-  const builder = mountModel(find('[data-model]'), find('[data-requirement]'), applyCustom)
+  const builder = mountModel(find('[data-model]'), find('[data-requirement]'), applyCustom, demo)
   find('[data-spec-discard]').onclick = () => {
     editor.value = editorSource(spec)
     sourceError.textContent = ''
@@ -454,7 +460,7 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
   find('[data-load]').onclick = () => {
     let data
     try { data = parseExperiment(editor.value) } catch {
-      sourceError.textContent = ' 请按示例检查字段和数值，每组需要 2 至 64 步。代码行号从 1 开始，不能指向空行。原实验已保留。'
+      sourceError.textContent = '请检查字段和数值，每组需要 2 至 64 步。代码行号从 1 开始，不能指向空行。'
       return
     }
     applyCustom(data)
@@ -530,7 +536,9 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
       if (!select.value) select.value = 'custom'
       if (mode === 'watch' && !added) return
       clearInterval(watch)
-      feedback.textContent = '实验库共 ' + rows.length + ' 项。' + (added ? '可从下拉菜单选择新实验。' : '')
+      feedback.textContent = !spec && !rows.length
+        ? '还没有实验。填写需求让助手生成，或展开下方的参数实验自己创建。'
+        : '实验库共 ' + rows.length + ' 项。' + (added ? '可从下拉菜单选择新实验。' : '')
       const candidate = added ?? rows[0]
       if (candidate && !touched() && (mode !== 'manual' || added)) await openSaved(candidate.experimentId, true)
     } catch (error) {
@@ -609,7 +617,13 @@ export function mountExperiment(root, { request, course, onLearn } = {}) {
     } catch (error) { if (active === current) showError(error) }
     finally { observe.disabled = !!timer }
   }
-  load(examples[0])
+  if (demo) load(examples[0])
+  else {
+    select.value = 'custom'
+    custom.textContent = '选择已保存的实验'
+    find('[data-player]').hidden = find('[data-save]').hidden = true
+    updateCourseLink()
+  }
   if (request) {
     request('list', {}).then(rows => {
       find('datalist').replaceChildren(...rows.map(row => new Option(row.courseId, row.courseId)))

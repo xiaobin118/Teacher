@@ -21,7 +21,7 @@ export function mountDebug(root, props = {}) {
   const box = el('div')
   box.className = 'dbg'
   box.innerHTML = '<div class="dbg-top"><label>练习 <select data-debug-case></select></label>' +
-    '<small>仅模拟内置 Python 示例。草稿留在本页，不计入课程记录。</small></div><div data-debug-body></div>'
+    '<small>逐行跟踪 Python 程序。草稿只保留在本页。</small></div><div data-debug-body></div>'
   root.replaceChildren(box)
   const chooser = box.querySelector('select'), host = box.querySelector('[data-debug-body]')
   const exercises = new Map()
@@ -270,7 +270,14 @@ export function mountDebug(root, props = {}) {
     return page
   }
 
-  show()
+  if (props.demo) show()
+  else {
+    const option = new Option('选择一道读码题', '', true, true)
+    option.disabled = true
+    chooser.prepend(option)
+    chooser.value = ''
+    host.append(el('p', '选择题目后，先预测程序输出，再单步检查变量。'))
+  }
   return () => {
     active = false
     exercises.clear()

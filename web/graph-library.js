@@ -11,7 +11,7 @@ const byId = id => document.getElementById(id)
 const pretty = nodes => JSON.stringify(nodes, null, 2)
 const errors = {
   conflict: '图谱已在其他窗口更新。草稿已保留，请查看最新版本并手动合并。',
-  invalid: '请提供最多 200 个有效节点，ID 不能重复。请参考示例中的字段和格式。',
+  invalid: '请检查节点格式。最多 200 个节点，ID 不能重复。',
   busy: '另一窗口正在保存，请稍后再试。',
   capacity: '本机存储空间不足或图谱过大。',
   corrupt: '图谱文件校验失败，请先检查本机备份。',
@@ -32,9 +32,9 @@ function nodeEditor(field, alert) {
   panel.className = 'tg-node'
   panel.innerHTML = `
     <label>知识点<select id="graph-node"></select></label>
-    <label>ID<input id="graph-id" placeholder="math.gradient" maxlength="80"></label>
-    <label>名称（可选）<input id="graph-label" placeholder="梯度" maxlength="100"></label>
-    <label>先修 ID，用逗号分隔<input id="graph-parents" placeholder="math.limit, math.vector"></label>
+    <label>ID<input id="graph-id" maxlength="80"></label>
+    <label>名称（可选）<input id="graph-label" maxlength="100"></label>
+    <label>先修 ID，用逗号分隔<input id="graph-parents"></label>
     <div><small>先加入下方草稿，再保存整张图。</small>
       <button id="graph-apply" type="button" class="plain">加入草稿</button></div>`
   field.closest('label').before(panel)
@@ -143,7 +143,9 @@ export function initGraph({ request, onLearn, onTransfer, onMemory, example }) {
   const personal = byId('graph-personal')
   const root = byId('graph-root')
   let browsing = false
-  const breadcrumb = initOutline(catalog, id => {
+  byId('map-navigation').hidden = !example
+  sample.hidden = !example
+  const breadcrumb = example && initOutline(catalog, id => {
     if (browsing) release.select(id)
     else mount(true, id)
     root.querySelector('.tg-field').focus()
@@ -167,7 +169,7 @@ export function initGraph({ request, onLearn, onTransfer, onMemory, example }) {
     release?.()
     browsing = reference
     describe()
-    if (!reference) breadcrumb(null)
+    if (!reference) breadcrumb?.(null)
     const snapshot = current
     const nodes = reference ? catalog.nodes : snapshot.nodes
     const onRecall = goalId => openRecall({
@@ -206,7 +208,7 @@ export function initGraph({ request, onLearn, onTransfer, onMemory, example }) {
   function render(data) {
     if (current?.revision === data.revision) return describe()
     current = data
-    mount(!data.revision)
+    mount(Boolean(example) && !data.revision)
   }
 
   async function show(focus) {

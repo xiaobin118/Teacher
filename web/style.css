@@ -72,6 +72,21 @@ h1,h2,p { margin:0 }
 @keyframes appear { from { opacity:.25; transform:translateY(5px) } }
 #new { background:white; border-color:#ddd; color:var(--ink) }
 #new:hover { background:var(--base) }
+.content:has(#home:not([hidden]) #welcome:not([hidden])) #title,
+.desk:has(#home:not([hidden]) #welcome:not([hidden])) #new { display:none }
+#welcome { width:min(100%,620px); margin:clamp(42px,17vh,200px) auto 0; text-align:center }
+#welcome > .ico { width:35px; height:35px; stroke-width:1.6 }
+#welcome h2 { margin:14px 0 6px; font-size:26px; letter-spacing:-.6px; font-weight:630 }
+#welcome p,#welcome small,#first-refresh { color:var(--muted); font-size:13px }
+.welcome-input { margin:24px 0 14px; padding:16px; border-radius:16px; background:white; border:1px solid #d6d6d6; box-shadow:0 4px 16px #00000008 }
+.welcome-input:focus-within { border-color:#8b8b8b }
+.welcome-input textarea { padding:2px 4px; width:100%; display:block; border:0; outline:none; resize:none; font-size:15px; line-height:1.7 }
+.welcome-input div { display:flex; align-items:center; flex-wrap:wrap; gap:8px; justify-content:space-between; margin-top:16px }
+.welcome-input button { padding:8px 13px }
+#welcome small,#first-refresh { font-size:12px }
+#first-refresh { display:block; margin:22px auto; text-decoration:underline; text-underline-offset:4px }
+#course-options summary { color:var(--muted); cursor:pointer }
+#course-options label { display:block; margin-top:12px }
 .features { display:grid; grid-template-columns:minmax(0,2fr) minmax(230px,1fr); gap:24px; container-type:inline-size }
 .lead { display:flex; align-items:center; padding:20px 24px; background:#f7f7f7; border-radius:10px }
 .lead-copy { min-width:0 }

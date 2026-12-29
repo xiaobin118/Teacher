@@ -98,6 +98,7 @@ try {
   assert.equal(await nav.getAttribute('aria-current'), 'page')
   assert.equal(await calculations.getAttribute('aria-pressed'), 'true')
   assert.ok(await page.locator('#quiz-decks').isHidden())
+  await page.click('[data-topic=derivative]')
   const prompt = page.locator('#practice-prompt')
   const original = await prompt.innerText()
   assert.ok(original.trim(), 'Expected a derivative exercise')

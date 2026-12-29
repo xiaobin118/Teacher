@@ -109,10 +109,14 @@ export function mountQuiz(root, { request, course, onLearn }) {
         view.replaceChildren(row(title, row(select, refresh)))
         if (!decks.length) {
           const empty = el('section', '', 'qz-empty')
-          empty.append(el('h3', '把刚学的内容换个情境试一试'),
-            el('p', courses.length ? '在已接入 Teacher 的对话中发送这条请求。保存后刷新题库。' : '请先在工作台新建课程，再让助手生成练习。'))
-          if (courses.length) empty.append(el('blockquote',
-            '请用 Teacher 为课程 ' + (filter || courses[0].courseId) + ' 设计 3 道新练习，给每题配上由浅入深的提示，调用 teacher_quiz_save 保存题集。提示中不要透露答案和解析。'))
+          empty.append(el('h3', '暂无课程题集'),
+            el('p', courses.length ? '请在已连接的助手对话中为课程生成题集，保存后刷新题库。' : '先新建一门课程，再让助手生成题集。也可以切换到「计算与编程」自主练习。'))
+          if (courses.length) {
+            const prompt = '请用 Teacher 为课程 ' + (filter || courses[0].courseId) + ' 设计 3 道新练习，给每题配上由浅入深的提示，调用 teacher_quiz_save 保存题集。提示中不要透露答案和解析。'
+            const help = el('details')
+            help.append(el('summary', '查看给助手的指令'), el('blockquote', prompt))
+            empty.append(help)
+          }
           view.append(empty)
         }
         for (const deck of decks) {

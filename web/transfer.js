@@ -10,7 +10,7 @@ export function openTransfer({ request, topic, label, courseId, reference, prefe
     <h2 id="transfer-title">换个情境，独立试一题</h2>
     <p role="status">正在读取本机课程…</p>
     <label hidden>关联课程<select name="course"></select></label>
-    <label hidden>个人知识点 ID<input name="topic" maxlength="80" placeholder="例如 os.tlb"></label>
+    <label hidden>个人知识点 ID<input name="topic" maxlength="80"></label>
     <label hidden>验证方式<select name="mode"><option value="near">同一知识点 · 更换情境</option>
       <option value="transfer" disabled>后续知识点 · 跨节点应用</option>
       <option value="retention" disabled>七天后 · 延迟复测</option>

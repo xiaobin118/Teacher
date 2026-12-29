@@ -292,5 +292,6 @@ export function mountPractice(root) {
       menu.querySelector('[aria-current]').scrollIntoView({ block: 'nearest' })
     }
   }
-  show(topics[0])
+  update()
+  panel.append(el('h2', '选择一道练习'), el('p', '从题目目录选择数学、计算机基础或编程题。选过的题可以随时回来继续。'))
 }

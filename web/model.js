@@ -23,7 +23,7 @@ export function modelPrompt(requirement) {
 }
 
 // Draft edits stay separate from the running trial until the user applies them.
-export function mountModel(panel, requirement, apply) {
+export function mountModel(panel, requirement, apply, demo = false) {
   panel.innerHTML = `
     <summary>参数实验 <span data-model-status></span></summary>
     <div class="tm-builder">
@@ -97,7 +97,13 @@ export function mountModel(panel, requirement, apply) {
     lastJson = editor.value = JSON.stringify(model, null, 2)
   }
   function restore(model) {
-    fill(model || example)
+    if (model || demo) fill(model || example)
+    else {
+      for (const key of fields) find(key).value = ''
+      rows.replaceChildren()
+      add.disabled = false
+      lastJson = editor.value = ''
+    }
     applied = model
     edited = false
     panel.dataset.modelActive = String(!!model)

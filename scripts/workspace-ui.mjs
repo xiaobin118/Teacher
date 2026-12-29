@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-browser-'))
 let elapsed = 0
 const run = createTeacher(createDesktopStore(root), { now: () => Date.now() + elapsed })
-const server = await startWorkspace(run)
+const server = await startWorkspace(run, { demo: true, env: {} })
 const channel = process.env.TEACHER_BROWSER || (process.platform === 'win32' ? 'msedge' : 'chrome')
 let browser
 try {

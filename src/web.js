@@ -78,7 +78,9 @@ export async function startWorkspace(run, options) {
         const type = /\.m?js$/.test(file.pathname) ? 'text/javascript' :
           file.pathname.endsWith('.css') ? 'text/css' : 'text/html'
         const data = await readFile(file)
-        const body = req.url.startsWith('/quickjs/core/') ? resolvePracticeImports(data) : data
+        const body = options?.demo && file === assets.get('/index.html')
+          ? data.toString('utf8').replace('<body>', '<body data-demo>')
+          : req.url.startsWith('/quickjs/core/') ? resolvePracticeImports(data) : data
         return res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(body)
       }
       const command = routes.get(req.url)

@@ -157,7 +157,7 @@ export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelec
   box.className = 'tg-map'
   root.replaceChildren(box)
   if (!points.size) {
-    box.textContent = '当前图谱为空。点击「编辑图谱数据」添加知识点或载入示例。'
+    box.textContent = '还没有知识点。导入教材提取知识点，或手动添加第一个知识点和它的先修关系。'
     return
   }
   // Only static markup. All course content is assigned as text.

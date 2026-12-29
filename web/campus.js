@@ -85,7 +85,7 @@ const guidance = new Map([
   ['每个单元仅保留前 30 个不同的链接。', 'Only the first 30 distinct links per unit were kept.'],
 ])
 
-export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, showExample, onStudy, onSelect }) {
+export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, showExample, demo, onStudy, onSelect }) {
   const en = language === 'en'
   const t = (zh, english) => en ? english : zh
   const localize = text => en ? guidance.get(text) ?? text.replace(/^已将 (\d+) 个单元合并为 300 个，保留每组首个标题和完整行范围。$/,
@@ -182,9 +182,9 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     file.type = 'file'
     file.accept = '.txt,.md,.markdown,.pdf,.html,.htm'
     title.maxLength = 160
-    title.placeholder = t('例如，计算机体系结构', 'e.g. Computer architecture')
+    title.placeholder = t('讲义或教材的名称', 'Source title')
     url.type = 'url'
-    url.placeholder = 'https://example.edu/schedule'
+    url.placeholder = t('粘贴公开课程网页的 HTTPS 地址', 'Public HTTPS course URL')
     url.maxLength = 2048
     content.rows = 8
     for (const input of [title, url, content]) {
@@ -275,7 +275,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const sample = row(el('strong', 'Stanford CS336'), example)
     sample.classList.add('campus-sample')
     sample.append(el('small', t('按 2026 年春季课表编排的 19 节中文导读，由 Teacher 编写。确认导入后才会保存。', '19 Chinese study notes by Teacher following the Spring 2026 schedule. Saved only after confirmation.')))
-    editor.append(el('h2', t('导入课程资料', 'Import course material')), sample, help,
+    editor.append(el('h2', t('导入课程资料', 'Import course material')), ...(demo ? [sample] : []), help,
       row(label(t('资料类型', 'Source type'), kind), label(t('本地文件（可选）', 'Local file (optional)'), file)),
       label(t('资料名称', 'Title'), title), source, label(t('正文或 HTML 源码', 'Text or HTML source'), content),
       row(size, preview), el('small', t('资料在本机处理。导入前请移除隐私信息和访问凭据。', 'Processed locally. Remove private information and credentials before importing.')))

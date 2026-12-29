@@ -14,6 +14,9 @@ import { cs336 } from './cs336.js'
 import { unitGuide } from './unit-guide.js'
 
 const byId = id => document.getElementById(id)
+const demo = document.body.hasAttribute('data-demo')
+byId('start-cs336').hidden = !demo
+if (demo) document.querySelector('.local-label').textContent = '临时演示 · 退出后清除'
 const pages = { home: '学习工作台', campus: '课程路线', map: '知识图谱', quiz: '测验练习', lab: '实验室',
   lesson: '课程学习', review: '复习计划', debug: '读码调试', outcomes: '学习成效' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
@@ -36,7 +39,7 @@ const example = [
   ['math.gradient', '梯度'], ['ml.optimization', '梯度下降', 'math.gradient'],
   ['ml.loss', '损失函数'], ['dl.training', '神经网络训练', 'ml.optimization', 'ml.loss'],
 ].map(([id, label, ...prerequisites]) => ({ id, label, prerequisites }))
-const graph = initGraph({ request, onLearn: start, example, onTransfer: transfer, onMemory: memory })
+const graph = initGraph({ request, onLearn: start, example: demo ? example : null, onTransfer: transfer, onMemory: memory })
 
 function memory(topic, label) {
   if (pending) return
@@ -105,8 +108,7 @@ async function task(name, data, show, form) {
     if (ticket === sequence) {
       message(errors[error.message] ?? '无法连接教学服务，请检查本机服务和访问链接。', target)
       if (name === 'dashboard') {
-        showCourses([])
-        byId('courses').replaceChildren()
+        target.append(' ', button('重新读取课程', () => navigate('home')))
       }
     }
   } finally {
@@ -176,10 +178,10 @@ function navigate(page) {
     onTransfer: (courseId, topic) => transfer(topic, topic, false, courseId),
     onPractice: (id, topic, label, kind) => transfer(topic, label, false, id, kind),
   })
-  const props = { request, course, onLearn: openCourse }
+  const props = { request, course, onLearn: openCourse, demo }
   // Keep the in-memory trace and draft across tab switches.
   if (page === 'debug' && !byId('debug').childElementCount) mountDebug(byId('debug'), {
-    request, get course() { return course },
+    request, demo, get course() { return course },
     onTransfer: (id, topic, description) => transfer(topic, description, true, id, 'debug'),
   })
   if (page === 'lab' && (!releaseLab || course?.sessionId !== labSession)) {
@@ -202,6 +204,7 @@ function start(topic, label, reference = false, example = false) {
   if (pending) return
   const form = byId('course-form')
   form.reset()
+  byId('course-options').open = Boolean(topic || example)
   form.toggleAttribute('data-example', example)
   const warning = byId('topic-warning')
   warning.hidden = !reference
@@ -255,6 +258,9 @@ async function showPlan() {
 
 function showCourses(courses) {
   library = courses.sort((a, b) => b.updatedAt - a.updatedAt)
+  const first = !demo && !library.length
+  byId('welcome').hidden = !first
+  byId('library').hidden = first
   const ongoing = library.filter(c => ['active', 'paused'].includes(c.status))
   const latest = ongoing[0]
   byId('kicker').textContent = latest ? '上次学到「' + labels[latest.step] + '」' : '开启新课程'
@@ -337,7 +343,7 @@ function openCampus(session, initialUnit, showExample = false) {
   const root = element('div')
   byId('campus').replaceChildren(root)
   byId('campus-back').onclick = () => openCourse(courseId)
-  releaseCampus = mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, language: 'zh',
+  releaseCampus = mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, demo, language: 'zh',
     onStudy(unit) {
       task('open', { courseId }, lesson => {
         if (sessionId !== lesson.sessionId) return message(errors.conflict)
@@ -402,7 +408,7 @@ function showLesson(s, revisit) {
       if (['finish', 'cancel'].includes(action) && !confirm('确定要' + labels[action] + '吗？此操作不可撤回。')) return
       const args = { courseId, sessionId, revision, action }
       if (action === 'prerequisite') {
-        args.knowledgeId = prompt('输入先修知识点 ID，例如 math.gradient', control.dataset.suggested ?? '')?.trim()
+        args.knowledgeId = prompt('输入先修知识点 ID', control.dataset.suggested ?? '')?.trim()
         if (!args.knowledgeId) return
       }
       task('step', args, showLesson)
@@ -441,10 +447,38 @@ byId('start').oncancel = event => { if (pending) event.preventDefault() }
 byId('new').onclick = begin.onclick = () => start()
 byId('start-cs336').onclick = () => start(null, null, false, true)
 byId('refresh').onclick = () => navigate('home')
+byId('first-refresh').onclick = byId('refresh').onclick
+const newCourseId = () => 'course-' + crypto.randomUUID().slice(0, 8)
+const goalInput = byId('first-goal')
+goalInput.oninput = () => goalInput.setCustomValidity('')
+goalInput.onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault()
+    byId('welcome').requestSubmit(byId('first-start'))
+  }
+}
+byId('welcome').onsubmit = event => {
+  event.preventDefault()
+  const form = event.currentTarget
+  const goal = goalInput.value.trim()
+  if (!goal) {
+    goalInput.setCustomValidity('请先写下一个学习目标。')
+    return goalInput.reportValidity()
+  }
+  const importing = event.submitter === byId('first-import')
+  task('start', { goal, courseId: newCourseId() }, session => {
+    form.reset()
+    if (!importing) return showLesson(session)
+    course = session
+    select('campus')
+    openCampus(session)
+  }, form)
+}
 byId('course-form').onsubmit = event => {
   event.preventDefault()
   const form = event.currentTarget
   const args = Object.fromEntries(new FormData(form))
+  if (!args.courseId) args.courseId = newCourseId()
   args.topics = args.topics.trim().split(/[,，\s]+/).filter(Boolean)
   task('start', args, session => {
     byId('start').close()

@@ -18,7 +18,8 @@
     "bench:topk": "node scripts/bench-topk.mjs",
     "verify:course": "node scripts/verify-course.mjs",
     "test": "node --test",
-    "test:ui": "node scripts/workspace-ui.mjs && node scripts/campus-ui.mjs && node scripts/practice-ui.mjs && node scripts/bridge-ui.mjs",
+    "test:ui": "node scripts/onboarding-ui.mjs && node scripts/workspace-ui.mjs && node scripts/campus-ui.mjs && node scripts/practice-ui.mjs && node scripts/bridge-ui.mjs",
+    "demo": "node bin/demo.js",
     "teacher": "node bin/teacher.js",
     "mcp": "node bin/mcp.js",
     "workspace": "node bin/workspace.js"
