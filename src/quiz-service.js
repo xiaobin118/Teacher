@@ -22,17 +22,49 @@ export const quizCommands = {
   quiz_save: shape(deck),
   quiz_list: shape({ courseId: courseId.optional() }),
   quiz_open: shape(open),
-  quiz_submit: shape({ ...open, revision, answers: z.array(choices).min(1).max(24) }),
+  quiz_submit: shape({ ...open, revision, answers: z.array(choices).min(1).max(24), assisted: z.boolean().optional() }),
+}
+
+// Each character is a result at the immutable question index. A dash skips a
+// question during mistake review. No learner choices or duplicated topic text.
+const HISTORY_LIMIT = 16
+const batch = shape({
+  attempt: revision, timestamp: z.int().nonnegative().max(8.64e15),
+  assisted: z.boolean().nullable(), outcomes: z.string().regex(/^[01-]{1,24}$/),
+})
+
+function validHistory(q) {
+  if (!q.history) return true // Older v1 records have only the latest score.
+  if (!q.latest || q.history.at(-1)?.attempt !== q.attempts || (q.latest.retry && q.attempts === 1)) return false
+  for (const [i, { attempt, outcomes }] of q.history.entries()) {
+    if (outcomes.length !== q.questions.length || !/[01]/.test(outcomes)) return false
+    if (attempt === 1 && outcomes.includes('-')) return false
+    if (i === 0) continue
+    const prev = q.history[i - 1]
+    // On overflow the first recorded batch stays pinned before the recent tail.
+    if (attempt <= prev.attempt) return false
+    if (attempt !== prev.attempt + 1) {
+      if (i !== 1 || q.history.length !== HISTORY_LIMIT) return false
+    } else if ((outcomes.includes('-') || (attempt === q.attempts && q.latest.retry)) &&
+      [...outcomes].some((v, j) => (v !== '-') !== (prev.outcomes[j] === '0'))) {
+      return false
+    }
+  }
+  const { outcomes } = q.history.at(-1)
+  return (q.latest.retry || !outcomes.includes('-'))
+    && [...outcomes].filter(v => v === '1').length === q.latest.correct
+    && [...outcomes].every((v, i) => (v === '0') === q.missed.includes(i))
 }
 
 const record = shape({
   ...deck, sessionId: id, attempts: z.int().nonnegative(),
+  history: z.array(batch).min(1).max(HISTORY_LIMIT).optional(),
   missed: z.array(z.int().nonnegative()).max(24).refine(unique),
   latest: shape({ correct: z.int().nonnegative(), total: revision, retry: z.boolean() }).nullable(),
 }).refine(q => q.missed.every(i => i < q.questions.length) && (q.attempts
   ? q.latest && q.latest.total <= q.questions.length && q.latest.correct + q.missed.length === q.latest.total
     && (q.latest.retry || q.latest.total === q.questions.length)
-  : !q.latest && !q.missed.length))
+  : !q.latest && !q.missed.length)).refine(validHistory)
 const stored = shape({ revision, value: z.array(record).max(128).refine(a => unique(a.map(q => q.quizId))) })
 
 function fail(code) { throw Object.assign(new Error(code), { code }) }
@@ -51,6 +83,26 @@ function describe(q) {
   return { courseId, quizId, title, attempts, latest, count: q.questions.length, mistakes: q.missed.length }
 }
 
+// The first submission graded by this version may itself be a retake.
+// Exclude both archived sessions and decks without recorded outcomes.
+export function readEvidence(store, onlyCourse) {
+  const sessions = new Map()
+  const events = []
+  for (const { courseId, sessionId, quizId, questions, history } of load(store).value) {
+    if (!history || (onlyCourse && courseId !== onlyCourse)) continue
+    if (!sessions.has(courseId)) sessions.set(courseId, store.read(courseId)?.session.sessionId)
+    if (sessions.get(courseId) !== sessionId) continue
+    for (const { attempt, assisted, timestamp, outcomes } of history.toReversed()) {
+      for (const [index, question] of questions.entries()) {
+        if (outcomes[index] === '-') continue
+        events.push({ courseId, sessionId, quizId, topic: question.knowledgeId, index,
+          correct: outcomes[index] === '1', retry: attempt > 1, assisted, timestamp })
+      }
+    }
+  }
+  return events.sort((a, b) => b.timestamp - a.timestamp)
+}
+
 // A submit moves its deck to the front. Saves append so an unattempted deck
 // never obscures the most recent scored attempt. Reopened courses start fresh.
 export function quizSummary(store, courseId) {
@@ -63,11 +115,11 @@ export function quizSummary(store, courseId) {
   return {
     count: decks.length, latest: decks[0].latest,
     weakTopics: [...new Set(weak)].slice(0, 5),
-    next: weak.length ? 'retry' : decks.some(q => !q.latest) ? 'practice' : 'transfer',
+    next: decks.some(q => !q.latest) ? 'practice' : weak.length ? 'retry' : 'transfer',
   }
 }
 
-export function runQuiz(store, command, args) {
+export function runQuiz(store, command, args, now = Date.now) {
   if (!Object.hasOwn(quizCommands, command)) fail('invalid')
   const parsed = quizCommands[command].safeParse(args)
   if (!parsed.success) fail('invalid')
@@ -96,7 +148,13 @@ export function runQuiz(store, command, args) {
     if (!sessionId) fail('not_found')
     if (decks.length >= 128) fail('capacity')
     const deck = { ...input, sessionId, attempts: 0, latest: null, missed: [] }
-    return save(deck, [...decks, deck])
+    const value = [...decks, deck]
+    // Keep the original 1 MiB bank limit independent of grading. The adapter
+    // reserves 2 KiB per deck for 16 batches, score fields and revision growth.
+    const base = value.map(({ history, ...q }) => ({ ...q, attempts: 0, latest: null, missed: [] }))
+    const bank = { schemaVersion: 1, key: 'quizzes', revision: revision + 1, value: base }
+    if (new TextEncoder().encode(JSON.stringify(bank)).length > 1024 * 1024) fail('capacity')
+    return save(deck, value)
   }
   if (!current || session(current.courseId) !== current.sessionId) fail('not_found')
   if (command === 'quiz_submit' && input.revision !== revision) fail('conflict')
@@ -121,6 +179,15 @@ export function runQuiz(store, command, args) {
     return { index, right, correct: q.correct, explanation: q.explanation }
   })
   const latest = { correct: indices.length - missed.length, total: indices.length, retry }
-  const updated = { ...current, latest, missed, attempts: current.attempts + 1 }
+  if (current.attempts === Number.MAX_SAFE_INTEGER) fail('capacity')
+  const attempts = current.attempts + 1
+  const outcomes = Array(current.questions.length).fill('-')
+  for (const { index, right } of feedback) outcomes[index] = right ? '1' : '0'
+  const history = [...(current.history ?? [])]
+  if (history.length === HISTORY_LIMIT) history.splice(1, 1)
+  const next = { attempt: attempts, timestamp: now(), assisted: input.assisted ?? null, outcomes: outcomes.join('') }
+  if (!batch.safeParse(next).success) fail('invalid')
+  history.push(next)
+  const updated = { ...current, latest, missed, attempts, history }
   return { ...save(updated, [updated, ...decks.filter(q => q !== current)]), feedback }
 }

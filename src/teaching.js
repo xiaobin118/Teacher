@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { planPath, tutorialCourseKey } from './core/index.js'
 import { experimentSummary } from './experiment-service.js'
-import { quizSummary } from './quiz-service.js'
+import { quizSummary, readEvidence } from './quiz-service.js'
+import { rankParents } from './core/evidence.js'
 import { runGraph } from './graph-service.js'
 
 const strict = fields => z.strictObject(fields, { error: 'invalid' })
@@ -24,16 +25,23 @@ export const teachingCommands = {
 function fail(code) { throw Object.assign(new Error(code), { code }) }
 
 // Suggestions are optional, never a transition, grade, or mastery estimate.
-function suggest(lesson, quiz, experiment, nodes, pending) {
+function suggest(lesson, quiz, experiment, nodes, pending, rank) {
   const available = action => lesson.actions.includes(action)
   if (lesson.status !== 'active') return null
   if (pending) return { action: pending, reason: 'requested' }
+  if (quiz?.next === 'practice') return { action: 'quiz', reason: 'untried' }
   if (quiz?.weakTopics.length) {
     for (const topic of quiz.weakTopics) {
       const parents = new Set(nodes.find(n => n.id === topic)?.prerequisites)
       if (!parents.size || planPath(nodes, topic).status !== 'ok') continue
       // A composite miss cannot identify the branch that needs attention.
-      if (parents.size > 1) return { action: 'quiz', reason: 'branches', goalId: topic }
+      if (parents.size > 1) {
+        const missed = rank(parents).filter(row => row.reason === 'missed' && !lesson.topics.includes(row.id))
+        if (missed.length === 1 && available('prerequisite')) {
+          return { action: 'prerequisite', reason: 'evidence', knowledgeId: missed[0].id }
+        }
+        return { action: 'quiz', reason: 'branches', goalId: topic }
+      }
       const [knowledgeId] = parents
       if (available('prerequisite') && !lesson.topics.includes(knowledgeId)) {
         return { action: 'prerequisite', knowledgeId, reason: 'missed' }
@@ -42,12 +50,11 @@ function suggest(lesson, quiz, experiment, nodes, pending) {
     return { action: lesson.step === 'example' ? 'quiz' : 'example', reason: 'missed' }
   }
   if (experiment?.latest && !experiment.latest.complete) return { action: 'experiment', reason: 'unfinished' }
-  if (quiz?.next === 'practice') return { action: 'quiz', reason: 'untried' }
   if (!['verify', 'respond', 'review', 'summarize'].includes(lesson.step) && (quiz?.next === 'transfer' || experiment?.latest?.complete)) return { action: 'verify', reason: 'transfer' }
   return null
 }
 
-export function runTeaching(store, name, args, lesson) {
+export function runTeaching(store, name, args, lesson, now = Date.now) {
   const { courseId, sessionId, revision } = lesson
   if (name !== 'context' && (args.revision !== revision || args.sessionId !== sessionId)) fail('conflict')
   const keys = ['graph', 'quizzes', 'experiments', 'coaching']
@@ -89,5 +96,6 @@ export function runTeaching(store, name, args, lesson) {
     return { id: n.id, prerequisites: ids.slice(0, 5), totalPrerequisites: ids.length, status: planPath(nodes, n.id).status }
   })
   return { ...lesson, ...(previousQuestion ? { previousQuestion } : {}), evidence: token, quiz, experiment, related, request, card: current?.card ?? null,
-    suggestion: suggest(lesson, quiz, experiment, nodes, request) }
+    suggestion: suggest(lesson, quiz, experiment, nodes, request,
+      parents => rankParents(parents, readEvidence(view, courseId), now())) }
 }

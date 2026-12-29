@@ -14,6 +14,8 @@ const MAX_COURSES = 32
 const MAX_EVENTS = 512
 const MAX_BYTES = 256 * 1024
 const RESOURCE_BYTES = 1024 * 1024
+// Only the quiz bank gets extra room for bounded grading history (2 KiB per deck).
+const resourceLimit = key => RESOURCE_BYTES + (key === 'quizzes' ? 256 * 1024 : 0)
 const resources = new Set(['graph', 'quizzes', 'experiments', 'coaching'])
 
 class StoreError extends Error {
@@ -125,7 +127,7 @@ function resourcePath(root, key) {
 }
 
 function readResourceFile(file, key) {
-  return readDocument(file, RESOURCE_BYTES, data => {
+  return readDocument(file, resourceLimit(key), data => {
     if (data?.schemaVersion > 1) fail('unsupported')
     if (data?.schemaVersion !== 1 || data.key !== key || !Object.hasOwn(data, 'value') ||
         Object.keys(data).length !== 4 || !Number.isSafeInteger(data.revision) || data.revision < 1) fail('corrupt')
@@ -274,7 +276,7 @@ export function createDesktopStore(directory) {
     if (!Number.isSafeInteger(revision) || revision < 0 || value === undefined) fail('invalid')
     if (revision === Number.MAX_SAFE_INTEGER) fail('capacity')
     const content = guarded(() => JSON.stringify({ schemaVersion: 1, key, revision: revision + 1, value }), 'invalid')
-    if (Buffer.byteLength(content) > RESOURCE_BYTES) fail('capacity')
+    if (Buffer.byteLength(content) > resourceLimit(key)) fail('capacity')
     const saved = guarded(() => parseJson(content), 'invalid')
     if (!Object.hasOwn(saved, 'value')) fail('invalid')
     return guarded(() => {

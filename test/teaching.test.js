@@ -40,6 +40,31 @@ test('a missed composite topic suggests a comparison, independent of prerequisit
   assert.deepEqual((await run('context', { courseId })).suggestion, { action: 'hint', reason: 'requested' })
 })
 
+test('branch diagnostics use only qualifying question evidence and prioritize a fresh quiz', async t => {
+  const run = fixture(t)()
+  await run('start', input)
+  await run('graph_save', { revision: 0, nodes: [
+    { id: 'tlb', prerequisites: ['cache', 'paging'] }, { id: 'paging' }, { id: 'cache' },
+  ] })
+  async function deck(quizId, knowledgeId) {
+    return run('quiz_save', { courseId, quizId, title: 'Practice', questions: [{
+      type: 'single', prompt: 'Which?', options: ['A', 'B'], correct: [1], explanation: 'SECRET', knowledgeId,
+    }] })
+  }
+  const context = () => run('context', { courseId })
+  const miss = (q, assisted) => run('quiz_submit', { quizId: q.quizId, revision: q.revision, answers: [[0]], assisted })
+  await miss(await deck('composite', 'tlb'), false)
+  await run('signal', { ...identity(await context()), request: 'quiz' })
+  const fresh = await deck('check', 'paging')
+  assert.equal((await context()).suggestion.reason, 'untried')
+  await miss(fresh, true)
+  assert.equal((await context()).suggestion.reason, 'branches')
+  await miss(await deck('new', 'paging'), false)
+  const result = await context()
+  assert.deepEqual(result.suggestion, { action: 'prerequisite', reason: 'evidence', knowledgeId: 'paging' })
+  assert.doesNotMatch(JSON.stringify(result), /SECRET|outcomes|assisted|answers/)
+})
+
 test('learner requests and teaching cards alternate across clients and never advance the tutorial', async t => {
   const start = fixture(t), a = start(), b = start()
   const lesson = await a('start', input)

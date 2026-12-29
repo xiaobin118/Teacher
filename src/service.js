@@ -64,7 +64,7 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
     for (const [schemas, handle] of resources) {
       if (Object.hasOwn(schemas, command)) {
         if (!store.readResource) fail('unsupported')
-        return handle(store, command, input)
+        return handle(store, command, input, now)
       }
     }
     const parsed = commands[command].safeParse(input)
@@ -84,7 +84,7 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
     if (Object.hasOwn(teachingCommands, command)) {
       if (!store.readResource) fail('unsupported')
       if (!previous) fail('not_found')
-      return runTeaching(store, command, args, present(previous, args.language))
+      return runTeaching(store, command, args, present(previous, args.language), now)
     }
     let transition
     if (command === 'start') {

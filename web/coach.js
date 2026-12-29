@@ -1,5 +1,6 @@
 const intents = { hint: '给我提示', example: '换个例子', quiz: '出一组题', experiment: '设计实验', transfer: '换个情境' }
 const reasons = {
+  evidence: '这条先修在最近 30 天有一次独立首答出错，可以先回顾。',
   branches: '这道题涉及多条先修分支。先分别测试，看看卡在哪里。',
   missed: '根据未通过的题目，建议回到关键环节。',
   transfer: '换个场景，检查能否独立运用。',

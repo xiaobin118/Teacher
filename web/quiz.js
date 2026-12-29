@@ -141,7 +141,13 @@ export function mountQuiz(root, { request, course, onLearn }) {
         form.append(panel)
         return panel
       })
-      const foot = row(count, submit)
+      const assistance = el('select')
+      assistance.name = 'assistance'
+      assistance.setAttribute('aria-label', '本次是否使用提示')
+      assistance.add(new Option('未说明是否用提示', ''))
+      assistance.add(new Option('独立作答', 'alone'))
+      assistance.add(new Option('使用过提示或资料', 'help'))
+      const foot = row(count, assistance, submit)
       form.append(foot)
       update()
       view.replaceChildren(row(button('← 题库', list), el('small', deck.courseId + (retry ? ' · 错题重练' : ' · 全卷'))),
@@ -151,7 +157,9 @@ export function mountQuiz(root, { request, course, onLearn }) {
         if (busy || submit.disabled) return
         for (const panel of panels) panel.disabled = true
         submit.disabled = true
-        await load(() => request('quiz_submit', { quizId, retry, revision: deck.revision, answers }), result => {
+        assistance.disabled = true
+        const assisted = assistance.value ? assistance.value === 'help' : undefined
+        await load(() => request('quiz_submit', { quizId, retry, revision: deck.revision, answers, assisted }), result => {
           drafts.delete(key)
           result.feedback.forEach((f, i) => {
             const panel = panels[i]
@@ -163,11 +171,14 @@ export function mountQuiz(root, { request, course, onLearn }) {
           const score = el('section', '', 'qz-score')
           score.append(row(el('h3', '答对 ' + result.latest.correct + ' / ' + result.latest.total),
             button('返回课程', () => onLearn(deck.courseId))))
+          score.append(el('small', (deck.attempts ? '重练' : '首次提交') + ' · ' +
+            assistance.selectedOptions[0].text + ' · 按本次自报记录'))
           form.prepend(score)
           foot.replaceChildren(button('← 题库', list), controls(result))
           score.scrollIntoView({ block: 'nearest' })
         })
         if (submit.isConnected) {
+          assistance.disabled = false
           for (const panel of panels) panel.disabled = false
           update()
         }
