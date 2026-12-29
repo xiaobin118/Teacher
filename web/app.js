@@ -55,7 +55,7 @@ function transfer(topic, label, reference, courseId = course?.courseId, preferre
     },
   })
 }
-let course = null, releaseCoach, releaseQuiz, releaseLab, releaseReview
+let course = null, releaseCoach, releaseQuiz, releaseLab, releaseReview, releaseCampus
 let labSession, quizSession, releaseOutcomes
 let sequence = 0
 let pending = false
@@ -78,10 +78,10 @@ function message(text, target = byId('error')) {
   target.textContent = text
 }
 
-async function request(name, data = {}) {
+async function request(name, data = {}, signal) {
   const res = await fetch('/api/' + name, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Teacher': location.hash.slice(1) },
-    body: JSON.stringify(data),
+    body: JSON.stringify(data), signal,
   })
   const result = await res.json()
   if (!res.ok || result.error) throw new Error(result.error)
@@ -116,6 +116,8 @@ async function task(name, data, show, form) {
 }
 
 function select(page) {
+  releaseCampus?.()
+  releaseCampus = null
   releaseReview?.()
   releaseReview = null
   releaseOutcomes?.()
@@ -125,7 +127,6 @@ function select(page) {
   releaseCoach = null
   const previous = activePage
   activePage = page
-  if (page !== 'campus') byId('campus').querySelector('dialog[open]')?.close()
   if (compact.matches || page === 'campus') toggleRail(false)
   else if (previous === 'campus') toggleRail(desktopRail)
   message('')
@@ -312,11 +313,12 @@ function renderLibrary() {
 search.oninput = renderLibrary
 
 function openCampus(session, initialUnit, showExample = false) {
+  releaseCampus?.()
   const { courseId, sessionId } = session
   const root = element('div')
   byId('campus').replaceChildren(root)
   byId('campus-back').onclick = () => openCourse(courseId)
-  mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, language: 'zh',
+  releaseCampus = mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, language: 'zh',
     onStudy(unit) {
       task('open', { courseId }, lesson => {
         if (sessionId !== lesson.sessionId) return message(errors.conflict)

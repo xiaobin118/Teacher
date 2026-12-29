@@ -4,12 +4,13 @@ import { readFile } from 'node:fs/promises'
 import { parseJson } from './parse-json.js'
 import { publicError } from './service.js'
 import { addPdfAssets } from './pdf-assets.js'
+import { readerChat } from './adapters/reader-chat.js'
 
 const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
-  '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js',
+  '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
   '/debug.js', '/debug.css', '/src/core/debug.js',
@@ -22,6 +23,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
 assets.set('/', assets.get('/index.html'))
 addPdfAssets(assets)
 const routes = new Map([
+  'reader_chat', 'reader_chat_status',
   'reasoning_topics', 'reasoning_list', 'reasoning_submit', 'reasoning_review',
   'learner_profile', 'curriculum_evaluation',
   'site_fetch', 'curriculum_suggest', 'curriculum_link', 'curriculum_map',
@@ -50,7 +52,8 @@ async function input(req, command) {
 }
 
 // A new capability per listener. A URL fragment never enters HTTP access logs.
-export async function startWorkspace(run) {
+export async function startWorkspace(run, options) {
+  const tutor = readerChat(run, options)
   const token = randomBytes(32).toString('hex')
   let host
   const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
@@ -76,6 +79,12 @@ export async function startWorkspace(run) {
         !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'])) return denied()
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
+      if (command === 'reader_chat_status') return json(200, tutor.status())
+      if (command === 'reader_chat') {
+        const abort = new AbortController()
+        res.once('close', () => abort.abort())
+        return json(200, await tutor.reply(body, abort.signal))
+      }
       return json(200, await run(command, body))
     } catch (error) {
       const result = publicError(error)

@@ -1,5 +1,6 @@
 import { extractPdf } from './pdf.js'
 import { cs336 } from './cs336.js'
+import { mountChat } from './reader-chat.js'
 
 const defaultSize = 15, minSize = 13, maxSize = 24
 let readingSize = defaultSize
@@ -98,6 +99,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
   status.setAttribute('role', 'status')
   box.append(alert, status, panel)
   root.replaceChildren(box)
+  let releaseChat
   const mounted = () => root.contains(box)
   const errors = {
     invalid: t('请检查资料名称、原文和地址。', 'Check the title, source text and URL.'),
@@ -620,12 +622,15 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       if (mounted()) focus.focus({ preventScroll: true })
     }
     function showUnit() {
+      releaseChat?.()
       const excerpt = el('section', '', 'campus-excerpt')
+      const chat = el('section', '', 'reader-chat')
       settings.open = drafts.has(selected.id)
       resources.replaceChildren(links(selected.links))
-      reader.replaceChildren(tools, excerpt, resources, objective, actions, privacy, nav)
+      reader.replaceChildren(tools, excerpt, resources, objective, actions, privacy, chat, nav)
       refresh()
       read(selected, excerpt, example)
+      releaseChat = mountChat(chat, { call, icon, courseId, sessionId, unit: selected, body: excerpt.querySelector('#campus-text') })
       extras()
     }
     showUnit()
@@ -660,6 +665,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         if (example && !offset && body.trim() === cs336.lessons[Number(unitId.slice(1)) - 1].slice(1).join('\n\n')) {
           text.replaceChildren(...cs336.render(unitId, body.trim()))
         } else text.textContent = body
+        text.dataset.offset = offset
         pager.hidden = !offset && result.nextOffset == null
         text.scrollTop = 0
         info.textContent = t('第 ' + pages.length + ' 页', 'Page ' + pages.length)
@@ -680,4 +686,9 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     page(0, 0)
   }
   load()
+  return () => {
+    releaseChat?.()
+    box.querySelector('dialog[open]')?.close()
+    box.remove()
+  }
 }

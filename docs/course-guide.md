@@ -14,7 +14,31 @@
 
 第一节可用「合并一次」和「上一步」对照两轮 BPE 合并，观察每轮 token 数量的变化。点「查看原文」可以查看和引用初始示例。演示不会改变学习进度。
 
-选中讲义中的一句话，在右侧「学习助手」点「引用选段」（最多 600 字）。手机上先点「学习助手」打开侧栏。可以输入问题或点「解释概念」「考考我」，再点「复制提问」并粘贴到已连接 Teacher 的 Codex 或 Claude Code。复制内容包含课程和单元 ID、问题及你主动引用的文字。工作台不会自动发送，切换单元前请先复制需要保留的问题。
+## 在讲义下方提问
+
+在「学习本单元」下方输入问题，也可先选中讲义中的一句话，点「引用选段」（最多 600 字）。「解释概念」「考考我」会预填问题。按 Enter 或向上箭头发送，Shift+Enter 换行。等待时可以停止，停止无法撤回已到达服务商的请求。翻节导航位于对话下方。
+
+- **本机查读**默认启用，仅在当前讲义页查找相关原文或提取自测问题，没有生成式回答。也可点「复制提问」并粘贴到已连接 Teacher 的 Codex 或 Claude Code。复制内容包含课程和单元 ID、问题及选段。
+- **AI 对话**使用你配置的 Chat Completions 兼容服务。每次发送包含单元标题、当前页原文（最多 2400 字）、选段、问题和本节最近三轮问答。界面显示服务地址的主机名。对话仅暂存在当前页面，清空、换节、离开或刷新都会丢失，不计入学习成效。服务商可能保留请求或收费。不要发送敏感信息。
+
+要启用 AI，请在项目根目录打开一个新的 PowerShell 窗口，运行以下命令。使用可信服务的完整 HTTPS 地址。已有本地推理服务时也可填写 127.0.0.1 上的 HTTP 兼容接口，无需密钥时直接回车。
+
+```powershell
+$env:TEACHER_CHAT = '1'
+$env:TEACHER_API_URL = Read-Host '完整 Chat Completions 接口地址'
+$env:TEACHER_API_MODEL = Read-Host '模型名'
+$secret = Read-Host '模型密钥' -AsSecureString
+try {
+  $env:TEACHER_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+  npm run workspace
+} finally {
+  $env:TEACHER_API_KEY = $null
+  $env:TEACHER_CHAT = $null
+  $secret.Dispose()
+}
+```
+
+打开这次启动输出的私有链接。登录 ChatGPT 或 Codex 不会自动配置该接口。通过 MCP 启动工作台时，在启动对应服务进程前设置相同的环境变量。仅配置诊断命令所需的三个变量不会开启页内模型。启用后任何持有本机工作台私有链接的人都有可能使用该模型，请勿分享链接。
 
 ## 导入一门小课
 
