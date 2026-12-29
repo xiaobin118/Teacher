@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { tutorialCourseKey } from './core/index.js'
+import { buildExperiment, matchesExperiment } from './core/model.js'
 
 const strict = shape => z.strictObject(shape, { error: 'invalid' })
 const line = (n, empty = false) => z.string().max(n).regex(/^[^\u0000-\u001f\u007f]*$/)
@@ -15,19 +16,26 @@ const spec = z.union([
 ])
 const counts = { observed: z.number().int().min(2).max(64), predicted: z.number().int().min(0).max(63) }
 const validCounts = row => row.predicted < row.observed
+const model = strict({ ...common, unit: line(16, true), initial: z.number(), steps: z.int().min(1).max(63),
+  expression: line(120), parameters: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,15}$/), z.number()) })
+
+function consistent(row) {
+  if (!row.model) return true
+  try { return matchesExperiment(row.model, row.spec) } catch { return false }
+}
 
 export const experimentCommands = {
-  experiment_save: strict({ courseId: courseId.optional(), spec }),
+  experiment_save: strict({ courseId: courseId.optional(), spec: spec.optional(), model: model.optional() }),
   experiment_list: strict({ courseId: courseId.optional() }),
   experiment_open: strict({ experimentId }),
   experiment_observe: strict({ experimentId, revision, ...counts }).refine(validCounts),
 }
 
 const entry = strict({
-  experimentId, revision, spec, courseId: courseId.nullable(),
+  experimentId, revision, spec, model: model.optional(), courseId: courseId.nullable(),
   sessionId: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/).nullable(),
   observation: strict(counts).refine(validCounts).nullable(),
-}).refine(row => (row.courseId === null) === (row.sessionId === null) &&
+}).refine(consistent).refine(row => (row.courseId === null) === (row.sessionId === null) &&
   (row.observation === null ? row.revision === 1 : row.revision > 1 && row.observation.observed <= row.spec.frames.length))
 const library = strict({ schemaVersion: z.literal(1), items: z.array(entry).max(128) })
   .refine(({ items }) => new Set(items.map(item => item.experimentId)).size === items.length)
@@ -84,16 +92,20 @@ export function runExperiment(store, command, args) {
 
   let row
   if (command === 'experiment_save') {
+    if (input.model && !input.spec) {
+      try { input.spec = buildExperiment(input.model) } catch { fail('invalid') }
+    }
+    if (!input.spec || !consistent(input)) fail('invalid')
     const sessionId = session(input.courseId)
     if (sessionId === undefined) fail('not_found')
     if (items.length >= 128) fail('capacity')
     row = { experimentId: crypto.randomUUID(), courseId: input.courseId ?? null,
-      sessionId, spec: input.spec, revision: 1, observation: null }
+      sessionId, spec: input.spec, ...(input.model ? { model: input.model } : {}), revision: 1, observation: null }
   } else {
     const index = items.findIndex(item => item.experimentId === input.experimentId)
     row = items[index]
     if (!row || row.sessionId !== session(row.courseId)) fail('not_found')
-    if (command === 'experiment_open') return { ...summary(row), spec: row.spec }
+    if (command === 'experiment_open') return { ...summary(row), spec: row.spec, ...(row.model ? { model: row.model } : {}) }
     if (input.revision !== row.revision) fail('conflict')
     const { observed, predicted } = input
     if (observed > row.spec.frames.length) fail('invalid')

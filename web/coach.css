@@ -12,3 +12,4 @@
 .coach-handoff div { margin:6px 0 12px; user-select:all }
 .coach [role=status]:not(:empty) { margin-top:10px }
 @media(max-width:700px) { .coach .plain { min-height:40px } }
+.coach-row .plain { max-width:100%; overflow-wrap:anywhere }

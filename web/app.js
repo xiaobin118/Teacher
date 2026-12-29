@@ -175,6 +175,26 @@ const recent = byId('recent')
 const begin = byId('begin')
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
+async function showPlan() {
+  const panel = byId('today')
+  panel.hidden = true
+  const ticket = sequence
+  if (!library.length) return
+  try {
+    const { items, labels } = await request('review_queue')
+    if (ticket !== sequence || !items.length) return
+    const due = items.filter(row => ['refresh', 'due'].includes(row.status))
+    const pending = items.filter(row => row.dueAt == null)
+    const first = items[0]
+    const topic = Object.hasOwn(labels, first.topic) ? labels[first.topic] : first.topic
+    panel.querySelector('strong').textContent = due.length ? '建议回顾 ' + due.length + ' 个知识点'
+      : pending.length ? '有 ' + pending.length + ' 个知识点待独立验证' : '下次复习 · ' + dateFormat.format(first.dueAt)
+    panel.querySelector('p').textContent = topic + '  /  ' + first.courseId + '  ·  ' +
+      (first.status === 'refresh' ? '先回忆错因，再换一道题试试。' : '用不同情境的新题验证理解。')
+    panel.hidden = false
+  } catch { /* A review file error must not prevent opening a course. */ }
+}
+
 function showCourses(courses) {
   library = courses.sort((a, b) => b.updatedAt - a.updatedAt)
   const ongoing = library.filter(c => ['active', 'paused'].includes(c.status))
@@ -193,6 +213,7 @@ function showCourses(courses) {
     return link
   }))
   byId('total').textContent = courses.length
+  showPlan()
   renderLibrary()
 }
 
@@ -295,7 +316,8 @@ function showLesson(s) {
   else layout.className = ''
   layout.append(card)
   root.replaceChildren(top, layout)
-  releaseCoach = mountCoach(card, { request, course, navigate, onLearn: openCourse, labels })
+  releaseCoach = mountCoach(card, { request, course, navigate, onLearn: openCourse, labels,
+    onMap(id) { select('map'); graph.show(id) } })
   card.focus({ preventScroll: true })
   if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' })
 }

@@ -1,0 +1,62 @@
+.teacher-trial [data-model] {
+  margin-top:14px;
+  padding:12px 16px;
+  border:1px solid #efdfcc;
+  border-radius:12px;
+  color:var(--ink);
+  background:#fffbf6;
+}
+.teacher-trial [data-model] summary { color:#944009; font-weight:600 }
+.teacher-trial [data-model] summary span { color:#786451; font-weight:400; font-size:13px; margin-left:8px }
+.teacher-trial .tm-builder {
+  container-type:inline-size;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  padding-top:16px;
+  gap:12px;
+}
+.teacher-trial .tm-builder label { display:grid; gap:5px; margin:0; min-width:0; font-size:13px; font-weight:550 }
+.teacher-trial .tm-builder input {
+  width:100%;
+  min-width:0;
+  padding:8px 10px;
+  border-radius:8px;
+  font-weight:400;
+  font-size:14px;
+}
+.teacher-trial .tm-builder [data-model-expression] { font-family:ui-monospace,Consolas,monospace; color:#843b13 }
+.teacher-trial .tm-builder p { margin:0; font-size:13px; color:#705d4c }
+.teacher-trial .tm-builder label+p { margin-top:-6px }
+.teacher-trial .tm-fields { display:grid; grid-template-columns:2fr repeat(3,minmax(0,1fr)); gap:12px }
+.teacher-trial .tm-head,.teacher-trial .tm-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.teacher-trial .tm-head { justify-content:space-between }
+.teacher-trial .tm-builder button { padding:7px 12px; font-size:13px; font-weight:540; border-radius:8px }
+.teacher-trial .tm-builder [data-model-apply] { background:#a94e10; border-color:transparent; padding:10px 20px; color:white; font-size:14px }
+.teacher-trial .tm-builder [data-model-apply]:hover { background:#833905 }
+.teacher-trial .tm-parameters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.teacher-trial .tm-parameters > div {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr)) auto;
+  gap:8px;
+  align-items:end;
+}
+.teacher-trial .tm-parameters button { min-height:39px }
+.teacher-trial .tm-actions small { flex:1 1 260px; color:#705d4c; font-size:13px }
+.teacher-trial [data-model-json] { padding-block:10px; border-block:1px solid #efdfcc }
+.teacher-trial [data-model-json] summary { padding:3px 0 }
+.teacher-trial [data-model-json] p { margin-block:6px 10px }
+.teacher-trial [data-model-json] textarea { min-height:196px; resize:vertical; border-radius:8px }
+.teacher-trial [data-model-fallback] { white-space:pre-wrap; user-select:all; background:#fff; padding:12px; font-size:13px }
+.teacher-trial [data-model-message] { color:#715320; font-size:13px }
+.teacher-trial .tm-builder :is(.tm-parameters,[role=status],[role=alert]):empty { display:none }
+@container(max-width:660px) {
+  .teacher-trial .tm-fields { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .teacher-trial .tm-parameters { grid-template-columns:minmax(0,1fr) }
+}
+@container(max-width:370px) {
+  .teacher-trial .tm-fields label:first-child { grid-column:1/-1 }
+  .teacher-trial .tm-fields label:nth-child(2) { grid-column:1/-1 }
+  .teacher-trial .tm-parameters > div { gap:5px }
+  .teacher-trial .tm-parameters button { padding-inline:7px }
+  .teacher-trial .tm-actions button { flex:1 1 auto }
+}

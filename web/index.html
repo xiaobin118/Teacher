@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./review.css">
   <link rel="stylesheet" href="./materials.css">
   <link rel="stylesheet" href="./experiment.css">
+  <link rel="stylesheet" href="./model.css">
   <link rel="stylesheet" href="./coach.css">
   <link rel="stylesheet" href="./quiz.css">
   <script type="module" src="./app.js"></script>
@@ -89,6 +90,11 @@
           <button data-page="lab"><svg class="ico"><use href="#i-lab"/></svg><span><strong>实验室</strong><small>先预测，再观察变化</small></span><svg class="ico"><use href="#i-arrow"/></svg></button>
         </div>
       </div>
+      <section id="today" hidden aria-label="复习建议">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l4 2"/></svg>
+        <div><strong></strong><p></p></div>
+        <button class="plain" data-page="review">查看复习计划 →</button>
+      </section>
       <div class="desk-row library"><h2>我的课程 <small id="total"></small></h2>
         <label class="search"><svg class="ico"><use href="#i-search"/></svg><input type="search" id="query" placeholder="搜索课程" aria-label="搜索课程"></label>
         <button class="plain" id="refresh" aria-label="刷新课程" title="刷新课程"><svg class="ico" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M20 10a8.2 8.2 0 0 0-15-3M4 14a8.2 8.2 0 0 0 15 3"/></svg></button>
@@ -132,6 +138,7 @@
   <dialog id="editor" class="desk-dialog">
     <form id="graph-form">
       <h2>编辑图谱数据</h2>
+      <small>修改或删除从教材导入的节点会移除该节点的原文引用。保存前请核对草稿。</small>
       <label>粘贴 JSON 节点数组，最多 200 条。保存到本机。空数组 [] 可清空图谱。
         <textarea name="nodes" rows="12" spellcheck="false" required></textarea>
       </label>

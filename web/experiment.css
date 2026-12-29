@@ -79,3 +79,4 @@
 .teacher-trial [data-feedback]:empty { display: none }
 .teacher-trial [data-observe] { margin: 6px 0 }
 .teacher-trial .trial-library button { overflow-wrap: anywhere }
+.teacher-trial .trial-save { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:14px }

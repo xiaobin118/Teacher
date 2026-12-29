@@ -23,6 +23,23 @@ function setup() {
   return { store, call: (command, args = {}) => runExperiment(store, 'experiment_' + command, args) }
 }
 
+test('a parameter experiment must reproduce all saved frames and remain adjustable on reopen', () => {
+  const { call } = setup()
+  const model = { title: 'model', unit: 'm', question: 'predict', transfer: 'change',
+    initial: 2, steps: 2, expression: 'x * factor', parameters: { factor: 3 } }
+  assert.throws(() => call('save', {}), { code: 'invalid' })
+  assert.throws(() => call('save', { model, spec: examples[0] }), { code: 'invalid' })
+  assert.throws(() => call('save', { model: { ...model, expression: 'foo()' } }), { code: 'invalid' })
+  const { experimentId } = call('save', { model, courseId: 'os' })
+  const first = call('open', { experimentId })
+  assert.deepEqual(first.model, model)
+  assert.deepEqual(first.spec.frames.map(f => f.value), [2, 6, 18])
+  assert.equal(call('list')[0].model, undefined)
+  call('observe', { experimentId, revision: 1, observed: 3, predicted: 1 })
+  assert.deepEqual(call('open', { experimentId }).model, model)
+  assert.ok(call('save', { model, spec: first.spec }))
+})
+
 test('portable library accepts example specs, lists metadata and isolates restarted sessions', () => {
   const { store, call } = setup()
   assert.equal(experimentSummary(store, 'os'), null)

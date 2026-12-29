@@ -81,6 +81,11 @@ h1,h2,p { margin:0 }
 .shortcuts strong { display:block; font-size:16px; margin-bottom:3px }
 .shortcuts small,.lesson-card small,.desk-dialog small,.course-link small,#source { color:var(--muted); font-size:13px }
 .desk-row,footer,.meta { justify-content:space-between }
+#today { display:flex; flex-wrap:wrap; align-items:center; gap:14px; background:#f5faf8; color:#12584c; border:1px solid #d3e8df; border-radius:12px; padding:17px 20px; margin-top:18px }
+#today .ico { width:23px; height:23px }
+#today div { flex:1; min-width:min(190px,100%); overflow-wrap:anywhere }
+#today p { font-size:13px; color:#456c65; margin-top:3px }
+#today .plain { border-color:#d3e8df; font-size:13px }
 .desk-row { margin-bottom:16px; flex-wrap:wrap }
 .library { margin:34px 0 12px }
 .library h2 { margin-right:auto; font-size:19px; letter-spacing:-.4px }

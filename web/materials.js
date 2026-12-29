@@ -22,6 +22,8 @@ function conceptCard(concept, number) {
     <label class="mat-wide">直接先修 ID（可选）<input name="prerequisites" spellcheck="false" placeholder="多个 ID 用逗号分隔"></label>
     <label class="mat-wide">原文摘录<input name="quote" maxlength="180" placeholder="复制同一行中的原文，最多 180 字"></label>`
   for (const input of card.querySelectorAll('input:not([type=checkbox])')) {
+    input.spellcheck = false
+    input.autocomplete = 'off'
     const value = concept[input.name]
     input.value = Array.isArray(value) ? value.join(', ') : value ?? ''
   }
@@ -70,8 +72,8 @@ export function openMaterials({ request, onSaved, extractPdf }) {
         <p>请先移除私人信息。正文仅在本机处理，确认导入后会在个人图谱中保留来源、行号和摘录。</p>
         <label id="material-format">选择本地文件<input type="file" id="material-file"></label>
         <div class="mat-grid">
-          <label>资料名称<input id="material-title" maxlength="100" placeholder="例如，操作系统笔记" autofocus></label>
-          <label>章节或页码（可选）<input id="material-locator" maxlength="160" placeholder="例如，第 3 章，第 12 页"></label>
+          <label>资料名称<input id="material-title" maxlength="100" spellcheck="false" autocomplete="off" placeholder="例如，操作系统笔记" autofocus></label>
+          <label>章节或页码（可选）<input id="material-locator" maxlength="160" spellcheck="false" autocomplete="off" placeholder="例如，第 3 章，第 12 页"></label>
         </div>
         <label>正文<textarea rows="7" id="material-content" spellcheck="false" autocomplete="off"
           placeholder="粘贴正文或 Markdown，最多 25 万字符。优先提取标题和列表，未找到时尝试短行。"></textarea></label>
@@ -85,6 +87,7 @@ export function openMaterials({ request, onSaved, extractPdf }) {
           <button id="material-toggle" class="plain">取消全选</button>
           <button id="material-add" class="plain">添加一项</button></div>
         <p>只导入勾选项。ID 最多 80 位，以小写字母或数字开头，可含点、下划线和连字符。每项最多 20 个先修。</p>
+        <p>助手通过 MCP 读取整张图谱时可以看到知识点名称。名称可能直接来自原文，请在导入前改掉敏感内容。</p>
         <p id="material-origin"></p>
         <div id="material-summary" tabindex="-1" role="status"></div>
         <div id="material-cards"></div>
@@ -107,7 +110,7 @@ export function openMaterials({ request, onSaved, extractPdf }) {
   file.accept = '.txt,.md,.markdown' + (extractPdf ? ',.pdf' : '')
   find('format').prepend('支持 UTF-8 文本、Markdown' + (extractPdf ? ' 和 PDF' : '') + ' · ')
 
-  let verified = null, saving = false
+  let verified = null, saving = false, dirty = false
   const included = () => [...cards.children].filter(card => card.querySelector('[name=include]').checked)
   function invalidate() {
     verified = null
@@ -124,7 +127,11 @@ export function openMaterials({ request, onSaved, extractPdf }) {
     for (const line of cards.querySelectorAll('small')) line.textContent = ''
     for (const input of cards.querySelectorAll('[aria-invalid]')) input.removeAttribute('aria-invalid')
   }
-  fields.oninput = event => { if (event.target !== file) invalidate() }
+  function edited() {
+    dirty = true
+    invalidate()
+  }
+  fields.oninput = event => { if (event.target !== file) edited() }
   reviewed.onchange = () => { apply.disabled = !verified || !reviewed.checked }
   function busy(message = '') {
     progress.hidden = !message
@@ -136,12 +143,15 @@ export function openMaterials({ request, onSaved, extractPdf }) {
     error.textContent = text
     error.hidden = false
   }
+  function canClose() {
+    return !saving && (!dirty || confirm('关闭后会丢失本次未导入的修改。确定放弃草稿吗？'))
+  }
   function close() {
-    if (saving) return
+    if (!canClose()) return
     dialog.close()
     dialog.remove()
   }
-  dialog.oncancel = event => { if (saving) event.preventDefault() }
+  dialog.oncancel = event => { if (!canClose()) event.preventDefault() }
   dialog.onclose = () => dialog.remove()
   find('close').onclick = close
   function clearCards() {
@@ -153,7 +163,8 @@ export function openMaterials({ request, onSaved, extractPdf }) {
     const picked = file.files[0]
     file.value = ''
     if (!picked) return
-    if ((content.value || cards.childElementCount) && !confirm('用所选文件替换当前资料和未导入的草稿？')) return
+    if ((title.value || locator.value || content.value || cards.childElementCount)
+      && !confirm('用所选文件替换当前资料和未导入的草稿？')) return
     const pdf = /\.pdf$/i.test(picked.name)
     if (pdf ? !extractPdf : !/\.(txt|md|markdown)$/i.test(picked.name)) return warn('请选择支持的文件格式。')
     if (!pdf && picked.size > 4 * limit + 3) return warn('文件过大，请截取不超过 25 万字符的片段。')
@@ -169,6 +180,7 @@ export function openMaterials({ request, onSaved, extractPdf }) {
       title.value = picked.name.replace(/\.[^.]+$/, '').slice(0, 100)
       locator.value = ''
       content.value = text
+      dirty = false
     } catch (err) {
       if (!pdf) return warn('文件读取失败，请使用 UTF-8 文本。')
       if (err.message === 'capacity') return warn('PDF 请控制在 16 MiB、200 页和 25 万字符以内。')
@@ -233,12 +245,12 @@ export function openMaterials({ request, onSaved, extractPdf }) {
   find('toggle').onclick = () => {
     const select = included().length !== cards.childElementCount
     for (const item of cards.querySelectorAll('[name=include]')) item.checked = select
-    invalidate()
+    edited()
   }
   find('add').onclick = () => {
     const card = conceptCard({}, cards.childElementCount + 1)
     cards.append(card)
-    invalidate()
+    edited()
     card.querySelector('[name=label]').focus()
   }
   apply.onclick = async () => {
@@ -257,6 +269,7 @@ export function openMaterials({ request, onSaved, extractPdf }) {
       saving = false
       busy()
     }
+    dirty = false
     close()
     onSaved(saved)
   }

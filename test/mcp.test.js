@@ -48,6 +48,12 @@ test('MCP clients and a local CLI share one course across process restarts', asy
     startId: 'bits', goalId: 'page' })
   assert.deepEqual(path.path, ['bits', 'page'])
   const courseId = 'systems'
+  const model = { title: 'Velocity', unit: 'm', question: 'Next?', transfer: 'What if the speed changes?',
+    initial: 4, steps: 3, parameters: { speed: 2 }, expression: 'x + speed' }
+  const recipe = await call(first, 'experiment_save', { model })
+  const restored = await call(first, 'experiment_open', { experimentId: recipe.experimentId })
+  assert.deepEqual(restored.model, model)
+  assert.deepEqual(restored.spec.frames.map(f => f.value), [4, 6, 8, 10])
   const start = await call(first, 'start', { courseId, goal: 'TLB', topics: ['os.tlb'], language: 'zh' })
   assert.ok(start.prompt)
   const { url } = await call(first, 'workspace', {})

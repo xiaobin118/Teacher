@@ -22,7 +22,7 @@ function action(label, fn) {
   return node
 }
 
-export function mountCoach(root, { request, course, navigate, onLearn, labels }) {
+export function mountCoach(root, { request, course, navigate, onLearn, onMap, labels }) {
   const { courseId, revision, sessionId } = course
   const box = el('section', '', 'coach')
   const head = el('div', '', 'coach-row')
@@ -58,6 +58,11 @@ export function mountCoach(root, { request, course, navigate, onLearn, labels })
       results.push('已观察 ' + observed + '/' + steps + ' 步，预测 ' + predicted + ' 次')
     }
     if (results.length) summary.append(el('div', results.join('  ·  '), 'coach-stats'))
+    const links = el('div', '', 'coach-row')
+    if (quiz?.latest) links.append(action('复习计划', () => navigate('review')))
+    const target = data.related.find(row => quiz?.weakTopics.includes(row.id)) ?? data.related[0]
+    if (target) links.append(action('查看先修 · ' + target.id, () => onMap(target.id)))
+    if (links.childElementCount) summary.append(links)
     if (suggestion && suggestion.reason !== 'requested') {
       const { reason, knowledgeId, action: next } = suggestion
       const row = el('div', '', 'coach-row advice')

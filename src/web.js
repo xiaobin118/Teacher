@@ -11,6 +11,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
   '/materials.js', '/materials.css',
+  '/model.js', '/model.css', '/src/core/model.js',
   '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
 assets.set('/', assets.get('/index.html'))
 addPdfAssets(assets)
