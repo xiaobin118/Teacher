@@ -4,6 +4,8 @@
 .coach .plain { font-size:13px; padding:7px 11px }
 .coach .plain[aria-pressed=true] { color:var(--accent); background:var(--tint); border-color:#c7baef }
 .coach-summary { margin:16px 0 }
+.coach-diagnosis { border-left:3px solid var(--accent); margin:16px 0; padding:6px 14px; font-size:14px; line-height:1.65; overflow-wrap:anywhere }
+.coach-diagnosis span { flex:1 1 260px; color:var(--muted) }
 .coach-stats { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums }
 .coach .advice { margin-top:10px; justify-content:space-between }
 .coach-note,.coach-handoff { background:#f7f6ff; border-radius:10px; padding:16px; margin-top:16px; line-height:1.75; white-space:pre-wrap }

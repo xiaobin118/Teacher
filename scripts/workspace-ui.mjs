@@ -176,6 +176,7 @@ try {
   await page.click('#lab [data-learn]')
   await run('quiz_save', { courseId: 'smoke', quizId: 'quiz-1', title: '迁移练习', questions: [
     { type: 'single', knowledgeId: 'os.tlb', prompt: '首次访问空缓存命中吗？',
+      familyId: 'tlb.lookup', misconceptionId: 'confuse.miss',
       options: ['是', '否'], correct: [1], explanation: '尚无条目。' },
     { type: 'multiple', knowledgeId: 'os.tlb', prompt: '选择两种可能的结果。', familyId: 'cache.outcomes',
       hints: ['先只考虑缓存本身。', '回忆命中条件。'],
@@ -202,6 +203,9 @@ try {
   await page.click('.qz [type=submit]')
   await page.click('.qz button:has-text("返回课程")')
   await page.waitForSelector('.coach-stats:has-text("错题重练")')
+  await page.waitForSelector('.coach-diagnosis:has-text("confuse.miss")')
+  await page.click('.coach-diagnosis button')
+  await page.waitForSelector('.coach-handoff:has-text("待证伪")')
   assert.equal((await run('context', { courseId: 'smoke' })).quiz.next, 'transfer')
   await page.waitForSelector('#lesson blockquote')
   assert.equal((await run('open', { courseId: 'smoke' })).revision, 2)

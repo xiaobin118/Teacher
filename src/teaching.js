@@ -3,6 +3,7 @@ import { planPath, tutorialCourseKey } from './core/index.js'
 import { experimentSummary } from './experiment-service.js'
 import { quizSummary, readEvidence } from './quiz-service.js'
 import { rankParents } from './core/evidence.js'
+import { diagnose } from './core/diagnosis.js'
 import { runGraph } from './graph-service.js'
 
 const strict = fields => z.strictObject(fields, { error: 'invalid' })
@@ -96,7 +97,10 @@ export function runTeaching(store, name, args, lesson, now = Date.now) {
     const ids = [...new Set(n.prerequisites)].sort()
     return { id: n.id, prerequisites: ids.slice(0, 5), totalPrerequisites: ids.length, status: planPath(nodes, n.id).status }
   })
+  const events = readEvidence(view, courseId)
+  const time = now()
   return { ...lesson, ...(previousQuestion ? { previousQuestion } : {}), evidence: token, quiz, experiment, related, request, card: current?.card ?? null,
+    diagnosis: diagnose(events, time),
     suggestion: suggest(lesson, quiz, experiment, nodes, request,
-      parents => rankParents(parents, readEvidence(view, courseId), now())) }
+      parents => rankParents(parents, events, time)) }
 }

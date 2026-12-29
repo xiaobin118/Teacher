@@ -17,6 +17,23 @@ const input = { courseId, goal: 'TLB', topics: ['tlb'] }
 const identity = ({ sessionId, revision, evidence }) => ({ courseId, sessionId, revision, evidence })
 const note = { message: 'Think about the page table.', question: 'Where is the mapping?' }
 
+test('a tagged miss guides a contrast without revealing a solution or overriding the learner', async t => {
+  const run = fixture(t)()
+  await run('start', input)
+  const quizId = 'contrast'
+  const { revision } = await run('quiz_save', { courseId, quizId, title: 'Cache', questions: [
+    { type: 'single', prompt: 'Private prompt', options: ['A', 'B'], correct: [1], explanation: 'SECRET',
+      knowledgeId: 'tlb', familyId: 'lookup', misconceptionId: 'miss.is.fault' },
+  ] })
+  await run('quiz_submit', { quizId, revision, answers: [[0]], assistance: [false] })
+  const view = await run('context', { courseId })
+  assert.equal(view.diagnosis[0].action, 'contrast')
+  assert.equal(view.diagnosis[0].misconceptionId, 'miss.is.fault')
+  assert.doesNotMatch(JSON.stringify(view), /SECRET|Private prompt/)
+  await run('signal', { ...identity(view), request: 'experiment' })
+  assert.deepEqual((await run('context', { courseId })).suggestion, { action: 'experiment', reason: 'requested' })
+})
+
 test('a missed composite topic suggests a comparison, independent of prerequisite order', async t => {
   const run = fixture(t)()
   await run('start', input)

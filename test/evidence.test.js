@@ -351,3 +351,42 @@ test('an abandoned hint affects only its matching topic across live courses', ()
   sessions.os = 'os-2'
   assert.deepEqual(math().map(e => e.familiar), [undefined, undefined])
 })
+
+test('one submission cannot supply multiple fresh responses from the same family or normalized item', () => {
+  const { save, submit, read } = fixture()
+  const original = enhanced.questions[0]
+  save({ ...enhanced, questions: [
+    original, { ...original, prompt: 'A different context' },
+    { ...original, familyId: 'renamed', prompt: 'ＷＨＩＣＨ？', options: ['b', 'a'], correct: [1] },
+    { ...original, familyId: 'new', prompt: 'An unrelated question' },
+  ] })
+  submit({ answers: [[0], [0], [1], [0]], assisted: false })
+  assert.deepEqual(read().map(e => e.familiar), [undefined, true, true, undefined])
+  assert.ok(read().every(e => e.correct && !e.retry))
+})
+
+test('an earlier hint on a later question makes its unassisted sibling familiar', () => {
+  const { save, submit, read, store } = fixture()
+  const original = enhanced.questions[0]
+  const { quizId, revision } = save({ ...enhanced, questions: [original, { ...original, prompt: 'Variant' }] })
+  runQuiz(store, 'quiz_hint', { quizId, revision, index: 1 })
+  submit({ answers: [[0], [0]], assistance: [false, false] })
+  assert.deepEqual(read().map(e => [e.assisted, e.familiar]), [[false, true], [true, undefined]])
+  assert.equal(reviewQueue(read(), now)[0].dueAt, null)
+  assert.equal(rankParents(['cache'], read(), now)[0].reason, 'assisted')
+})
+
+test('a transfer cannot recycle the source item or its declared family under the downstream topic', () => {
+  const { save, submit, read } = fixture()
+  const source = { ...enhanced.questions[0], role: 'practice', sourceTopic: undefined }
+  save({ ...enhanced, questions: [source] })
+  submit({ answers: [[0]], assisted: true })
+  const quizId = 'downstream'
+  const target = { ...source, knowledgeId: 'tlb', role: 'transfer', sourceTopic: 'cache' }
+  save({ ...enhanced, quizId, questions: [
+    { ...target, prompt: 'Another variant' }, { ...target, familyId: 'alias' },
+    { ...target, prompt: 'New target', familyId: 'new' },
+  ] })
+  submit({ quizId, answers: [[0], [0], [0]], assisted: false }, now + day)
+  assert.deepEqual(read().filter(e => e.quizId === quizId).map(e => e.familiar), [true, true, undefined])
+})

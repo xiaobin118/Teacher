@@ -136,16 +136,23 @@ function familiarQuestions(decks) {
         independent: first?.attempt === 1 && help(first.assisted, index, false).assisted === false })
     }
   }
+  // Modern ties are one submission. Keep its immutable question order,
+  // independent of the grades and self-reports in that submission.
   exposures.sort((a, b) => a.order - b.order || a.time - b.time
-    || Number(a.independent) - Number(b.independent) || a.quizId.localeCompare(b.quizId))
-  const owners = new Map()
+    || (a.order ? 0 : Number(a.independent) - Number(b.independent)) || a.quizId.localeCompare(b.quizId))
+  const seen = new Map()
   const familiar = new Set()
-  for (const { question: q, quizId } of exposures) {
-    const keys = [JSON.stringify([q.knowledgeId, normalize(q.prompt), q.options.map(normalize).sort()])]
-    if (q.familyId) keys.push(JSON.stringify([q.knowledgeId, q.familyId]))
+  for (const { question: q } of exposures) {
+    const keys = [JSON.stringify([normalize(q.prompt), q.options.map(normalize).sort()])]
+    if (q.familyId) keys.push('family:' + q.familyId)
+    if (!seen.has(q.knowledgeId)) seen.set(q.knowledgeId, new Set())
+    const own = seen.get(q.knowledgeId)
+    // Changing the assessed topic is required for downstream transfer. Check
+    // the named source too, without treating unrelated topics as duplicates.
+    const source = q.role === 'transfer' && q.sourceTopic ? seen.get(q.sourceTopic) : null
     for (const key of keys) {
-      if (!owners.has(key)) owners.set(key, quizId)
-      else if (owners.get(key) !== quizId) familiar.add(q)
+      if (own.has(key) || source?.has(key)) familiar.add(q)
+      own.add(key)
     }
   }
   return familiar

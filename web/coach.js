@@ -81,6 +81,16 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
       }))
       summary.append(row)
     }
+    const hypothesis = data.diagnosis?.[0]
+    if (hypothesis && course.status === 'active') {
+      const explain = hypothesis.action === 'explain'
+      const row = el('div', '', 'coach-row coach-diagnosis')
+      row.append(el('strong', '待验证的错因 · ' + hypothesis.topic),
+        el('span', '近 30 天有 ' + hypothesis.count + ' 个题族的独立首答出错，可能与「' +
+          hypothesis.misconceptionId + '」有关。' + (explain ? '可先看一个反例，再换题验证。' : '先用辨析题检查。')),
+        action(explain ? '请求对比例子' : '请求辨析题', () => signal(explain ? 'example' : 'quiz')))
+      summary.append(row)
+    }
     if (card) {
       const note = el('section', '', 'coach-note')
       note.append(el('strong', 'AI 讲解'), el('div', card.message), el('b', card.question))
@@ -99,8 +109,11 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
     if (data.request) {
       const prompt = '请调用 teacher_context 读取课程 ' + courseId + ' 的当前请求（' + intents[data.request] +
         '），按请求生成内容并用对应工具保存，再读一次 teacher_context，用新版本调用 teacher_teach 把简短指导和一个问题发回课程。'
-      const guidance = data.request === 'quiz' && quiz?.weakTopics?.length
-        ? ' 对有多条先修的错题，调用 teacher_graph_focus 核对依赖，按分支分别出辨析题并标记知识点，避免预判错因。' : ''
+      const diagnostic = !hypothesis ? '' : data.request === 'quiz'
+        ? ' 把 diagnosis 第一项当作待证伪的假设。用不同题族区分可能原因，先让学生预测，不给答案。'
+        : data.request === 'example' ? ' 针对 diagnosis 第一项给一个对比例子和反例，提出独立验证问题，勿断言错因。' : ''
+      const guidance = diagnostic + (data.request === 'quiz' && quiz?.weakTopics?.length
+        ? ' 对有多条先修的错题，调用 teacher_graph_focus 核对依赖，按分支分别出辨析题并标记知识点，避免预判错因。' : '')
       handoff.replaceChildren(el('small', '请求已存在本机。把下面这段话发给已连接 Teacher 的 AI 助手，回复会显示在这里。'),
         el('div', prompt + guidance), action('复制给助手', async () => {
           try {
