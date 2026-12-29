@@ -5,6 +5,8 @@ import { publicUrl, outlineSchema } from './source-service.js'
 import { extractSite, safeSiteUrl } from './site.js'
 import { fetchPage } from './site-fetch.js'
 import { classifyMaterial, suggestUnits } from './core/materials.js'
+import { planPath } from './core/path.js'
+import { runGraph } from './graph-service.js'
 
 const owner = { courseId, sessionId }
 const reader = { courseId, sessionId: sessionId.optional() }
@@ -16,6 +18,7 @@ const supplement = { unitId, label: sourceTitle, url: publicUrl }
 const state = z.strictObject({ ...owner, track, changes: z.record(unitId, z.strictObject(flags)),
   supplements: z.array(z.strictObject(supplement)).max(200).default([]) })
 export const curriculumCommands = {
+  curriculum_map: z.strictObject({ ...reader, unitId }),
   curriculum_suggest: z.strictObject({ ...owner, label: sourceTitle }),
   curriculum_link: z.strictObject({ ...owner, revision: z.int().nonnegative(), ...supplement, action: z.enum(['add', 'remove']) }),
   site_fetch: z.strictObject({ url: publicUrl }),
@@ -57,6 +60,27 @@ export function loadCurriculum(store, context) {
   if (!parsed.success || parsed.data.courseId !== owner.courseId || parsed.data.sessionId !== owner.sessionId ||
     Object.keys(parsed.data.changes).some(id => Number(id.slice(1)) > outline.units.length)) fail('corrupt')
   return { resource, source, outline, revision: saved?.revision ?? 0, progress: parsed.data }
+}
+
+// Only inspect small mapping files in other live sessions. Never combine
+// chapter order with explicit graph edges or open other books' text.
+function crossCourse(store, owner, unit) {
+  const { nodes } = runGraph(store, 'graph_get', {})
+  const { status, order, blocked } = planPath(nodes, unit.topic)
+  const topics = new Set([unit.topic, ...order])
+  const matches = []
+  for (const { courseId } of store.list()) {
+    if (courseId === owner.courseId) continue
+    const { key, owner: other } = scope(store, { courseId })
+    const saved = store.readResource('study-' + key)
+    if (!saved) continue
+    const parsed = state.safeParse(saved.value)
+    if (!parsed.success || parsed.data.courseId !== courseId || other.sessionId !== parsed.data.sessionId) fail('corrupt')
+    for (const [unitId, { topic }] of Object.entries(parsed.data.changes)) {
+      if (topics.has(topic)) matches.push({ courseId, unitId, topic })
+    }
+  }
+  return { topic: unit.topic, status, order, blocked, matches: matches.slice(0, 40), total: matches.length }
 }
 
 function present(data, key) {
@@ -116,6 +140,10 @@ export function runCurriculum(store, command, input) {
     return view
   }
   const unit = view.units.find(u => u.id === args.unitId)
+  if (command === 'curriculum_map') {
+    if (!unit) fail('not_found')
+    return crossCourse(store, owner, unit)
+  }
   if (command === 'curriculum_unit') {
     if (!unit) fail('not_found')
     return { ...excerpt(data.source, unit, args.offset), url: view.url }

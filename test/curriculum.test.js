@@ -14,6 +14,31 @@ export async function classroom(t, courseId = 'systems') {
   return { run, owner: { courseId, sessionId }, root }
 }
 
+test('cross-course map uses declared prerequisites and live mappings only, never chapter order', async t => {
+  const { run, owner } = await classroom(t)
+  const other = await run('start', { courseId: 'csapp', goal: 'Intro' })
+  for (const [session, topic] of [[owner, 'paging'], [other, 'address']]) {
+    const fields = { courseId: session.courseId, sessionId: session.sessionId }
+    const book = { ...fields, kind: 'textbook', content: '# A\nFirst\n# B\nNext', title: 'Book' }
+    const { token } = await run('curriculum_preview', book)
+    await run('curriculum_apply', { ...book, token, reviewed: true })
+    await run('curriculum_update', { ...fields, revision: 0, unitId: 'u2', topic })
+  }
+  const args = { ...owner, unitId: 'u2' }
+  assert.equal((await run('curriculum_map', args)).status, 'unknown')
+  await run('graph_save', { revision: 0, nodes: [
+    { id: 'address', prerequisites: [] }, { id: 'memory', prerequisites: [] },
+    { id: 'paging', prerequisites: ['address', 'memory'] },
+  ] })
+  const map = await run('curriculum_map', args)
+  assert.deepEqual(map.order, ['address', 'memory', 'paging'])
+  assert.deepEqual(map.matches, [{ courseId: 'csapp', unitId: 'u2', topic: 'address' }])
+  const guard = { courseId: other.courseId, sessionId: other.sessionId }
+  await run('step', { ...guard, revision: 1, action: 'finish' })
+  await run('archive', { ...guard, revision: 2 })
+  assert.deepEqual((await run('curriculum_map', args)).matches, [])
+})
+
 test('supplements stay separate from official links and require an explicit unit', async t => {
   const { run, owner } = await classroom(t)
   const fields = { ...owner, kind: 'textbook', title: 'Book', content: '# Lecture 1\nA\n# Lecture 2\nB' }
