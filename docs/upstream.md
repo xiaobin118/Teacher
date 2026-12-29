@@ -9,6 +9,8 @@ The portable implementation uses [dsh-quiz-tutorial v3.5.0](https://github.com/x
 | src/core/validation.js | client/src/learning-core.js and history.js |
 | src/core/path.js | client/src/knowledge-graph.js, knowledge-path.js and modules/quiz/host.js |
 | src/adapters/dsh.js | index.js and client/src/tutorial-store.js |
+| src/core/evidence.js and transfer.js | client/src/quiz-evidence.js (first retained event and clock cutoff, adapted to desktop batch identity) |
+| scripts/dsh-test-helpers.mjs and test/dsh-*.test.js | test/learning-helpers.mjs, student-model.test.js and learning-diagnosis.test.js, client/src/history.js, quiz-evidence.js and diagnosis.js. See [evidence comparison](dsh-evidence.md) |
 | test/ | test/tutorial-engine.test.js, tutorial-lessons.test.js, tutorial-bridge.test.js, learning-helpers.mjs, knowledge-graph.test.js, knowledge-path.test.js and knowledge-host.test.js |
 
 The portable code replaces classic-script globals with ES modules, accepts explicit context, removes host commands and separates validation from IO. The desktop file format, CLI, application service and MCP entry point are maintained here. No built DSH bundle is shipped in the source tree. The released package is loaded in development tests to check parity. See the [dependency audit](dsh-audit.md) for host boundaries.

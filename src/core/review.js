@@ -1,6 +1,8 @@
 // Copyright (c) 2026 karliar (xiaobin118)
 // SPDX-License-Identifier: MIT
 
+import { checkStatus, independentAttempt } from './evidence.js'
+
 const day = 86_400_000
 const intervals = [1, 3, 7, 14, 30]
 const priority = { refresh: 0, due: 1, assisted: 2, unverified: 2, retry: 2, scheduled: 3 }
@@ -25,8 +27,7 @@ function reviewTopic(events, now) {
     const { timestamp, quizId } = event
     // A quiz ID identifies one immutable deck. Repeating a deck or answering
     // multiple questions about this topic in it cannot count as a fresh check.
-    if (event.retry !== false || event.familiar || seen.has(quizId)) continue
-    if (event.assisted !== false || typeof event.correct !== 'boolean') continue
+    if (!independentAttempt(event) || seen.has(quizId)) continue
     seen.add(quizId)
     if (latest?.timestamp === timestamp) continue
     if (!event.correct) {
@@ -49,7 +50,7 @@ function reviewTopic(events, now) {
   const source = latest ?? events.at(-1)
   const { topic, courseId, quizId, timestamp } = source
   let status
-  if (!latest) status = source.retry || source.familiar ? 'retry' : source.assisted === true ? 'assisted' : 'unverified'
+  if (!latest) status = checkStatus(source)
   else status = !latest.correct ? 'refresh' : dueAt <= now ? 'due' : 'scheduled'
   return { topic, courseId, quizId, timestamp, correct: latest?.correct ?? null,
     status, dueAt, intervalDays, delayedChecks }

@@ -21,7 +21,7 @@ export function dimensions(events, nodes, now) {
     if (!topics.has(topic)) topics.set(topic, empty(topic))
     const row = topics.get(topic)
     // Follow measureAttempts' precedence for repeats, even if a hint was used.
-    if (outcome === 'assisted' || (event.externalHelp && !event.retry && !event.familiar)) {
+    if (outcome === 'assisted') {
       row.assisted++
       continue
     }

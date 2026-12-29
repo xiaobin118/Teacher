@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmdirSync } from 'node:fs'
+import { mkdtempSync, rmdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { upstreamModule } from '../scripts/dsh-test-helpers.mjs'
 import { advanceTutorial, startTutorial } from '../src/core/index.js'
-import { createDshAdapter, createDshStore, DSH_BASELINE } from '../src/adapters/dsh.js'
+import { createDshAdapter, createDshStore } from '../src/adapters/dsh.js'
 
 const input = courseId => ({
   courseId, sessionId: 'session-' + courseId, goal: 'Explain mutexes',
@@ -111,15 +111,6 @@ test('propagates storage errors and checks the persisted state after a successfu
   })
   await assert.rejects(blocked.read('os'), { code: 'unavailable', message: 'DSH Teacher: unavailable' })
 })
-
-// Default to the lockfile-pinned release. Override only with a trusted checkout.
-const upstream = process.env.DSH_UPSTREAM ?? fileURLToPath(new URL('../node_modules/dsh-quiz-tutorial/', import.meta.url))
-function upstreamModule(path) {
-  const manifest = JSON.parse(readFileSync(resolve(upstream, 'package.json'), 'utf8'))
-  assert.equal(manifest.name, DSH_BASELINE.name)
-  assert.equal(manifest.version, DSH_BASELINE.version)
-  return import(pathToFileURL(resolve(upstream, path)).href)
-}
 
 test('external DSH plugin registers and disposes all routes, tools and skills', async t => {
   const plugin = await upstreamModule('index.js')

@@ -96,17 +96,17 @@ test('a submission records only graded outcomes, full retakes and partial retrie
   assert.deepEqual(read(), [])
   submit({})
   const first = { courseId: 'os', sessionId: 'os-1', quizId: 'vm', timestamp: now,
-    assisted: null, retry: false }
+    assisted: null, retry: false, attempt: 1 }
   const cache = { ...first, index: 0, topic: 'cache', correct: true }
   const paging = { ...first, index: 1, topic: 'paging', correct: false }
   assert.deepEqual(read(), [cache, paging])
   submit({ retry: true, answers: [[0]], assisted: true }, now + 1)
   assert.deepEqual(read(), [
-    { ...paging, timestamp: now + 1, retry: true, assisted: true, correct: true }, cache, paging,
+    { ...paging, timestamp: now + 1, attempt: 2, retry: true, assisted: true, correct: true }, cache, paging,
   ])
   submit({ assisted: false }, now + 2)
   assert.deepEqual(read().slice(0, 2), [cache, paging].map(e => ({
-    ...e, timestamp: now + 2, retry: true, assisted: false,
+    ...e, timestamp: now + 2, attempt: 3, retry: true, assisted: false,
   })))
   assert.equal(quizSummary(store, 'os').latest.retry, false)
   const record = store.readResource('quizzes')
@@ -123,7 +123,7 @@ test('legacy scores never generate synthetic evidence or turn a repeat into a fi
   assert.deepEqual(quizSummary(store, 'os').weakTopics, ['paging'])
   submit({ retry: true, answers: [[0]], assisted: false })
   assert.deepEqual(read(), [{ courseId: 'os', sessionId: 'os-1', quizId: 'vm', topic: 'paging',
-    index: 1, correct: true, retry: true, assisted: false, timestamp: now }])
+    index: 1, attempt: 5, correct: true, retry: true, assisted: false, timestamp: now }])
 })
 
 test('the first observed batch and latest 15 complete submissions survive repeated retakes', () => {
@@ -275,7 +275,7 @@ test('hints advance atomically and only for the requested question, surviving de
   assert.equal(a.assisted, null)
   assert.equal(a.misconceptionId, undefined)
   assert.deepEqual(b, { courseId: 'os', sessionId: a.sessionId, quizId, timestamp: a.timestamp, index: 1,
-    topic: 'paging', correct: false, assisted: true, externalHelp: false, hintLevel: 3, solutionSeen: false,
+    topic: 'paging', attempt: 1, correct: false, assisted: true, externalHelp: false, hintLevel: 3, solutionSeen: false,
     retry: false, familyId: 'pattern-1', sourceTopic: 'vm', role: 'transfer', misconceptionId: 'hypothesis-1' })
   assert.doesNotMatch(JSON.stringify(store.readResource('quizzes').value[0].history),
     /answers|choices|feedback|options|explanation|prompt|hypothesis|Goal|Clue|Example/)

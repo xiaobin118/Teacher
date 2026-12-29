@@ -1,4 +1,5 @@
 import { planPath } from './path.js'
+import { attemptExclusion, retainedAttempts } from './evidence.js'
 
 export const retentionDelay = 7 * 86_400_000
 const valid = (e, now) => Number.isSafeInteger(e.timestamp) && e.timestamp >= 0 && e.timestamp <= now
@@ -37,10 +38,8 @@ export function measureAttempts(events, nodes, now) {
     return safe.get(topic)
   }
   function classify(e) {
-    if (e.retry) return 'retry'
-    if (e.familiar) return 'familiar'
-    if (e.assisted === true || e.hintLevel > 0 || e.solutionSeen) return 'assisted'
-    if (e.assisted !== false || e.retry !== false) return 'unknown'
+    const exclusion = attemptExclusion(e)
+    if (exclusion) return exclusion
     if (!e.familyId) return 'untagged'
     if (e.role === 'transfer' && !linked(e.topic, e.sourceTopic)) return 'unlinked'
     if (['transfer', 'retention', 'near'].includes(e.role)) {
@@ -50,7 +49,7 @@ export function measureAttempts(events, nodes, now) {
     }
     return e.role ?? 'practice'
   }
-  const rows = events.filter(e => valid(e, now)).sort((a, b) => a.timestamp - b.timestamp)
+  const rows = retainedAttempts(events, now).sort((a, b) => a.timestamp - b.timestamp)
   const result = []
   for (let i = 0; i < rows.length;) {
     let j = i

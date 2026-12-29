@@ -180,7 +180,7 @@ function collectEvidence(store, bank, onlyCourse) {
         if (outcomes[index] === '-') continue
         const correct = outcomes[index] === '1'
         const retry = attempt > 1
-        const event = { courseId, sessionId, quizId, topic: question.knowledgeId, index,
+        const event = { courseId, sessionId, quizId, topic: question.knowledgeId, index, attempt,
           correct, retry, timestamp, ...help(assisted, index, retry) }
         for (const key of ['familyId', 'sourceTopic', 'role']) {
           if (question[key]) event[key] = question[key]

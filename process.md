@@ -27,7 +27,11 @@ node -p "require('./node_modules/dsh-quiz-tutorial/package.json').version"
 
 ## 第一批差分测试
 
-**建议首个交付物为可重复运行的测验证据差分测试和字段对照表。** 先查现有用例，有测试覆盖的部分直接复用。
+**首批已交付[测验证据字段对照表](docs/dsh-evidence.md)。** 继续开发时先复跑以下用例，新增差异沿用同一组加载器和合成材料。
+
+```powershell
+node --test test/dsh-evidence.test.js test/dsh-diagnosis.test.js test/dsh-replay.test.js
+```
 
 1. 从原版 `test/student-model.test.js`、`test/learning-diagnosis.test.js` 追踪测试加载方式、历史校验和 `deriveQuizEvidence`。从 Teacher 的 [测验入口](src/quiz-service.js) 追到 [独立性规则](src/core/evidence.js) 和 [诊断](src/core/diagnosis.js)。参考 [已有 DSH 对照测试](test/dsh.test.js)。
 2. 用合成材料固定时钟、题目版本、题族、选项、知识点和提交顺序。将同一学习情境分别构造成两个系统的合法输入。只在测试层加载原版，不要求生产环境安装 DSH。

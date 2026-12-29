@@ -4,12 +4,12 @@
 
 ## 从这里继续
 
-**下一项建议做 DSH 原版与 Teacher 的作答证据对照。** 先用相同输入找出差异，迁移可复用的规则，保留桌面端已有的独立作答保护。不要从零设计 BKT、认知诊断或教学策略。用户已明确指出原版做过这些工作。
+**已完成 v3.6 首批[作答证据差分](docs/dsh-evidence.md)。** 已统一独立作答排除规则并修复重复回放计分。下一步优先对照原版实际误选快照和定向反证，评估桌面题级建议如何兼容旧记录。不要从零设计 BKT、认知诊断或教学策略。
 
 - 当前项目为 [xiaobin118/Teacher](https://github.com/xiaobin118/Teacher)，从原会话工作区进入 `outputs/Teacher`。不要在上级目录或相邻的 DSH 仓库提交。
-- 交接前代码基线为 [main · 3be67b2](https://github.com/xiaobin118/Teacher/commit/3be67b20728ec4f0ea30b3a0c4ed3024cd04672c)，package 版本 3.5.0。新会话先核对实际 HEAD。
+- 首批差分基于 main 的 5427018，package 版本 3.5.0。新会话先核对实际 HEAD。
 - 原版为 [dsh-quiz-tutorial v3.5.0 · 8ffaa7d](https://github.com/xiaobin118/dsh-quiz-tutorial/tree/8ffaa7d9ccfbbad7fe423325a42da79d68695408)。两个项目版本号相同，能力尚未对齐。原版 npm 包锁定为开发依赖，完整安装后可直接审查 `node_modules/dsh-quiz-tutorial/`。见 [来源](docs/upstream.md)、[依赖审计](docs/dsh-audit.md) 和 [许可](NOTICE)。
-- 本次只交接文档。下列版本是讨论中的开发顺序，尚未发布，不要据此提前改版本号。
+- 下列版本是讨论中的开发顺序，尚未发布，不要据此提前改版本号。
 
 ## 用户如何学习
 
@@ -63,6 +63,8 @@
 4. **v3.9** 桌面工作台。左侧资料与目录，中间讲义、测验、实验和代码，右侧按需展开 BTW 或笔记。收起后让出阅读空间。黑白、小字号、独立滚动、底边对齐。保留首次启动的简洁入口。旧设计稿 `teacher-workspace-cs336-v1.png` 仅供视觉参考，取消常驻聊天。不要新增 DESIGN.md。
 5. **v4.0** 把真实作业、数学推导和编程练习接入统一的证据与教学决策流程。新题验证应区分独立完成、使用帮助和同题重做。
 
-## 上次验证
+## 验证记录
+
+首批差分在 Windows Node 24.15.0 通过原版 48 项、Teacher 相关基线 41 项及全量 335 项（含新增 12 项）。没有改变存储格式、公开命令或版本号。
 
 [基线 CI](https://github.com/xiaobin118/Teacher/actions/runs/52633673149) 四组均通过，本机 323 项测试及五组浏览器脚本通过。随后单独复跑原版 48 项和 Teacher 41 项相关测试，均通过。这些是两套各自的测试，尚未证明迁移等价。

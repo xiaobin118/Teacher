@@ -3,18 +3,41 @@
 
 export const recent = 30 * 86_400_000
 
-export function independentAttempt(event) {
-  return event.retry === false && !event.familiar && event.assisted === false
-    && !event.hintLevel && !event.solutionSeen && !event.externalHelp
-    && typeof event.correct === 'boolean'
+export function attemptExclusion(event) {
+  if (event.retry) return 'retry'
+  if (event.familiar) return 'familiar'
+  if (event.assisted === true || event.hintLevel || event.solutionSeen || event.externalHelp) return 'assisted'
+  if (event.retry !== false || event.assisted !== false || typeof event.correct !== 'boolean') return 'unknown'
+  return null
 }
+
+export function independentAttempt(event) {
+  return attemptExclusion(event) === null
+}
+
+// As in DSH deriveQuizEvidence, keep the first retained occurrence before
+// applying the clock cutoff. Never infer an attempt ID from a timestamp.
+export function retainedAttempts(events, now) {
+  const seen = new Set()
+  return events.filter(({ timestamp, courseId, sessionId, quizId, index, attempt }) => {
+    if (!Number.isSafeInteger(timestamp) || timestamp < 0) return false
+    if (courseId && sessionId && quizId && Number.isSafeInteger(index) && index >= 0
+      && Number.isSafeInteger(attempt) && attempt > 0) {
+      const key = JSON.stringify([courseId, sessionId, quizId, index, attempt])
+      if (seen.has(key)) return false
+      seen.add(key)
+    }
+    return timestamp <= now
+  })
+}
+
 const priority = ['missed', 'unknown', 'assisted', 'unverified', 'retry', 'stale', 'correct']
 
-function classify(event, now) {
-  if (now - event.timestamp > recent) return 'stale'
-  if (event.retry || event.familiar) return 'retry'
-  if (event.assisted === true) return 'assisted'
-  if (!independentAttempt(event)) return 'unverified'
+export function checkStatus(event) {
+  const reason = attemptExclusion(event)
+  if (reason === 'familiar') return 'retry'
+  if (reason === 'unknown') return 'unverified'
+  if (reason) return reason
   return event.correct ? 'correct' : 'missed'
 }
 
@@ -34,7 +57,7 @@ export function rankParents(parentIds, events, now) {
     const { topic: id, timestamp } = event
     const previous = rows.get(id)
     if (!previous || !Number.isSafeInteger(timestamp) || timestamp < 0 || timestamp > now) continue
-    const candidate = { id, reason: classify(event, now), timestamp }
+    const candidate = { id, reason: now - timestamp > recent ? 'stale' : checkStatus(event), timestamp }
     if (previous.timestamp === null || prefer(candidate, previous)) rows.set(id, candidate)
   }
   return [...rows.values()].sort((a, b) => priority.indexOf(a.reason) - priority.indexOf(b.reason)
