@@ -5,6 +5,7 @@ import { openMemory } from './memory.js'
 import { mountQuiz } from './quiz.js'
 import { mountDebug } from './debug.js'
 import { mountPractice } from './practice.js'
+import { mountAgentBridge } from './agent-bridge.js'
 import { mountOutcomes } from './outcomes.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
@@ -493,5 +494,19 @@ grip.onkeydown = e => {
 compact.onchange = () => {
   if (activePage !== 'campus') toggleRail(!compact.matches && desktopRail)
 }
+// Construct a small allowlist on demand. Never scrape whole pages, answers, or editor buffers.
+mountAgentBridge(byId('agent-bridge'), request, () => {
+  const summary = [pages[activePage]]
+  if (activePage === 'quiz' && !byId('practice').hidden) {
+    summary.push(document.querySelector('.practice-panel h2')?.textContent, byId('practice-prompt')?.textContent)
+    const results = byId('practice-results')
+    if (results?.childElementCount) summary.push('内置测试通过 ' + results.dataset.builtInScore)
+  } else if (activePage === 'campus') {
+    summary.push(document.querySelector('#campus [data-bridge-unit]')?.textContent)
+  } else if (activePage === 'lesson') {
+    summary.push(course?.goal, labels[course?.step])
+  }
+  return summary.filter(Boolean).join('\n')
+})
 toggleRail(!compact.matches)
 navigate('home')

@@ -8,6 +8,7 @@ import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
 const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
+  '/agent-bridge.js', '/agent-bridge.css',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
@@ -28,6 +29,7 @@ addPdfAssets(assets)
 addPracticeAssets(assets)
 const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
+  'bridge_status', 'bridge_ask',
   'reader_chat', 'reader_chat_status',
   'reasoning_topics', 'reasoning_list', 'reasoning_submit', 'reasoning_review',
   'learner_profile', 'curriculum_evaluation',
@@ -85,6 +87,15 @@ export async function startWorkspace(run, options) {
         !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'])) return denied()
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
+      if (command === 'bridge_status') {
+        return json(200, options?.bridge?.status() ?? { mode: 'local', host: '', state: 'idle' })
+      }
+      if (command === 'bridge_ask') {
+        if (!options?.bridge) return json(503, { error: 'unavailable' })
+        const abort = new AbortController()
+        res.once('close', () => abort.abort())
+        return json(200, await options.bridge.ask(body, abort.signal))
+      }
       if (command === 'reader_chat_status') return json(200, tutor.status())
       if (command === 'reader_chat') {
         const abort = new AbortController()

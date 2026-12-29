@@ -237,6 +237,7 @@ export function mountPractice(root) {
         if (data.unavailable) return unavailable()
         if (data.error) return finish(false, data.error)
         const count = data.rows.filter(r => r.ok).length
+        results.dataset.builtInScore = count + ' / ' + code.tests.length
         const checks = extra ? [...code.tests, extra] : code.tests
         const rows = extra ? [...data.rows, data.extra] : data.rows
         for (const [index, test] of checks.entries()) {

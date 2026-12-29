@@ -17,7 +17,7 @@ test('workspace serves only approved assets and authenticated same-origin comman
     { method: 'POST', headers: { ...headers, ...override }, body })
   for (const name of ['/', '/index.html', '/app.js', '/style.css', '/graph.css', '/graph.js',
     '/coach.js', '/coach.css', '/quiz.js', '/quiz.css', '/graph-library.js', '/experiment.css', '/experiment.js',
-    '/src/core/experiment-trace.js',
+    '/src/core/experiment-trace.js', '/agent-bridge.js', '/agent-bridge.css',
     '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
     '/recall.js', '/recall.css', '/transfer.js', '/review.js', '/review.css',
     '/materials.js', '/materials.css', '/pdf.js', '/pdfjs/pdf.mjs', '/pdfjs/pdf.worker.mjs',
@@ -49,6 +49,12 @@ test('workspace serves only approved assets and authenticated same-origin comman
   for (const body of ['{"a":0,"a":1}', '{', ' '.repeat(65537)]) {
     assert.equal((await post('start', {}, body)).status, 400)
   }
+  assert.deepEqual(calls, [])
+  assert.deepEqual(await (await post('bridge_status')).json(), { mode: 'local', host: '', state: 'idle' })
+  assert.equal((await post('bridge_ask')).status, 503)
+  assert.equal((await post('bridge_reply')).status, 404)
+  assert.equal((await post('bridge_wait')).status, 404)
+  assert.equal((await post('bridge_status', { 'x-teacher': 'wrong' })).status, 403)
   assert.deepEqual(calls, [])
   const stale = await post('open')
   assert.equal(stale.status, 409)

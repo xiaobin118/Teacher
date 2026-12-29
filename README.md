@@ -1,6 +1,6 @@
 # Teacher
 
-**3.4.0** · [测验练习](docs/quiz.md) · [导入课程与 AI 带练](docs/course-guide.md) · [跨章提问与原文对照](docs/3.3.md) · [对话记忆与个性化](docs/3.2.md) · [架构、数据与验收](docs/3.0.md) · [今日计划与跨课记录](docs/memory.md) · [学习成效与统计口径](docs/1.5.md)
+**3.5.0** · [Agent Bridge](docs/agent-bridge.md) · [测验练习](docs/quiz.md) · [导入课程与 AI 带练](docs/course-guide.md) · [跨章提问与原文对照](docs/3.3.md) · [对话记忆与个性化](docs/3.2.md) · [架构、数据与验收](docs/3.0.md) · [今日计划与跨课记录](docs/memory.md) · [学习成效与统计口径](docs/1.5.md)
 
 在 Codex、ChatGPT Desktop 和 Claude Code 之间接续一堂本地课。Teacher 记住目标、教学步骤和复核结果，由你选择何时继续、复核或结束。运行时无需安装 DSH。
 
@@ -9,6 +9,12 @@
 换到同一台电脑上的另一个已接入客户端后，可以说「用 Teacher 打开 os，告诉我上次停在哪一步，先别给答案」。如果已经回答过，Teacher 可以还原内置问题。对话中助手自拟的变体和你的回答需要你补充。
 
 ## 打开交互工作台
+
+**[Agent 助手](docs/agent-bridge.md)** 通过本地 MCP 复用宿主对话。本轮面向 Codex 和同一主机上的 ChatGPT 桌面端。先重载 Teacher MCP，确认工具列表包含 `teacher_bridge_wait` 与 `teacher_bridge_reply`。在对话中发送下面的请求，然后在它打开的工作台点击右上角「Agent 助手」。显示「可提问」时发送，页面摘要默认关闭。
+
+> 请用 teacher_workspace 打开工作台，调用 teacher_bridge_wait 等我提一个问题。收到后给一个提示，用 teacher_bridge_reply 和原请求 ID 回复。超时就停止。
+
+每次监听最多 45 秒。终端独立启动的工作台提供复制交接。Claude Code 的桥接列入后续计划，已有课程工具继续可用。
 
 首次使用可按[快速开始](#快速开始)安装依赖。打开课程，点 **课程路线与教材**，导入 PDF、Markdown、纯文本或公开课表。核对目录后可以按原课顺序学习，或让个人路线根据已关联的先修关系与作答记录调整顺序。两种路线共用一份进度。点「学习本单元」后，可让已连接的助手接续这个知识点。只有你决定分享的回答才能通过思路反馈工具送给助手。请仅向可信客户端提供本机读写权限。
 

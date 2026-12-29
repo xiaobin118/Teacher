@@ -486,6 +486,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       if (top < toolbar.offsetHeight || top > window.innerHeight / 2) reader.scrollIntoView({ block: 'start' })
     }
     const kicker = el('small', '', 'campus-kicker'), heading = el('h3'), objective = el('p', '', 'campus-goal')
+    heading.dataset.bridgeUnit = ''
     const star = button('star', '', () => update({ unitId: selected.id, starred: !selected.starred }, star))
     const complete = button('complete', '', () => update({ unitId: selected.id, completed: !selected.completed }, complete))
     const study = button('study', t('学习本单元 →', 'Study unit →'), () => {
