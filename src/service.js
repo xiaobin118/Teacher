@@ -6,6 +6,7 @@ import { reviewQueue } from './core/review.js'
 import { transferPlan } from './core/transfer.js'
 import { summarizeAttempts } from './core/outcomes.js'
 import { topicMemory } from './core/memory.js'
+import { dailyPlan } from './core/daily.js'
 import { experimentCommands, runExperiment } from './experiment-service.js'
 import { teachingCommands, runTeaching, briefContext } from './teaching.js'
 import * as core from './core/index.js'
@@ -14,6 +15,7 @@ const strict = shape => z.strictObject(shape, { error: 'invalid' })
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/)
 const courseId = z.string().refine(core.tutorialCourseKey)
 const language = z.enum(['zh', 'en']).optional()
+const dailyLimit = z.int().min(1).max(10).optional()
 const version = { courseId, sessionId: id, revision: z.number().int().positive(), language }
 const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', 'hint',
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
@@ -30,7 +32,8 @@ export const commands = {
   ...graphCommands, ...experimentCommands, ...quizCommands, ...teachingCommands,
   list: strict({}),
   dashboard: strict({}),
-  review_queue: strict({}),
+  review_queue: strict({ dailyLimit }),
+  daily_plan: strict({ limit: dailyLimit }),
   topic_memory: strict({ topic: id }),
   transfer_plan: strict({ topic: id }),
   outcomes: strict({ courseId: courseId.optional() }),
@@ -111,12 +114,19 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
       return command === 'topic_memory' ? topicMemory(events, nodes, args.topic, now())
         : transferPlan(nodes, events, args.topic, now())
     }
-    if (command === 'review_queue') {
-      const items = reviewQueue(readEvidence(store), now())
-      const topics = new Set(items.map(item => item.topic))
+    if (command === 'review_queue' || command === 'daily_plan') {
+      const events = readEvidence(store), time = now()
+      const queue = reviewQueue(events, time)
       const { nodes } = runGraph(store, 'graph_get', {})
+      const standalone = command === 'daily_plan'
+      const plan = standalone || args.dailyLimit
+        ? dailyPlan(events, nodes, time, args.limit ?? args.dailyLimit, queue) : null
+      const items = standalone ? plan.items : queue
+      const topics = new Set(items.flatMap(item => [item.topic, ...(item.blockedBy ?? [])]))
       const labels = Object.fromEntries(nodes.filter(n => topics.has(n.id)).map(n => [n.id, n.label || n.id]))
-      return { items, labels }
+      if (standalone) return { ...plan, labels }
+      // The review list and its leading recommendations share one snapshot.
+      return { items, labels, ...(plan ? { plan } : {}) }
     }
     if (command === 'dashboard') {
       if (!store.dashboard) fail('unsupported')

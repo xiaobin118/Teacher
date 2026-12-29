@@ -1,6 +1,7 @@
 // Generate a user-mediated request only. No model invocation or hidden lesson
 // transition. Graph IDs from an example require explicit personal mapping.
-export function openTransfer({ request, topic, label, courseId, reference, debug, onStart, onQuiz }) {
+export function openTransfer({ request, topic, label, courseId, reference, preferred, onStart, onQuiz }) {
+  const debug = preferred === 'debug'
   const dialog = document.createElement('dialog')
   dialog.className = 'desk-dialog'
   dialog.id = 'transfer'
@@ -16,6 +17,7 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
       <option value="practice">首次练习 · 建立起点</option></select></label>
     <label hidden data-target>目标知识点<select name="target"></select></label>
     <small data-plan hidden></small>
+    <button type="button" class="plain" data-plan-retry hidden>重新核对记录</button>
     <small hidden>发送给已接入的助手前，请核对下方内容。不会附带回忆原文。生成后到题库完成首答。</small>
     <textarea rows="6" aria-label="给助手的出题请求" readonly hidden></textarea>
     <footer><button class="plain">关闭</button><button type="button" class="plain" data-open hidden>打开题库</button>
@@ -26,11 +28,14 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
   const prompt = find('textarea'), copy = find('[data-copy]'), open = find('[data-open]')
   const create = find('[data-new]')
   const mode = find('[name=mode]'), target = find('[name=target]'), plan = find('[data-plan]')
-  let context, read = 0
+  const retry = find('[data-plan-retry]')
+  let context, read = 0, failed = false, promptVersion = 0
   if (debug) mode.add(new Option('读码调试 · 新案例', 'debug'))
   const initial = debug ? 'debug' : 'practice'
   async function refresh() {
     const ticket = ++read
+    retry.hidden = true
+    failed = false
     context = null
     mode.value = initial
     mode.options[0].disabled = mode.options[1].disabled = mode.options[2].disabled = true
@@ -45,37 +50,52 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
       const hasBaseline = context.dueAt !== null
       mode.options[0].disabled = !hasBaseline
       mode.options[1].disabled = !hasBaseline || !context.targets.length
-      if (!debug && hasBaseline) mode.value = 'near'
       mode.options[2].disabled = !context.ready
+      if (!debug && hasBaseline) mode.value = preferred === 'retention' && context.ready && id.value === topic
+        ? 'retention' : 'near'
       update()
     } catch {
-      if (ticket === read) plan.textContent = '暂时无法读取个人图谱或练习记录，可继续基础练习。'
+      if (ticket !== read || !dialog.open) return
+      failed = true
+      retry.hidden = false
+      update()
     }
   }
   dialog.onclose = () => dialog.remove()
+  retry.onclick = refresh
   document.body.append(dialog)
   dialog.showModal()
   create.onclick = () => { dialog.close(); onStart(topic, label, reference) }
   open.onclick = () => { dialog.close(); onQuiz(select.value) }
   copy.onclick = async () => {
+    const ticket = ++promptVersion
     try {
       await navigator.clipboard.writeText(prompt.value)
-      copy.textContent = '已复制'
-    } catch { prompt.focus(); prompt.select(); copy.textContent = '请手动复制' }
+      if (dialog.open && promptVersion === ticket) copy.textContent = '已复制'
+    } catch {
+      if (!dialog.open || promptVersion !== ticket) return
+      prompt.focus()
+      prompt.select()
+      copy.textContent = '请手动复制'
+    }
   }
   function update() {
+    promptVersion++
     copy.textContent = '复制请求'
     open.disabled = !select.value
     const role = mode.value
     const child = role === 'transfer' && context?.targets.find(n => n.id === target.value)
     find('[data-target]').hidden = role !== 'transfer'
-    copy.disabled = open.disabled || !/^[a-z0-9][a-z0-9._-]{0,79}$/.test(id.value) ||
+    const planned = preferred && !debug && id.value === topic
+    copy.disabled = open.disabled || (planned && !context) || !/^[a-z0-9][a-z0-9._-]{0,79}$/.test(id.value) ||
       (role === 'transfer' && !child) || (role === 'retention' && !context?.ready)
     const timing = !context?.dueAt ? '先交一次练习，再发起变式、迁移或七天复测。'
       : context.ready ? '已距上次提交至少七天。' : '可复测时间 · ' + new Date(context.dueAt).toLocaleString('zh-CN')
-    plan.textContent = !context ? '' : child
+    plan.textContent = failed ? (planned ? '无法核对计划，请重新读取记录后再复制请求。' : '无法读取练习记录，仍可使用当前基础练习。')
+      : !context ? (planned ? '正在核对练习记录…' : '') : child
       ? '除当前分支外还需核对 ' + child.other.length + ' 个先修。' + child.other.slice(0, 6).join('、') + (child.other.length > 6 ? '…' : '')
-      : '可选后续目标 ' + context.targets.length + ' 个。' + timing
+      : (planned && preferred === 'retention' && !context.ready ? '记录已变化，暂不能延迟复测。' : '') +
+        '可选后续目标 ' + context.targets.length + ' 个。' + timing
     const task = child ? { role, sourceTopic: id.value, knowledgeId: child.id, label: child.label }
       : { role, knowledgeId: id.value, label: context?.label ?? (id.value === topic ? label : id.value) }
     if (role === 'debug') task.scenario = label
@@ -110,6 +130,8 @@ export function openTransfer({ request, topic, label, courseId, reference, debug
     select.onchange = mode.onchange = target.onchange = update
     id.oninput = () => {
       read++
+      retry.hidden = true
+      failed = false
       context = null
       mode.value = initial
       mode.options[0].disabled = mode.options[1].disabled = mode.options[2].disabled = true

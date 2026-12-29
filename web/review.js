@@ -1,3 +1,5 @@
+import { mountDaily } from './daily.js'
+
 const groups = [
   { id: 'all', title: '全部知识点', icon: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
   { id: 'now', title: '现在复习', icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2' },
@@ -38,7 +40,7 @@ function date(ms) {
   return node
 }
 
-export function mountReview(root, { request, onLearn, onMap, onTransfer, onMemory }) {
+export function mountReview(root, { request, onLearn, onMap, onTransfer, onMemory, onPractice }) {
   let alive = true, data, filter = 'all'
   const box = el('div', '', 'rv')
   box.innerHTML = `
@@ -62,7 +64,9 @@ export function mountReview(root, { request, onLearn, onMap, onTransfer, onMemor
       </details>
     </div>
     <div class="rv-list"></div>`
-  root.replaceChildren(box)
+  const agenda = el('div')
+  root.replaceChildren(agenda, box)
+  const daily = mountDaily(agenda, { request, onLearn, onMemory, onPractice })
   const find = selector => box.querySelector(selector)
   const refresh = find('[data-review-refresh]'), search = find('input')
   const filters = find('.rv-filters'), list = find('.rv-list'), message = find('[role=status]')
@@ -165,7 +169,9 @@ export function mountReview(root, { request, onLearn, onMap, onTransfer, onMemor
     alert.hidden = true
     box.setAttribute('aria-busy', 'true')
     try {
-      const next = await request('review_queue', {})
+      const snapshot = request('review_queue', { dailyLimit: daily.limit })
+      daily.refresh(snapshot.then(({ plan, labels }) => ({ ...plan, labels })))
+      const next = await snapshot
       if (!alive) return
       data = next
       search.disabled = filters.hidden = help.hidden = !data.items.length
@@ -190,5 +196,5 @@ export function mountReview(root, { request, onLearn, onMap, onTransfer, onMemor
   search.disabled = true
   search.oninput = render
   load()
-  return () => { alive = false }
+  return () => { alive = false; daily.destroy() }
 }

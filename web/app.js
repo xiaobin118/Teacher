@@ -40,10 +40,10 @@ function memory(topic, label) {
     onTransfer: id => transfer(topic, label, false, id) })
 }
 
-function transfer(topic, label, reference, courseId = course?.courseId, debug = false) {
+function transfer(topic, label, reference, courseId = course?.courseId, preferred) {
   if (pending) return
   sequence++
-  openTransfer({ request, topic, label, reference, courseId, debug, onStart: start,
+  openTransfer({ request, topic, label, reference, courseId, preferred, onStart: start,
     onQuiz(filter) {
       select('quiz')
       releaseQuiz?.()
@@ -143,15 +143,17 @@ function navigate(page) {
   if (page === 'map') graph.show()
   if (page === 'outcomes') releaseOutcomes = mountOutcomes(byId('outcomes'), { request })
   if (page === 'review') releaseReview = mountReview(byId('review'), {
-    request, onLearn: openCourse, onMemory: memory,
+    request, onLearn: (courseId, topic, label) => task('open', { courseId }, lesson =>
+      showLesson(lesson, topic ? { topic, label } : undefined)), onMemory: memory,
     onMap(id) { select('map'); graph.show(id) },
     onTransfer: (courseId, topic) => transfer(topic, topic, false, courseId),
+    onPractice: (id, topic, label, kind) => transfer(topic, label, false, id, kind),
   })
   const props = { request, course, onLearn: openCourse }
   // Keep the in-memory trace and draft across tab switches.
   if (page === 'debug' && !byId('debug').childElementCount) mountDebug(byId('debug'), {
     request, get course() { return course },
-    onTransfer: (id, topic, description) => transfer(topic, description, true, id, true),
+    onTransfer: (id, topic, description) => transfer(topic, description, true, id, 'debug'),
   })
   if (page === 'lab' && (!releaseLab || course?.sessionId !== labSession)) {
     releaseLab?.()
@@ -202,16 +204,15 @@ async function showPlan() {
   const ticket = sequence
   if (!library.length) return
   try {
-    const { items, labels } = await request('review_queue')
+    const { items, labels, plan } = await request('review_queue', { dailyLimit: 1 })
     if (ticket !== sequence || !items.length) return
-    const due = items.filter(row => ['refresh', 'due'].includes(row.status))
-    const pending = items.filter(row => row.dueAt == null)
-    const first = items[0]
+    const first = plan.items[0] ?? items[0]
     const topic = Object.hasOwn(labels, first.topic) ? labels[first.topic] : first.topic
-    panel.querySelector('strong').textContent = due.length ? '建议回顾 ' + due.length + ' 个知识点'
-      : pending.length ? '有 ' + pending.length + ' 个知识点待独立验证' : '下次复习 · ' + dateFormat.format(first.dueAt)
+    panel.querySelector('strong').textContent = plan.items.length ? '今日可复习 ' + (plan.remaining + 1) + ' 个知识点'
+      : '下次复习 · ' + dateFormat.format(first.dueAt)
     panel.querySelector('p').textContent = topic + '  /  ' + first.courseId + '  ·  ' +
-      (first.status === 'refresh' ? '先回忆错因，再换一道题试试。' : '用不同情境的新题验证理解。')
+      ({ revisit: '先回顾错因，满一天后再验证。', near: '换个情境独立练习。', independent: '试一道独立新题。',
+        retention: '试试七天延迟复测。' }[first.kind] ?? '等到复习时间再练习。')
     panel.hidden = false
   } catch { /* A review file error must not prevent opening a course. */ }
 }
@@ -287,7 +288,7 @@ function renderLibrary() {
 }
 search.oninput = renderLibrary
 
-function showLesson(s) {
+function showLesson(s, revisit) {
   select('lesson')
   course = s
   const { courseId, sessionId, revision } = s
@@ -299,6 +300,15 @@ function showLesson(s) {
   card.setAttribute('aria-label', labels[s.step])
   card.append(element('small', [courseId, statuses[s.status], '版本 ' + revision, ...s.topics].join(' · ')),
     element('h2', s.goal))
+  if (revisit) {
+    const { topic, label } = revisit
+    const note = element('section', '', 'daily-revisit')
+    note.append(element('strong', '今日回顾 · ' + label),
+      element('p', '先不看答案。上次用了哪条规则？改变哪个条件会让原来的判断失效？请举一个反例。'),
+      button('核对学习记录', () => memory(topic, label)),
+      button('返回今日计划', () => navigate('review')))
+    card.append(note)
+  }
   if (s.prompt) {
     card.append(element('strong', labels[s.step]))
     if (s.localPrompt) card.append(element('blockquote', '内置题面 · ' + s.localPrompt.text))

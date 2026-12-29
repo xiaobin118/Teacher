@@ -37,9 +37,10 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const first = await connect()
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
-    ['context', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
+    ['context', 'daily_plan', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'list', 'open', 'path', 'quiz_list', 'quiz_save', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
+  assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
   const focus = tools.find(tool => tool.name === 'teacher_graph_focus')
   assert.deepEqual(focus.annotations, {
     readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -232,6 +233,11 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   assert.equal(refreshed.request, 'quiz')
   assert.doesNotMatch(JSON.stringify(refreshed), /PRIVATE|options|explanation/)
   const localMemory = await other.post('topic_memory', { topic: 'memory' })
+  const agenda = await other.tool('daily_plan', { limit: 1 })
+  assert.deepEqual(agenda.items, [{ topic: 'memory', courseId: clientCourse, kind: 'revisit' }])
+  assert.equal(agenda.remaining, 1)
+  assert.doesNotMatch(JSON.stringify(agenda), /dueAt|PRIVATE|reason|labels|misconceptionId|quizId|timestamp|sessionId/)
+  assert.equal((await other.post('daily_plan', { limit: 1 })).items[0].reason, 'refresh')
   assert.equal(localMemory.history[0].courseId, clientCourse)
   assert.deepEqual(await other.tool('topic_memory', { topic: 'memory' }), {
     topic: 'memory', state: 'missed', independent: { total: 1, correct: 0 },
