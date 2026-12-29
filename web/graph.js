@@ -1,6 +1,16 @@
 import { planPath } from '../src/core/path.js'
+import { projectGraph } from '../src/core/projection.js'
 
-const DX = 204, DY = 94
+const DX = 196, DY = 98
+
+function arrange(levels) {
+  const rows = Math.max(1, ...levels.map(level => level.length))
+  levels.forEach((level, i) => level.forEach((p, j) => {
+    p.x = (i + .5) * DX
+    p.y = 14 + (j + .5 + (rows - level.length) / 2) * DY
+  }))
+  return { width: DX * levels.length, height: DY * rows + 28 }
+}
 
 // Layer the DAG in linear time. Cycles, conflicts, missing inputs and their
 // descendants remain inspectable in a separate column, outside study routes.
@@ -45,12 +55,23 @@ export function graphLayout(nodes) {
   }
   const unsafe = [...points.values()].filter(p => p.blocked)
   if (unsafe.length) levels.push(unsafe)
-  const rows = Math.max(1, ...levels.map(level => level.length))
-  levels.forEach((level, i) => level.forEach((p, j) => {
-    p.x = (i + .5) * DX
-    p.y = 14 + (j + .5 + (rows - level.length) / 2) * DY
-  }))
-  return { points, edges, goal, width: DX * levels.length, height: DY * rows + 28 }
+  return { points, edges, goal, ...arrange(levels) }
+}
+
+export function edgePath(start, end) {
+  // In the blocked column (or a self-loop) both ends meet the right edge.
+  if (start.x === end.x) {
+    const x = start.x + 77, y = start.y + 9, ty = end.y - 9
+    return `M${x} ${y} C${x + 24} ${y} ${x + 24} ${ty} ${x} ${ty} m6 -4 l-6 4 6 4`
+  }
+  // A reciprocal link in the local view returns below its forward link.
+  const direction = Math.sign(end.x - start.x)
+  const offset = direction < 0 ? 15 : 0
+  const x = start.x + direction * 77, y = start.y + offset
+  const tx = end.x - direction * 78, ty = end.y + offset
+  const bend = (x + tx) / 2
+  const arrow = direction < 0 ? 'm6 -4 l-6 4 6 4' : 'm-6 -4 l6 4 -6 4'
+  return `M${x} ${y} C${bend} ${y} ${bend} ${ty} ${tx} ${ty} ${arrow}`
 }
 
 function short(text, limit) {
@@ -61,6 +82,16 @@ function short(text, limit) {
     out += char
   }
   return out
+}
+
+function nodeLabel(label) {
+  const first = short(label, 16.5)
+  if (first === label) return svg('text', { y: 16 }, label)
+  const split = first.length - 1
+  const text = svg('text', { y: 4 })
+  text.append(svg('tspan', { x: 0 }, label.slice(0, split)),
+    svg('tspan', { x: 0, dy: 17 }, short(label.slice(split), 15)))
+  return text
 }
 
 function svg(tag, attributes, text) {
@@ -78,8 +109,50 @@ function button(label, action) {
   return el
 }
 
-export function mountGraph(root, { nodes, onLearn }) {
-  const { points, edges, goal, width, height } = graphLayout(nodes)
+function element(tag, className, text) {
+  const el = document.createElement(tag)
+  el.className = className
+  el.textContent = text
+  return el
+}
+
+// A filtered view needs its own coordinates. Align each branch from the goal
+// backwards so a short chain stays together even beside a much longer branch.
+function layoutView(graph, mode, target, plan) {
+  if (mode === 'all') return graph
+  const { parents, children, order, additional } = plan
+  const points = new Map(), levels = []
+  function add(id, level) {
+    if (points.has(id) || !graph.points.has(id)) return
+    const p = { ...graph.points.get(id) }
+    points.set(id, p)
+    levels[level] ??= []
+    levels[level].push(p)
+  }
+  if (mode === 'local' || !order.length) {
+    add(target, 1)
+    for (const id of parents) add(id, 0)
+    for (const id of children) add(id, 2)
+  } else {
+    const ranks = new Map([[target, 0]])
+    for (const id of order.slice().reverse()) {
+      for (const parent of graph.points.get(id).parents ?? []) {
+        ranks.set(parent, Math.max(ranks.get(parent) ?? 0, ranks.get(id) + 1))
+      }
+    }
+    const other = new Set(additional)
+    for (const id of order) if (!other.has(id)) add(id, ranks.get(id))
+    for (const id of additional) add(id, ranks.get(id))
+    levels.reverse()
+  }
+  const edges = graph.edges.filter(([a, b]) => points.has(a) && points.has(b)
+    && (mode !== 'local' || a === target || b === target))
+  return { points, edges, ...arrange(levels.filter(Boolean)) }
+}
+
+export function mountGraph(root, { nodes, onLearn, catalog, initialGoal, onSelect }) {
+  const graph = graphLayout(nodes)
+  const { points, edges } = graph
   const box = document.createElement('section')
   box.className = 'tg-map'
   root.replaceChildren(box)
@@ -90,70 +163,54 @@ export function mountGraph(root, { nodes, onLearn }) {
   // Only static markup. All course content is assigned as text.
   box.innerHTML = `
     <div class="tg-tools">
-      <input type="search" placeholder="搜索知识点，回车定位" aria-label="搜索知识点">
+      <button type="button" class="tg-back" title="返回上一个目标" disabled>← 返回</button>
+      <label class="tg-search"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="search" placeholder="搜索知识点，回车定位" aria-label="搜索知识点"></label>
       <span aria-live="polite"></span>
-      <div class="tg-zoom"></div>
       <button type="button" class="toggle-info" aria-controls="node-detail" aria-expanded="true">收起详情</button>
     </div>
-    <div class="tg-field" tabindex="0" aria-label="先修图谱，从左向右学习"></div>
-    <aside id="node-detail"><div class="tg-summary"><div><small></small><h3></h3></div>
-      <button type="button">开始学习</button></div>
-    <div class="tg-route"><label>路线起点 <select></select></label>
-      <div aria-live="polite"></div></div></aside>`
+    <section class="tg-visual">
+      <div class="tg-toolbar">
+        <div class="tg-modes" role="group" aria-label="图谱范围">
+          <button type="button" data-mode="local">一跳邻居</button>
+          <button type="button" data-mode="target">目标路径</button>
+          <button type="button" data-mode="all">完整图谱</button>
+        </div>
+        <div class="tg-zoom"></div>
+      </div>
+      <div class="tg-field" tabindex="0" aria-label="先修图谱，从左向右学习"></div>
+      <div class="tg-legend"></div>
+    </section>
+    <aside id="node-detail">
+      <div class="tg-summary">
+        <div><small></small><h3 tabindex="-1" aria-live="polite"></h3></div>
+        <button type="button">开始学习</button>
+      </div>
+      <div class="tg-route">
+        <label>路线起点<select></select></label>
+        <div class="tg-plan"></div>
+      </div>
+    </aside>
+    <section class="tg-relations" aria-label="直接关系"></section>`
   const find = selector => box.querySelector(selector)
   const field = find('.tg-field'), search = find('input'), from = find('select')
-  const learn = find('.tg-summary button'), route = find('.tg-route div')
-  const canvas = svg('svg', { viewBox: '0 0 ' + width + ' ' + height, role: 'group', 'aria-label': '知识点关系' })
+  const learn = find('.tg-summary button'), route = find('.tg-plan')
+  const detail = find('#node-detail'), toggle = find('.toggle-info'), back = find('.tg-back')
+  const modes = box.querySelectorAll('[data-mode]')
+  const canvas = svg('svg', { role: 'group', 'aria-label': '知识点关系' })
   field.append(canvas)
-  let selected = goal, scale = 1
-  const lines = edges.map(([a, b]) => {
-    const start = points.get(a), end = points.get(b)
-    const x = start.x + 78, y = start.y, tx = end.x - 78, ty = end.y
-    const bend = x + (tx - x) / 2
-    const line = svg('path', { d: `M${x} ${y} C${bend} ${y} ${bend} ${ty} ${tx} ${ty} m-6 -4 l6 4 -6 4` })
-    canvas.append(line)
-    return line
-  })
-  from.add(new Option('全部先修', ''))
-  for (const p of points.values()) {
-    from.add(new Option(p.label + ' · ' + p.id, p.id))
-    const g = svg('g', { transform: `translate(${p.x} ${p.y})`, tabindex: 0,
-      role: 'button', 'aria-label': p.label + ' ' + p.id })
-    g.append(svg('title', {}, p.label + ' · ' + p.id),
-      svg('rect', { x: -78, y: -31, width: 156, height: 62, rx: 12 }),
-      svg('text', { x: -63, y: -8 }, p.blocked ? '待检查' : short(p.id, 17)),
-      svg('text', { x: -63, y: 15 }, short(p.label, 15)))
-    g.addEventListener('click', () => select(p.id))
-    g.addEventListener('keydown', event => {
-      if (['Enter', ' '].includes(event.key)) {
-        event.preventDefault()
-        select(p.id)
-      }
-    })
-    p.element = g
-    canvas.append(g)
+  const membership = new Map()
+  for (const course of catalog?.courses ?? []) {
+    for (const section of course.sections) {
+      for (const id of section.ids) membership.set(id, course.title + ' · ' + section.title)
+    }
   }
-
-  function center() {
-    const p = points.get(selected)
-    field.scrollLeft = p.x * scale - field.clientWidth / 2
-    field.scrollTop = p.y * scale - field.clientHeight / 2
-  }
-  let autoFit = true
-  function resize(value, automatic = false) {
-    autoFit = automatic
-    scale = Math.max(.5, Math.min(2, value))
-    canvas.setAttribute('width', width * scale)
-    canvas.setAttribute('height', height * scale)
-    reset.textContent = Math.round(scale * 100) + '%'
-    center()
-  }
-  function fit() {
-    // Show the complete graph when it fits at a legible scale.
-    const ratio = Math.min(field.clientWidth / width, field.clientHeight / height)
-    resize(ratio < .70 ? .9 : Math.min(1, ratio), true)
-  }
-  const reset = button('100%', fit)
+  from.add(new Option('不指定起点', ''))
+  for (const p of points.values()) from.add(new Option(p.label + ' · ' + p.id, p.id))
+  const history = []
+  let selected, plan, view, mode = 'local'
+  let scale = 1, autoFit = true
+  const reset = button('100%', () => fit(true))
   reset.title = '自适应缩放'
   reset.setAttribute('aria-label', reset.title)
   const out = button('−', () => resize(scale - .15)), plus = button('+', () => resize(scale + .15))
@@ -161,68 +218,237 @@ export function mountGraph(root, { nodes, onLearn }) {
   plus.setAttribute('aria-label', '放大')
   find('.tg-zoom').append(out, reset, plus)
 
-  function select(id) {
-    selected = id
-    const p = points.get(id)
-    const result = planPath(nodes, id, from.value || null)
-    const ids = from.value ? result.path : result.order
-    const active = new Set(ids)
-    for (const point of points.values()) {
-      point.element.setAttribute('aria-pressed', point === p)
-      point.element.classList.toggle('tg-active', active.has(point.id))
-    }
-    edges.forEach(([a, b], i) => lines[i].classList.toggle('tg-active',
-      active.has(a) && active.has(b) && (!from.value || ids.indexOf(b) === ids.indexOf(a) + 1)))
-    find('small').textContent = id
-    find('h3').textContent = p.label
-    learn.disabled = result.status === 'unsafe'
-    route.replaceChildren()
-    if (result.status === 'unsafe') route.textContent = '先修缺失、冲突或循环，请检查 ' + result.blocked.join('、')
-    else if (!ids.length) route.textContent = '该起点无法到达目标，请更换起点。'
-    else {
-      route.append(from.value ? '最短路径' : '学习顺序')
-      for (const [index, step] of ids.entries()) {
-        const entry = button((index + 1) + '. ' + points.get(step).label, () => select(step))
-        entry.title = step
-        route.append(entry)
-      }
-    }
+  function center() {
+    const p = view.points.get(selected)
+    field.scrollLeft = p.x * scale - field.clientWidth / 2
+    field.scrollTop = p.y * scale - field.clientHeight / 2
+  }
+  function resize(value, automatic = false) {
+    autoFit = automatic
+    scale = Math.max(.35, Math.min(2, value))
+    canvas.setAttribute('width', view.width * scale)
+    canvas.setAttribute('height', view.height * scale)
+    reset.textContent = Math.round(scale * 100) + '%'
     center()
   }
-  const detail = find('#node-detail'), toggle = find('.toggle-info')
-  toggle.onclick = () => {
-    detail.hidden = !detail.hidden
-    toggle.setAttribute('aria-expanded', String(!detail.hidden))
-    toggle.textContent = detail.hidden ? '展开详情' : '收起详情'
+  function fit(overview = false) {
+    const ratio = Math.min(field.clientWidth / view.width, field.clientHeight / view.height)
+    resize(!overview && ratio < .68 ? .9 : Math.min(1.08, ratio), !overview)
   }
-  // Keep the active topic visible after changing panes or resizing the window.
-  const observer = new ResizeObserver(() => {
-    if (field.clientWidth) autoFit ? fit() : center()
-  })
-  observer.observe(field)
+  function draw() {
+    view = layoutView(graph, mode, selected, plan)
+    for (const item of modes) item.setAttribute('aria-pressed', item.dataset.mode === mode)
+    const roles = new Map(plan.order.map(id => [id, 'active']))
+    for (const key of ['path', 'additional', 'foundation']) {
+      for (const id of plan[key]) roles.set(id, key)
+    }
+    const steps = new Map(plan.path.map((id, i) => [id, i]))
+    canvas.replaceChildren()
+    canvas.setAttribute('viewBox', '0 0 ' + view.width + ' ' + view.height)
+    for (const [a, b] of view.edges) {
+      const line = svg('path', { d: edgePath(view.points.get(a), view.points.get(b)) })
+      if (roles.has(a) && roles.has(b)) {
+        const kind = steps.get(a) + 1 === steps.get(b) ? 'path'
+          : [roles.get(a), roles.get(b)].includes('additional') ? 'additional'
+            : roles.get(a) === 'foundation' ? 'foundation' : 'active'
+        line.classList.add('tg-' + kind)
+      }
+      canvas.append(line)
+    }
+    const titles = { path: '最短路径', foundation: '起点基础', additional: '其他先修', active: '先修' }
+    const visualOrder = [...view.points.values()].sort((a, b) => a.x - b.x || a.y - b.y)
+    for (const p of visualOrder) {
+      const role = roles.get(p.id)
+      let caption = p.id === selected ? '目标' : p.id === from.value ? '起点' : titles[role]
+      if (p.blocked) caption = '待检查'
+      const label = nodeLabel(p.label)
+      const g = svg('g', { transform: `translate(${p.x} ${p.y})`, tabindex: p.id === selected ? 0 : -1,
+        role: 'button', 'aria-label': p.label + ' ' + p.id, 'aria-pressed': p.id === selected,
+        'data-id': p.id, class: role ? 'tg-' + role : 'tg-other' })
+      g.append(svg('title', {}, p.label + ' · ' + p.id),
+        svg('rect', { x: -77, y: -33, width: 154, height: 66, rx: 11 }),
+        svg('text', { y: label.childElementCount ? -15 : -8 }, short(caption ? caption + ' · ' + p.id : p.id, 22)),
+        label)
+      g.onclick = () => select(p.id)
+      g.onkeydown = event => {
+        if (event.key.startsWith('Arrow')) {
+          event.preventDefault()
+          const forward = ['ArrowRight', 'ArrowDown'].includes(event.key)
+          const neighbor = forward ? g.nextElementSibling : g.previousElementSibling
+          if (neighbor?.matches('g')) neighbor.focus()
+          return
+        }
+        if (['Enter', ' '].includes(event.key)) {
+          event.preventDefault()
+          select(p.id)
+          canvas.querySelector('[aria-pressed=true]').focus({ preventScroll: true })
+        }
+      }
+      canvas.append(g)
+    }
+    const legend = find('.tg-legend')
+    legend.replaceChildren(element('span', '', '先修 → 后续  ·  ' + view.points.size + ' 个知识点'))
+    if (plan.path.length) {
+      for (const key of ['path', 'additional', 'foundation']) {
+        if (plan[key].length) legend.append(element('span', 'tg-key tg-' + key, titles[key]))
+      }
+    }
+    highlight()
+    if (autoFit) fit()
+    else resize(scale)
+  }
+
+  function topic(id, prefix = '') {
+    const point = points.get(id)
+    if (!point) return element('span', 'tg-warning', '缺少 ' + id)
+    const entry = button(prefix + point.label, () => {
+      showDetail(true)
+      select(id)
+      find('h3').focus()
+    })
+    entry.dataset.id = id
+    entry.title = id
+    return entry
+  }
+
+  function group(parent, key, title, expanded = true) {
+    const ids = plan[key]
+    const block = document.createElement('details')
+    block.open = expanded
+    block.dataset.group = key
+    block.append(element('summary', '', title + ' · ' + ids.length))
+    ids.forEach((id, i) => block.append(topic(id, key === 'path' || key === 'order' ? (i + 1) + '. ' : '')))
+    if (!ids.length) block.append(element('p', '', '无'))
+    parent.append(block)
+  }
+
+  function showPlan() {
+    route.replaceChildren()
+    if (plan.status === 'unsafe') {
+      route.append(element('p', 'tg-warning', '先修缺失、冲突或循环，请检查 ' + plan.blocked.join('、')))
+      return
+    }
+    if (plan.status === 'unreachable') {
+      route.append(element('p', 'tg-warning', '该起点无法到达目标。可更换起点，或查看目标的完整学习顺序。'))
+    }
+    if (plan.path.length) {
+      group(route, 'path', '最短路径')
+      group(route, 'additional', '其他先修')
+      group(route, 'foundation', '起点的基础')
+      route.append(element('p', '', '分组仅表示依赖关系，未评估掌握程度。'))
+    }
+    group(route, 'order', '完整学习顺序（含目标）', !plan.path.length)
+  }
+
+  function showRelations() {
+    const panel = find('.tg-relations')
+    panel.replaceChildren()
+    for (const key of ['parents', 'children']) {
+      const incoming = key === 'parents'
+      const section = element('div', '', '')
+      section.dataset.group = key
+      section.append(element('strong', '', (incoming ? '直接先修' : '直接后续') + ' · ' + plan[key].length))
+      if (!plan[key].length) section.append(element('p', '', incoming ? '图中未列出先修。' : '图中未列出后续。'))
+      for (const id of plan[key]) {
+        const [a, b] = incoming ? [id, selected] : [selected, id]
+        const explanation = catalog?.reasons?.[a + '>' + b]
+        const row = element('div', 'tg-reason', '')
+        row.append(topic(id))
+        if (explanation) row.append(element('p', '', explanation))
+        section.append(row)
+      }
+      panel.append(section)
+    }
+    panel.append(element('p', 'tg-source', '关系来源 · ' + (catalog?.source || '本机图谱的先修声明')))
+  }
+
+  function rememberGoal(id) {
+    if (selected && selected !== id) {
+      history.push({ id: selected, start: from.value, mode })
+      if (history.length > 100) history.shift()
+    }
+  }
+  function select(id, remember = true) {
+    if (remember) rememberGoal(id)
+    back.disabled = !history.length
+    selected = id
+    const p = points.get(id)
+    plan = projectGraph(nodes, id, from.value || null)
+    find('.tg-summary small').textContent = membership.get(id) ?? id
+    const heading = find('h3')
+    heading.textContent = p.label
+    heading.title = id
+    learn.disabled = plan.status === 'unsafe'
+    showPlan()
+    showRelations()
+    detail.scrollTop = 0
+    find('.tg-relations').scrollTop = 0
+    draw()
+    onSelect?.(id)
+  }
+
+  function showDetail(visible) {
+    detail.hidden = !visible
+    toggle.setAttribute('aria-expanded', String(visible))
+    toggle.textContent = visible ? '收起详情' : '展开详情'
+  }
+  toggle.onclick = () => showDetail(detail.hidden)
   learn.onclick = () => onLearn(selected, points.get(selected).label)
-  from.onchange = () => select(selected)
+  back.onclick = () => {
+    const previous = history.pop()
+    mode = previous.mode
+    from.value = previous.start
+    select(previous.id, false)
+    if (back.disabled) search.focus()
+  }
+  from.onchange = () => {
+    mode = 'target'
+    autoFit = true
+    select(selected)
+  }
+  for (const item of modes) item.onclick = () => {
+    mode = item.dataset.mode
+    autoFit = true
+    draw()
+  }
   let matches = [], next = 0
-  search.oninput = () => {
+  function highlight() {
     const query = search.value.trim().toLowerCase()
     matches = []
-    next = 0
     for (const p of points.values()) {
-      const match = (p.id + ' ' + p.label).toLowerCase().includes(query)
-      p.element.classList.toggle('tg-dim', !match)
-      if (match) matches.push(p.id)
+      if ((p.id + ' ' + p.label).toLowerCase().includes(query)) matches.push(p.id)
     }
-    find('span').textContent = query ? matches.length + ' 个匹配' : points.size + ' 个知识点 · ' + edges.length + ' 条关系'
+    for (const g of canvas.querySelectorAll('g')) {
+      g.classList.toggle('tg-dim', !matches.includes(g.dataset.id) && g.dataset.id !== selected)
+    }
+    find('.tg-tools span').textContent = query ? matches.length + ' 个匹配'
+      : points.size + ' 个知识点 · ' + edges.length + ' 条关系'
+  }
+  search.oninput = () => {
+    next = 0
+    highlight()
   }
   search.onkeydown = event => {
-    if (event.key === 'Enter' && matches.length) {
+    if (event.key === 'Enter' && !event.isComposing && matches.length) {
       event.preventDefault()
       select(matches[next++ % matches.length])
     }
   }
-  search.oninput()
-  // Preserve readable labels on phones and long chains. The field scrolls.
-  fit()
-  select(goal)
-  return () => observer.disconnect()
+  select(points.has(initialGoal) ? initialGoal : graph.goal)
+  const observer = new ResizeObserver(() => {
+    if (field.clientWidth) autoFit ? fit() : center()
+  })
+  observer.observe(field)
+  const cleanup = () => observer.disconnect()
+  cleanup.select = id => {
+    if (!points.has(id)) return
+    rememberGoal(id)
+    showDetail(true)
+    from.value = search.value = ''
+    next = 0
+    mode = 'local'
+    autoFit = true
+    select(id, false)
+  }
+  return cleanup
 }

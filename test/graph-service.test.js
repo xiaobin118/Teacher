@@ -41,6 +41,41 @@ test('graph revision distinguishes absent data, a custom graph, and an explicitl
   assert.deepEqual(read(), { revision: 2, nodes: [] })
 })
 
+test('graph focus reads only the saved graph and returns related IDs without labels', () => {
+  const args = { goalId: 'ml.gd', startId: 'math.grad' }
+  const focus = record => runGraph({ readResource(key) {
+    assert.equal(key, 'graph')
+    return record
+  } }, 'graph_focus', args)
+  const empty = {
+    revision: 0, goalId: args.goalId, status: 'unknown', path: [], order: [], blocked: [],
+    foundation: [], additional: [], parents: [], children: [],
+  }
+  assert.deepEqual(focus(null), empty)
+  assert.deepEqual(focus({ revision: 2, value: { nodes: [] } }), { ...empty, revision: 2 })
+  const saved = [
+    { ...nodes[0], prerequisites: ['slope'] }, { id: 'slope' },
+    { id: 'ml.gd', prerequisites: ['math.grad', 'rate'] }, { id: 'rate' },
+    { id: 'train', prerequisites: ['ml.gd'] }, { id: 'unrelated', label: 'private' },
+  ]
+  assert.deepEqual(focus({ revision: 3, value: { nodes: saved } }), {
+    revision: 3, goalId: args.goalId, status: 'ok', path: ['math.grad', 'ml.gd'], blocked: [],
+    order: ['slope', 'math.grad', 'rate', 'ml.gd'], foundation: ['slope'], additional: ['rate'],
+    parents: ['math.grad', 'rate'], children: ['train'],
+  })
+  assert.deepEqual(focus({ revision: 4, value: { nodes: saved.slice(0, 3) } }), {
+    ...empty, revision: 4, status: 'unsafe', blocked: ['rate'], parents: ['math.grad', 'rate'],
+  })
+})
+
+test('graph focus rejects malformed IDs and caller-supplied graph data before reading storage', () => {
+  const store = { readResource() { assert.fail('unexpected read') } }
+  for (const args of [{}, { goalId: '../x' }, { goalId: 'x', startId: '' }, { goalId: 'x', nodes },
+    { goalId: 'x', revision: 2 }, { goalId: 'x', startId: null }]) {
+    assert.throws(() => runGraph(store, 'graph_focus', args), { code: 'invalid' })
+  }
+})
+
 test('malformed graph input never mutates a saved graph', () => {
   const { read, save } = fixture()
   save(0, nodes)
@@ -61,6 +96,7 @@ test('reject invalid or unavailable graph storage without overwriting it', () =>
   for (const record of [{ revision: 0, value: { nodes } }, { revision: 2, value: { nodes: [{ id: '!' }] } }]) {
     const store = { readResource: () => record, writeResource: () => assert.fail('invalid data overwritten') }
     assert.throws(() => runGraph(store, 'graph_get', {}), { code: 'corrupt' })
+    assert.throws(() => runGraph(store, 'graph_focus', { goalId: 'x' }), { code: 'corrupt' })
     assert.throws(() => runGraph(store, 'graph_save', { revision: 2, nodes }), { code: 'corrupt' })
   }
 })

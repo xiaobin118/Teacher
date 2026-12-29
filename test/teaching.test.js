@@ -17,6 +17,29 @@ const input = { courseId, goal: 'TLB', topics: ['tlb'] }
 const identity = ({ sessionId, revision, evidence }) => ({ courseId, sessionId, revision, evidence })
 const note = { message: 'Think about the page table.', question: 'Where is the mapping?' }
 
+test('a missed composite topic suggests a comparison, independent of prerequisite order', async t => {
+  const run = fixture(t)()
+  await run('start', input)
+  await run('quiz_save', { courseId, quizId: 'branches', title: 'Mapping', questions: [
+    { type: 'single', prompt: 'Which?', options: ['A', 'B'], correct: [1], explanation: 'why', knowledgeId: 'tlb' },
+  ] })
+  const { revision } = await run('quiz_open', { quizId: 'branches' })
+  await run('quiz_submit', { quizId: 'branches', revision, answers: [[0]] })
+  const parents = ['paging', 'cache', 'address', 'bits', 'lookup', 'table']
+  for (const version of [0, 1]) {
+    const prerequisites = version ? parents.toSorted() : parents
+    await run('graph_save', { revision: version, nodes: [
+      { id: 'tlb', prerequisites }, ...parents.map(id => ({ id })),
+    ] })
+    const { suggestion, related } = await run('context', { courseId })
+    assert.deepEqual(suggestion, { action: 'quiz', reason: 'branches', goalId: 'tlb' })
+    assert.deepEqual(related[0].prerequisites, parents.toSorted().slice(0, 5))
+    assert.equal(related[0].totalPrerequisites, 6)
+  }
+  await run('signal', { ...identity(await run('context', { courseId })), request: 'hint' })
+  assert.deepEqual((await run('context', { courseId })).suggestion, { action: 'hint', reason: 'requested' })
+})
+
 test('learner requests and teaching cards alternate across clients and never advance the tutorial', async t => {
   const start = fixture(t), a = start(), b = start()
   const lesson = await a('start', input)

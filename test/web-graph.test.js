@@ -1,6 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { graphLayout } from '../web/graph.js'
+import { edgePath, graphLayout } from '../web/graph.js'
+
+test('reciprocal local arrows reach the opposite card rather than looping back to their source', () => {
+  const x = { x: 294, y: 63 }, y = { x: 98, y: 63 }
+  function endpoints(start, end) {
+    const curve = edgePath(start, end).split(' m')[0]
+    const coords = curve.match(/-?[\d.]+/g).map(Number)
+    return [coords.slice(0, 2), coords.slice(-2)]
+  }
+  const [origin, tip] = endpoints(x, y)
+  assert.equal(origin[0], x.x - 77)
+  assert.equal(tip[0], y.x + 78)
+  const [forwardOrigin, forwardTip] = endpoints(y, x)
+  assert.equal(forwardTip[0], x.x - 78)
+  assert.notEqual(tip[1], forwardOrigin[1])
+  assert.notEqual(origin[1], forwardTip[1])
+  const [, verticalTip] = endpoints(x, { x: x.x, y: 161 })
+  assert.equal(verticalTip[0], x.x + 77)
+  assert.ok(Math.abs(verticalTip[1] - 161) < 33)
+})
 
 test('prerequisites point forward across courses and declarations merge without mutating input', () => {
   const nodes = [

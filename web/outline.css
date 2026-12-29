@@ -1,0 +1,29 @@
+#map-navigation, #outline header, #outline nav, #outline-sections h3 {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+}
+#map-navigation { margin-bottom:12px }
+#outline-open { color:#214f9d; background:#eef4ff; padding:8px 14px; border-radius:9px; font-weight:620 }
+#outline-open span { margin-left:10px }
+#outline-open:hover { background:#e1ecff }
+#outline-crumb { color:#465068; font-size:14px }
+#graph-personal { margin-left:auto }
+#outline { width:min(980px,94vw); max-height:90dvh }
+#outline header { justify-content:space-between }
+#outline p { color:var(--muted); margin:6px 0 18px; font-size:13px }
+#outline nav { gap:5px; padding:4px 0 16px }
+#outline nav button { padding:7px 10px; border-radius:8px; font-weight:540 }
+#outline nav button:hover { background:var(--base) }
+#outline nav button[aria-pressed=true] { background:#23385c; color:white }
+#outline-sections { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr)); gap:12px; overflow:auto; padding:4px; max-height:55dvh }
+#outline-sections section { background:#fafbfd; border-radius:12px; padding:14px; border:1px solid #e6eaf1 }
+#outline-sections h3 { font-size:15px; margin:0 0 8px; gap:8px }
+#outline-sections span { font:600 12px ui-monospace,monospace; color:#4464a0 }
+#outline-sections button { width:100%; color:#47566e; text-align:left; padding:6px 8px; border-radius:6px }
+#outline-sections button:is(:hover,[aria-current]) { color:#204f9c; background:#e7efff }
+@media(max-width:650px) {
+  #outline-sections { max-height:none }
+  #outline-sections button { padding:10px }
+  #outline header { position:sticky; top:-16px; background:white; padding:8px 0; z-index:1 }
+  #map-navigation { gap:8px }
+  #outline-crumb { order:2; width:100% }
+}

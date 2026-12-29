@@ -11,7 +11,7 @@
 安装依赖后，在 Codex 桌面端说「调用 teacher_workspace，在本机内置浏览器打开学习工作台」。旧会话若看不到 teacher_context，重载 MCP 服务或新建会话。也可以从终端独立运行 `npm run workspace`，在本机浏览器打开输出的完整链接。
 
 - **工作台** 与对话共用同一份课程文件。可以按目标或 ID 搜索、按状态筛选，或直接接着上次学习。卡片上的四段标记表示已访问的教学环节，不代表成绩或掌握程度。跨客户端更新后点击刷新，核对当前步骤再继续。
-- **[知识图谱](docs/graph.md)** 支持搜索、缩放、查看先修路径和从节点开课。通过表单或 JSON 编辑，保存后所有同目录客户端共享。未保存过图谱时显示跨课程示例。
+- **[知识图谱](docs/graph.md)** 从「课程地图」浏览七门示例课，按单元选定目标。并排核对最短路径、其他先修和完整学习顺序。个人图谱通过表单或 JSON 编辑，同目录客户端共享，示例始终分开。
 - **实验室** 让学生先预测，再逐步观察、回放和尝试迁移问题。任何学科均可用 [实验 JSON](docs/experiments.md) 描述数值变化或离散状态。
 
 - **[Quiz 练习](docs/quiz.md)** 支持按课出题、单多选、交卷解析和重练错题。点「返回课程」查看复习建议。
@@ -77,6 +77,7 @@ $s.prompt
 | --- | --- | --- |
 | `teacher_context` / `teacher_teach` | context / teach | 读取本课证据和请求，再用原版本写回教学卡片 |
 | `teacher_graph_get` / `teacher_graph_save` | graph_get / graph_save | 读取和按版本保存全局图谱 |
+| `teacher_graph_focus` | graph_focus | 只读查询个人图谱中一个目标的上下游与先修分支，传 goalId 和可选 startId |
 | `teacher_experiment_save` / `teacher_experiment_list` / `teacher_experiment_open` | 对应的 experiment_* 命令 | 设计、保存、查找或查看实验 |
 | `teacher_quiz_save` / `teacher_quiz_list` | quiz_save / quiz_list | 生成题集、查看进度 |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |

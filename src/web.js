@@ -5,7 +5,7 @@ import { parseJson } from './parse-json.js'
 import { publicError } from './service.js'
 
 const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
-  '/quiz.js', '/quiz.css', '/coach.js', '/coach.css',
+  '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
 assets.set('/', assets.get('/index.html'))

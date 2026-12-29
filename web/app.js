@@ -128,14 +128,17 @@ function navigate(page) {
   }
 }
 
-function start(topic, label) {
+function start(topic, label, reference = false) {
   if (pending) return
   const form = byId('course-form')
   form.reset()
+  const warning = byId('topic-warning')
+  warning.hidden = !reference
+  warning.textContent = reference ? '示例 ID 为 ' + topic + '。默认不关联个人图谱。确认含义一致后，可在下方填写对应的个人知识点 ID。' : ''
   message('', form.querySelector('[role=alert]'))
   if (topic) {
     form.elements.goal.value = '理解' + (label || topic).slice(0, 238)
-    form.elements.topics.value = topic
+    form.elements.topics.value = reference ? '' : topic
     form.elements.courseId.value = topic.replaceAll('.', '-').slice(0, 64)
   }
   byId('start').showModal()

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { planPath } from './core/path.js'
+import { projectGraph } from './core/projection.js'
 
 const strict = fields => z.strictObject(fields, { error: 'invalid' })
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/)
@@ -21,6 +22,7 @@ const nodes = z.array(strict({
 
 export const graphCommands = {
   graph_get: strict({}),
+  graph_focus: strict({ goalId: id, startId: id.optional() }),
   graph_save: strict({ revision: z.number().int().nonnegative(), nodes }),
 }
 
@@ -42,6 +44,10 @@ export function runGraph(store, command, args) {
   const saved = store.readResource('graph')
   const current = saved === null ? { revision: 0, nodes: [] } : decode(saved)
   if (command === 'graph_get') return current
+  if (command === 'graph_focus') {
+    const { goalId, startId } = parsed.data
+    return { revision: current.revision, goalId, ...projectGraph(current.nodes, goalId, startId) }
+  }
   if (!store.writeResource) fail('unsupported')
   if (parsed.data.revision !== current.revision) fail('conflict')
   return decode(store.writeResource('graph', parsed.data.revision, { nodes: parsed.data.nodes }))

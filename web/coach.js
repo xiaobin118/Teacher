@@ -1,5 +1,6 @@
 const intents = { hint: '给我提示', example: '换个例子', quiz: '出一组题', experiment: '设计实验', transfer: '换个情境' }
 const reasons = {
+  branches: '这道题涉及多条先修分支。先分别测试，看看卡在哪里。',
   missed: '根据未通过的题目，建议回到关键环节。',
   transfer: '换个场景，检查能否独立运用。',
   unfinished: '可以接着完成上次实验。',
@@ -61,7 +62,8 @@ export function mountCoach(root, { request, course, navigate, onLearn, labels })
       const row = el('div', '', 'coach-row advice')
       row.append(el('span', reasons[reason]))
       const label = knowledgeId ? '回顾 ' + knowledgeId : labels[next] ?? (next === 'experiment' ? '打开实验' : '去练习')
-      row.append(action(label, () => {
+      if (reason === 'branches') row.append(action('请求辨析题', () => signal('quiz')))
+      else row.append(action(label, () => {
         if (next === 'quiz' || next === 'experiment') navigate(next === 'quiz' ? 'quiz' : 'lab')
         else {
           const control = root.parentElement.querySelector('[data-action="' + next + '"]')
@@ -91,10 +93,12 @@ export function mountCoach(root, { request, course, navigate, onLearn, labels })
     if (data.request) {
       const prompt = '请调用 teacher_context 读取课程 ' + courseId + ' 的当前请求（' + intents[data.request] +
         '），按请求生成内容并用对应工具保存，再读一次 teacher_context，用新版本调用 teacher_teach 把简短指导和一个问题发回课程。'
+      const guidance = data.request === 'quiz' && quiz?.weakTopics?.length
+        ? ' 对有多条先修的错题，调用 teacher_graph_focus 核对依赖，按分支分别出辨析题并标记知识点，避免预判错因。' : ''
       handoff.replaceChildren(el('small', '请求已存在本机。把下面这段话发给已连接 Teacher 的 AI 助手，回复会显示在这里。'),
-        el('div', prompt), action('复制给助手', async () => {
+        el('div', prompt + guidance), action('复制给助手', async () => {
           try {
-            await navigator.clipboard.writeText(prompt)
+            await navigator.clipboard.writeText(prompt + guidance)
             status.textContent = '已复制'
           } catch { status.textContent = '请手动复制上方文字。' }
         }))

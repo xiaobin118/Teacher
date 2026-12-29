@@ -30,9 +30,13 @@ function suggest(lesson, quiz, experiment, nodes, pending) {
   if (pending) return { action: pending, reason: 'requested' }
   if (quiz?.weakTopics.length) {
     for (const topic of quiz.weakTopics) {
-      const parent = nodes.find(n => n.id === topic)?.prerequisites?.find(id => !lesson.topics.includes(id))
-      if (parent && available('prerequisite') && planPath(nodes, topic).status === 'ok') {
-        return { action: 'prerequisite', knowledgeId: parent, reason: 'missed' }
+      const parents = new Set(nodes.find(n => n.id === topic)?.prerequisites)
+      if (!parents.size || planPath(nodes, topic).status !== 'ok') continue
+      // A composite miss cannot identify the branch that needs attention.
+      if (parents.size > 1) return { action: 'quiz', reason: 'branches', goalId: topic }
+      const [knowledgeId] = parents
+      if (available('prerequisite') && !lesson.topics.includes(knowledgeId)) {
+        return { action: 'prerequisite', knowledgeId, reason: 'missed' }
       }
     }
     return { action: lesson.step === 'example' ? 'quiz' : 'example', reason: 'missed' }
@@ -80,9 +84,10 @@ export function runTeaching(store, name, args, lesson) {
   const request = current && count(current.request) <= current.baseline ? current.request : null
   const previousQuestion = lesson.step === 'respond' && prior?.revision === revision - 1 ? prior.card?.question : null
   const topics = new Set([...lesson.topics, ...(quiz?.weakTopics ?? [])])
-  const related = nodes.filter(n => topics.has(n.id)).map(n => ({
-    id: n.id, prerequisites: (n.prerequisites ?? []).slice(0, 5), status: planPath(nodes, n.id).status,
-  }))
+  const related = nodes.filter(n => topics.has(n.id)).map(n => {
+    const ids = [...new Set(n.prerequisites)].sort()
+    return { id: n.id, prerequisites: ids.slice(0, 5), totalPrerequisites: ids.length, status: planPath(nodes, n.id).status }
+  })
   return { ...lesson, ...(previousQuestion ? { previousQuestion } : {}), evidence: token, quiz, experiment, related, request, card: current?.card ?? null,
     suggestion: suggest(lesson, quiz, experiment, nodes, request) }
 }

@@ -16,7 +16,8 @@ test('workspace serves only approved assets and authenticated same-origin comman
   const post = (cmd, override = {}, body = '{}') => fetch(origin + '/api/' + cmd,
     { method: 'POST', headers: { ...headers, ...override }, body })
   for (const name of ['/', '/index.html', '/app.js', '/style.css', '/graph.css', '/graph.js',
-    '/coach.js', '/coach.css', '/quiz.js', '/quiz.css', '/graph-library.js', '/experiment.css', '/experiment.js', '/src/core/path.js', '/src/core/validation.js', '/src/parse-json.js']) {
+    '/coach.js', '/coach.css', '/quiz.js', '/quiz.css', '/graph-library.js', '/experiment.css', '/experiment.js',
+    '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js', '/src/core/path.js', '/src/core/validation.js', '/src/parse-json.js']) {
     const res = await fetch(origin + name)
     assert.equal(res.status, 200, name)
     assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/)

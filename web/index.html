@@ -6,6 +6,7 @@
   <title>Teacher · 学习工作台</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./graph.css">
+  <link rel="stylesheet" href="./outline.css">
   <link rel="stylesheet" href="./experiment.css">
   <link rel="stylesheet" href="./coach.css">
   <link rel="stylesheet" href="./quiz.css">
@@ -92,6 +93,11 @@
       <div id="courses" aria-live="polite">正在读取本机课程…</div>
     </section>
     <section id="map" hidden>
+      <div id="map-navigation">
+        <button id="outline-open" aria-haspopup="dialog" disabled>课程地图 <span>⌄</span></button>
+        <span id="outline-crumb" aria-live="polite"></span>
+        <button id="graph-personal" class="plain" hidden>返回我的图谱</button>
+      </div>
       <div class="desk-row"><span id="source">跨课程示例</span><button id="edit" class="plain">编辑图谱数据</button></div>
       <div id="graph-root"></div>
     </section>
@@ -100,9 +106,16 @@
     <section id="lesson" hidden></section>
     </div>
   </main>
+  <dialog id="outline" class="desk-dialog" aria-labelledby="outline-heading">
+    <header><h2 id="outline-heading">课程地图</h2><form method="dialog"><button class="plain">关闭</button></form></header>
+    <p>选择知识点查看跨课先修。示例仅供浏览，不会写入个人图谱。</p>
+    <nav aria-label="示例课程"></nav>
+    <div id="outline-sections"></div>
+  </dialog>
   <dialog id="start" class="desk-dialog">
     <form id="course-form">
       <h2>新建课程</h2>
+      <small id="topic-warning" hidden></small>
       <label>想弄懂的问题<textarea name="goal" rows="3" maxlength="240" required autofocus placeholder="例如，缓存命中和缺页有什么区别？"></textarea></label>
       <label>课程 ID<input name="courseId" required maxlength="64" pattern="[a-z0-9][a-z0-9_\-]{0,63}" title="小写字母或数字开头，可含下划线或连字符" placeholder="例如 os-01"></label>
       <label>知识点 ID（选填，最多 3 个，用逗号分隔）<input name="topics" placeholder="例如 os.tlb"></label>
@@ -118,7 +131,7 @@
         <textarea name="nodes" rows="12" spellcheck="false" required></textarea>
       </label>
       <p role="alert" hidden></p>
-      <footer><button type="button" class="plain" id="sample">载入示例</button><button type="button" class="plain" data-close>取消</button><button class="cta">保存图谱</button></footer>
+      <footer><button type="button" class="plain" id="sample">载入 11 点小样</button><button type="button" class="plain" data-close>取消</button><button class="cta">保存图谱</button></footer>
     </form>
   </dialog>
 </body>

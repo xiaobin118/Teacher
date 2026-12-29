@@ -1,4 +1,6 @@
 import { mountGraph } from './graph.js'
+import { catalog } from './catalog.js'
+import { initOutline } from './outline.js'
 import { parseJson } from '../src/parse-json.js'
 import { planPath } from '../src/core/path.js'
 
@@ -121,17 +123,44 @@ export function initGraph({ request, onLearn, example }) {
   let current, release, base, version, saving = false, ticket = 0
   edit.disabled = true
   source.setAttribute('aria-live', 'polite')
+  const personal = byId('graph-personal')
+  const root = byId('graph-root')
+  let browsing = false
+  const breadcrumb = initOutline(catalog, id => {
+    if (browsing) release.select(id)
+    else mount(true, id)
+    root.querySelector('.tg-field').focus()
+  })
+  personal.onclick = () => {
+    mount(false)
+    byId('outline-open').focus()
+  }
+
+  function describe() {
+    const { revision, nodes } = current
+    source.textContent = browsing ? '示例课程 · 只读 · ' + catalog.nodes.length + ' 个知识点'
+      : '自定义图谱 · 版本 ' + revision + ' · ' + nodes.length + ' 个节点'
+    personal.hidden = !browsing || !revision
+    edit.hidden = browsing && !!revision
+    edit.textContent = revision ? '编辑图谱数据' : '新建个人图谱'
+    edit.disabled = false
+  }
+
+  function mount(reference, initialGoal = 'os.tlb') {
+    release?.()
+    browsing = reference
+    describe()
+    if (!reference) breadcrumb(null)
+    release = mountGraph(root, reference ? {
+      nodes: catalog.nodes, catalog, initialGoal, onSelect: breadcrumb,
+      onLearn: (id, label) => onLearn(id, label, true),
+    } : { nodes: current.nodes, onLearn })
+  }
 
   function render(data) {
-    const { revision, nodes } = data
-    source.textContent = revision
-      ? '自定义图谱 · 版本 ' + revision + ' · ' + nodes.length + ' 个节点'
-      : '跨课程示例 · 尚未保存'
-    if (current?.revision === revision) return
-    release?.()
-    release = mountGraph(byId('graph-root'), { nodes: revision ? nodes : example, onLearn })
+    if (current?.revision === data.revision) return describe()
     current = data
-    edit.disabled = false
+    mount(!data.revision)
   }
 
   async function show() {

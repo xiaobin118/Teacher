@@ -37,8 +37,12 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const first = await connect()
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
-    ['context', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_get', 'graph_save',
+    ['context', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'list', 'open', 'path', 'quiz_list', 'quiz_save', 'start', 'step', 'teach', 'workspace'].map(t => 'teacher_' + t))
+  const focus = tools.find(tool => tool.name === 'teacher_graph_focus')
+  assert.deepEqual(focus.annotations, {
+    readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+  })
   assert.ok(!JSON.stringify(tools).includes(env.TEACHER_DATA_DIR))
   const path = await call(first, 'path', { nodes: [{ id: 'bits' }, { id: 'page', prerequisites: ['bits'] }],
     startId: 'bits', goalId: 'page' })
@@ -144,8 +148,13 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   const { client, tool, post } = await connect()
   const courseId = 'math'
   const { sessionId, revision } = await tool('start', { courseId, goal: '梯度下降', topics: ['gradient'] })
-  const nodes = [{ id: 'slope' }, { id: 'gradient', prerequisites: ['slope'] }]
+  const nodes = [{ id: 'slope', label: 'private label' }, { id: 'gradient', prerequisites: ['slope'] }]
   await tool('graph_save', { revision: 0, nodes })
+  const focus = {
+    revision: 1, goalId: 'gradient', status: 'ok', path: [], order: ['slope', 'gradient'], blocked: [],
+    parents: ['slope'], children: [], foundation: [], additional: [],
+  }
+  assert.deepEqual(cli(env, 'graph_focus', '{"goalId":"gradient"}'), { status: 0, result: focus })
   const state = await post('context', { courseId })
   await post('signal', { courseId, sessionId, revision, evidence: state.evidence, request: 'experiment' })
   assert.equal((await tool('context', { courseId })).request, 'experiment')
@@ -160,6 +169,8 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   ] })
   await client.close()
   const other = await connect()
+  assert.deepEqual(await other.tool('graph_focus', { goalId: 'gradient', startId: 'slope' }),
+    { ...focus, path: ['slope', 'gradient'] })
   assert.deepEqual((await other.post('graph_get', {})).nodes, nodes)
   assert.deepEqual((await other.post('experiment_open', { experimentId: saved.experimentId })).spec, spec)
   await other.post('experiment_observe', { experimentId: saved.experimentId, revision: 1, observed: 2, predicted: 1 })
