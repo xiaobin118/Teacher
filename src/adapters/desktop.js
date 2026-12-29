@@ -15,7 +15,9 @@ const MAX_EVENTS = 512
 const MAX_BYTES = 256 * 1024
 const RESOURCE_BYTES = 1024 * 1024
 // 128 decks × 4 KiB for 16 batches of per-question evidence and pending hints.
-const resourceLimit = key => RESOURCE_BYTES + (key === 'quizzes' ? 512 * 1024 : 0)
+const sessionFile = /^source-[a-f0-9]{64}$/
+const resourceLimit = key => sessionFile.test(key) ? 16 * RESOURCE_BYTES
+  : RESOURCE_BYTES + (key === 'quizzes' ? 512 * 1024 : 0)
 const resources = new Set(['graph', 'quizzes', 'experiments', 'coaching'])
 
 class StoreError extends Error {
@@ -122,7 +124,7 @@ function readRecord(directory, courseId) {
 }
 
 function resourcePath(root, key) {
-  if (!resources.has(key)) fail('invalid')
+  if (typeof key !== 'string' || (!resources.has(key) && !sessionFile.test(key))) fail('invalid')
   return join(root, '.teacher-' + key + '.v1')
 }
 

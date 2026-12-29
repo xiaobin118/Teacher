@@ -22,7 +22,8 @@ try {
   if (!command || command === '--help') {
     console.log('teacher ' + Object.keys(commands).join(' | ') + '   (one JSON object on stdin except list and dashboard)')
   } else {
-    const limit = ['material_apply', 'material_preview'].includes(command) ? 2 * 1024 * 1024
+    const limit = command === 'source_save' ? 16 * 1024 * 1024
+      : ['material_apply', 'material_preview'].includes(command) ? 2 * 1024 * 1024
       : ['path', 'graph_save', 'quiz_save', 'experiment_save'].includes(command) ? 1024 * 1024 : 65536
     const result = await localTeacher()(command, ['list', 'dashboard', 'review_queue'].includes(command) ? {} : await input(limit))
     console.log(JSON.stringify(result))
