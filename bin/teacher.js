@@ -20,9 +20,9 @@ async function input(limit) {
 try {
   const [, , command] = process.argv
   if (!command || command === '--help') {
-    console.log('teacher list | start | open | step | path | review | archive   (one JSON object on stdin except list)')
+    console.log('teacher list | dashboard | start | open | step | path | review | archive   (one JSON object on stdin except list and dashboard)')
   } else {
-    const result = await localTeacher()(command, command === 'list' ? {} : await input(command === 'path' ? 1024 * 1024 : 65536))
+    const result = await localTeacher()(command, ['list', 'dashboard'].includes(command) ? {} : await input(command === 'path' ? 1024 * 1024 : 65536))
     console.log(JSON.stringify(result))
   }
 } catch (error) {

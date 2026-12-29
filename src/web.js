@@ -8,7 +8,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
 assets.set('/', assets.get('/index.html'))
-const routes = new Map(['list', 'open', 'step', 'start'].map(name => ['/api/' + name, name]))
+const routes = new Map(['list', 'dashboard', 'open', 'step', 'start'].map(name => ['/api/' + name, name]))
 const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 async function input(req) {

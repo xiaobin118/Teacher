@@ -10,9 +10,9 @@
 
 安装依赖后，在 Codex 桌面端说「调用 teacher_workspace，在本机内置浏览器打开学习工作台」。旧会话若只看到五个工具，重载 MCP 服务或新建会话。也可以从终端独立运行 `npm run workspace`，在本机浏览器打开输出的完整链接。
 
-- **工作台** 与对话共用同一份课程文件。跨客户端更新后点击刷新，核对当前步骤再继续。
+- **工作台** 与对话共用同一份课程文件。可以按目标或 ID 搜索、按状态筛选，或直接接着上次学习。卡片上的四段标记表示已访问的教学环节，不代表成绩或掌握程度。跨客户端更新后点击刷新，核对当前步骤再继续。
 - **知识图谱** 支持搜索、缩放、查看先修路径和从节点开课。可在「编辑图谱数据」中粘贴自定义节点数组。默认显示跨课程示例。
-- **实验室** 让学生先预测，再逐步观察、回放和尝试迁移问题。任何学科均可用 [实验 JSON](docs/experiments.md) 描述单变量数值序列。
+- **实验室** 让学生先预测，再逐步观察、回放和尝试迁移问题。任何学科均可用 [实验 JSON](docs/experiments.md) 描述数值变化或离散状态。
 
 自定义图谱和实验仅保留在当前页面。工作台链接含临时访问凭据，不要分享。终端启动时用 Ctrl+C 停止，MCP 启动时随该服务进程退出。参见 [Mermaid 架构图与权限边界](docs/rfc-002.md)。
 
@@ -86,5 +86,7 @@ echo '{"nodes":[{"id":"csapp.address"},{"id":"os.paging","prerequisites":["csapp
 - [操作手册](docs/operations.md) 介绍复核、归档、故障恢复和隐私边界。
 - [RFC 001](docs/rfc-001.md) 与 [设计及验收计划](docs/superpowers/plans/2026-12-29-teacher.md) 说明为什么保留 CLI 并选用本地 MCP。
 - [DSH 依赖审计与接入](docs/dsh-audit.md) 和 [上游来源](docs/upstream.md) 对照已发布的 3.5.0。Quiz、材料授权、工作台、实验和原有浏览器记录继续由 DSH 管理。
+
+界面变更遵循 [交互设计与验收标准](docs/workspace-design.md)，使用已安装的 Chrome 或 Edge 执行 `npm run test:ui`。
 
 开发和回归请运行 `npm ci --ignore-scripts` 与 `npm test`。开发依赖固定 `dsh-quiz-tutorial@3.5.0`，供真实包的状态、双语教学、图谱和双向重放对照测试使用。CI 配置覆盖 Windows、Ubuntu 和 Node 22、24。

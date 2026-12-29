@@ -10,65 +10,81 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <aside class="rail">
-    <div class="brand">
-      <svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#acedd3" d="M1 4Q11 3 17 10V33Q10 27 1 28Z"/><path fill="#46c49e" d="M35 4Q25 3 19 10V33Q26 27 35 28Z"/><path fill="#fff" d="m18 1 4 4-4 4-4-4Z"/></svg>
-      Teacher
-    </div>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-map" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M10 8 6 15M14 8l4 7M8 18h8"/></symbol>
+    <symbol id="i-lab" viewBox="0 0 24 24"><path d="M8 3h8M9 3v7L3 19q-1 2 2 2h14q3 0 2-2l-6-9V3M7 14h10"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="i-local" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+  </svg>
+  <div id="shade" hidden></div>
+  <aside class="rail" id="sidebar" aria-label="侧栏">
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#19191d" rx="9"/><path fill="#fff" d="m5 8 10 3v14L5 21zm12 3 10-3v13l-10 4z"/><path d="M21 4v7m-3-3h6" stroke="#b4a6ff" stroke-width="2"/></svg>Teacher<button id="dismiss" aria-label="收起导航">×</button></div>
     <nav aria-label="学习空间">
-      <button data-page="home" aria-current="page"><svg class="ico" viewBox="0 0 24 24"><path d="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z"/></svg>工作台</button>
-      <button data-page="map"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><path d="M10 8 6 15M14 8l4 7M8 18h8"/></svg>知识图谱</button>
-      <button data-page="lab"><svg class="ico" viewBox="0 0 24 24"><path d="M8 3h8M9 3v7L3 19q-1 2 2 2h14q3 0 2-2l-6-9V3M7 14h10"/></svg>实验室</button>
+      <small>学习空间</small>
+      <button data-page="home" aria-current="page"><svg class="ico"><use href="#i-home"/></svg>工作台</button>
+      <button data-page="map"><svg class="ico"><use href="#i-map"/></svg>知识图谱</button>
+      <button data-page="lab"><svg class="ico"><use href="#i-lab"/></svg>实验室</button>
     </nav>
-    <small class="local-label"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>本机学习空间</small>
+    <div id="recent" hidden><small>最近学习</small><div></div></div>
+    <div class="local-label"><svg class="ico"><use href="#i-local"/></svg>本机学习空间</div>
+    <div id="resize" role="separator" tabindex="0" aria-label="侧栏宽度" aria-orientation="vertical" aria-valuemin="192" aria-valuemax="300" aria-valuenow="216"></div>
   </aside>
   <main class="desk">
     <header class="mast">
-      <h1 id="title">学习工作台</h1>
+      <button id="menu" aria-controls="sidebar" aria-label="切换导航"><svg class="ico"><use href="#i-panel"/></svg></button>
+      <span>Teacher</span><span aria-hidden="true">/</span><b id="crumb">工作台</b>
       <button id="new" class="cta"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>新建课程</button>
     </header>
+    <div class="content">
     <p id="error" role="alert" hidden></p>
+    <h1 id="title" tabindex="-1">学习工作台</h1>
     <section id="home">
-      <div class="lead">
-        <div class="lead-copy">
-          <small>TEACHER &nbsp; / &nbsp; STUDY SPACE</small>
-          <h2>今天，想弄懂什么？</h2>
-          <p>写下一个具体问题，从一次提问开始。</p>
-          <button class="cta" id="begin">开始学习 <span aria-hidden="true">→</span></button>
+      <div class="features">
+        <article class="lead">
+          <div class="lead-copy">
+            <small id="kicker">开始学习</small>
+            <h2 id="headline">今天，想弄懂什么？</h2>
+            <p id="subtitle">从一个问题出发，用自己的话讲清楚。</p>
+            <button class="cta" id="begin"><span>开设第一门课</span><svg class="ico"><use href="#i-arrow"/></svg></button>
+          </div>
+          <svg class="art" viewBox="0 0 280 228" aria-hidden="true">
+            <defs>
+              <linearGradient id="cover" x2="1" y2=".78"><stop stop-color="#b5afff"/><stop offset=".6" stop-color="#9282fa"/><stop offset="1" stop-color="#6552d6"/></linearGradient>
+              <linearGradient id="paper"><stop stop-color="#dcd6ff"/><stop offset=".52" stop-color="#fff"/><stop offset="1" stop-color="#dbd4ff"/></linearGradient>
+              <g id="sheet" stroke-linejoin="round">
+                <path d="m46 122 107-51 93 45v25l-109 55-91-47Z" fill="#332870"/>
+                <path d="m46 125 91 44 105-49v18l-105 53-91-44Z" fill="url(#paper)"/>
+                <path d="m46 125 91 44v22l-91-44Z" fill="#483897"/>
+                <path d="m46 122 106-52 94 46-109 55-91-45Z" fill="#6557ca"/>
+              </g>
+            </defs>
+            <g fill="none" stroke="#a499eb" stroke-dasharray="3 5" opacity=".72"><path d="m1 163 204-102 90 46M27 97l243 120M13 182l96 47 179-91"/><ellipse cx="147" cy="126" rx="133" ry="74" transform="rotate(-25 147 126)"/></g>
+            <path d="m36 155 103 54 130-64-115-37Z" fill="#d4cffa"/>
+            <use href="#sheet"/>
+            <g transform="translate(-13 -38)"><use href="#sheet"/><path d="m46 122 106-52 94 46-109 55-91-45Z" fill="url(#cover)"/>
+              <path d="m59 116 92 48" stroke="#d0cbff" fill="none"/>
+              <path d="m104 114 47-23 28 14-47 23Z" fill="#fff" opacity=".9"/>
+              <path d="m118 112 33-16m-25 20 22-11" stroke="#aba2e7" stroke-width="2"/>
+              <path d="m181 155 22-11v30l-11-3-11 14Z" fill="#ff9d52"/>
+            </g>
+            <path d="M205 16q2 19 20 21-18 2-20 22-3-20-20-22 17-2 20-21" fill="#7160dc"/>
+            <path d="M46 43q2 12 13 14-11 2-13 14-2-12-14-14 12-2 14-14" fill="#fc9947"/>
+            <circle cx="246" cy="69" r="4" fill="#b6acff"/>
+          </svg>
+        </article>
+        <div class="shortcuts">
+          <button data-page="map"><svg class="ico"><use href="#i-map"/></svg><span><strong>知识图谱</strong><small>沿着先修关系探索课程</small></span><svg class="ico"><use href="#i-arrow"/></svg></button>
+          <button data-page="lab"><svg class="ico"><use href="#i-lab"/></svg><span><strong>实验室</strong><small>先预测，再观察变化</small></span><svg class="ico"><use href="#i-arrow"/></svg></button>
         </div>
-        <svg class="books" viewBox="0 0 350 242" aria-hidden="true">
-          <defs>
-            <linearGradient id="cover"><stop stop-color="#126b59"/><stop offset="1" stop-color="#34af85"/></linearGradient>
-            <pattern id="paper" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h4" stroke="#b3cabc"/></pattern>
-          </defs>
-          <g fill="none" stroke="#81bba9" stroke-dasharray="4 4"><path d="m10 124 173 85L341 125M44 179l206-104M195 19v196M90 14v158"/><circle cx="195" cy="117" r="101"/></g>
-          <g transform="matrix(1 .48 -1 .48 187 77)">
-            <rect x="19" y="-8" height="123" width="142" rx="8" fill="#194136" opacity=".1"/>
-            <rect height="123" width="142" rx="8" fill="#155246"/>
-          </g>
-          <path d="m66 133 4-24 139 65v26Z" fill="#0d5041"/>
-          <path d="m209 174 116-55v16q0 8-9 13l-107 52Z" fill="#fff9eb"/>
-          <path d="m209 174 116-55v16q0 8-9 13l-107 52Z" fill="url(#paper)"/>
-          <path d="m66 108 121-59 142 68-120 60Z" fill="url(#cover)"/>
-          <path d="m86 103 100-51 121 56v11l-100 49-121-56Z" fill="#e48850"/>
-          <path d="m207 151 96-45v13l-96 46Z" fill="#fffaed"/>
-          <path d="m86 99 100-51 121 56-100 50Z" fill="#ffbd75"/>
-          <g stroke="#287761" stroke-width="1.3" stroke-linejoin="round">
-            <path d="m41 72 80-37 78 18 52-16 79 36v10l-100 51-39-3-47 1L41 83Z" fill="#87ccb0"/>
-            <path d="m46 68 88-41 67 34 45-26 79 34v12l-100 48-32-4-45 3L46 81Z" fill="#f2ebd5"/>
-            <path d="M46 68Q90 43 141 20Q202 39 199 68Q209 39 253 25L325 69Q251 75 194 121Q132 78 46 68Z" fill="#fffdf3"/>
-            <path d="M199 68l-5 53" fill="none"/>
-            <path stroke="#a1bcb0" fill="none" d="M102 49q45 10 71 31M91 56q45 9 73 30M81 62q45 9 73 30M221 76q22-18 52-26M224 82q22-18 60-27M228 88q22-18 65-27"/>
-          </g>
-          <path fill="#e78545" d="m260 105-30 14v39l12-14 13 1Z"/>
-          <path fill="#168668" d="m69 8 5 18 17 6-17 5-5 17-5-17-17-5 17-6ZM288 156l3 10 10 3-10 3-3 11-4-11-10-3 10-3Z"/>
-        </svg>
       </div>
-      <div class="shortcuts">
-        <button data-page="map"><svg viewBox="0 0 66 52" aria-hidden="true"><path d="m9 33 21-22 21 29L59 8M9 33l42 7" fill="none" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="9" cy="33" r="7"/><circle cx="30" cy="11" r="9"/><circle cx="51" cy="40" r="7"/><circle cx="59" cy="8" r="5"/></g></svg><span><strong>探索知识图谱</strong><small>查看跨课程的先修关系</small></span>↗</button>
-        <button data-page="lab"><svg viewBox="0 0 66 52" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><ellipse cx="33" cy="26" rx="32" ry="12" transform="rotate(-36 33 26)"/><ellipse cx="33" cy="26" rx="32" ry="12" transform="rotate(36 33 26)"/></g><circle cx="33" cy="26" r="6" fill="currentColor"/></svg><span><strong>进入实验室</strong><small>先做预测，再逐步观察</small></span>↗</button>
+      <div class="desk-row library"><h2>我的课程 <small id="total"></small></h2>
+        <label class="search"><svg class="ico"><use href="#i-search"/></svg><input type="search" id="query" placeholder="搜索课程" aria-label="搜索课程"></label>
+        <button class="plain" id="refresh" aria-label="刷新课程" title="刷新课程"><svg class="ico" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6M20 10a8.2 8.2 0 0 0-15-3M4 14a8.2 8.2 0 0 0 15 3"/></svg></button>
       </div>
-      <div class="desk-row"><h2>我的课程</h2><button class="plain" id="refresh">刷新列表</button></div>
+      <div id="filters" role="group" aria-label="筛选课程"></div>
       <div id="courses" aria-live="polite">正在读取本机课程…</div>
     </section>
     <section id="map" hidden>
@@ -77,6 +93,7 @@
     </section>
     <section id="lab" hidden></section>
     <section id="lesson" hidden></section>
+    </div>
   </main>
   <dialog id="start" class="desk-dialog">
     <form id="course-form">

@@ -52,6 +52,15 @@ test('MCP clients and a local CLI share one course across process restarts', asy
     headers: { origin, 'Content-Type': 'application/json', 'X-Teacher': hash.slice(1) },
     body: JSON.stringify({ courseId }) })
   assert.deepEqual(await response.json(), start)
+  const dashboard = await fetch(origin + '/api/dashboard', { method: 'POST',
+    headers: { origin, 'Content-Type': 'application/json', 'X-Teacher': hash.slice(1) }, body: '{}' })
+  const [row] = await dashboard.json()
+  assert.deepEqual(row.visited, ['ask'])
+  assert.equal(row.goal, start.goal)
+  assert.equal(row.step, start.step)
+  assert.equal(typeof row.updatedAt, 'number')
+  assert.ok(!('sessionId' in row))
+  assert.deepEqual(await call(first, 'list', {}), [{ courseId, revision: 1, status: 'active' }])
   await first.close()
   await assert.rejects(fetch(origin, { signal: AbortSignal.timeout(2000) }))
   const second = await connect()

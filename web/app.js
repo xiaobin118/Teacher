@@ -83,6 +83,7 @@ async function task(name, data, show, form) {
 
 function select(page) {
   sequence++
+  if (compact.matches) toggleRail(false)
   message('')
   for (const id of Object.keys(pages)) byId(id).hidden = id !== page
   byId('title').textContent = pages[page]
@@ -90,13 +91,18 @@ function select(page) {
     if (item.dataset.page === (page === 'lesson' ? 'home' : page)) item.setAttribute('aria-current', 'page')
     else item.removeAttribute('aria-current')
   }
-  window.scrollTo(0, 0)
+  byId('crumb').textContent = page === 'home' ? '工作台' : pages[page]
+  if (page !== activePage) {
+    byId('title').focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }
+  activePage = page
 }
 
 function navigate(page) {
   if (pending) return
   select(page)
-  if (page === 'home') task('list', {}, showCourses)
+  if (page === 'home') task('dashboard', {}, showCourses)
   if (page === 'map' && !byId('graph-root').childElementCount) drawGraph()
   if (page === 'lab' && !byId('lab').childElementCount) mountExperiment(byId('lab'))
 }
@@ -114,31 +120,94 @@ function start(topic) {
   byId('start').showModal()
 }
 
+let releaseGraph
 function drawGraph() {
+  releaseGraph?.()
   byId('source').textContent = (nodes === example ? '跨课程示例' : '自定义图谱') + ' · ' + nodes.length + ' 个节点'
   byId('graph-root').replaceChildren()
-  mountGraph(byId('graph-root'), { nodes, onLearn: start })
+  releaseGraph = mountGraph(byId('graph-root'), { nodes, onLearn: start })
 }
 
 function openCourse(courseId) {
   task('open', { courseId }, showLesson)
 }
 
+const stages = ['ask', 'explain', 'verify', 'summarize']
+let library = [], filter = 'all'
+const search = byId('query')
+const recent = byId('recent')
+const begin = byId('begin')
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+
 function showCourses(courses) {
+  library = courses.sort((a, b) => b.updatedAt - a.updatedAt)
+  const ongoing = library.filter(c => ['active', 'paused'].includes(c.status))
+  const latest = ongoing[0]
+  byId('kicker').textContent = latest ? '最近学习' : '开启新课程'
+  byId('headline').textContent = latest?.goal ?? '今天，想弄懂什么？'
+  byId('subtitle').textContent = latest
+    ? [latest.courseId, statuses[latest.status], '上次停在「' + labels[latest.step] + '」'].join('  ·  ')
+    : '从一个问题出发，用自己的话讲清楚。'
+  begin.querySelector('span').textContent = latest ? '继续学习' : library.length ? '开始新课程' : '开设第一门课'
+  begin.onclick = () => latest ? openCourse(latest.courseId) : start()
+  recent.hidden = !ongoing.length
+  recent.querySelector('div').replaceChildren(...ongoing.slice(0, 5).map(c => {
+    const link = button(c.goal, () => openCourse(c.courseId), 'recent-link')
+    link.title = c.goal + ' · ' + c.courseId
+    return link
+  }))
+  byId('total').textContent = courses.length
+  renderLibrary()
+}
+
+function renderLibrary() {
   const list = byId('courses')
-  list.replaceChildren()
-  if (!courses.length) {
-    list.append(element('p', '还没有课程。新建课程后，你可以在这里接着上次的步骤学习。', 'empty'))
+  const filters = byId('filters')
+  if (!library.length) {
+    filters.hidden = true
+    const empty = element('div', '', 'empty')
+    empty.append(element('strong', '还没有课程'), element('p', '新建课程，或从知识图谱选择一个起点。'),
+      button('从图谱选课 →', () => navigate('map'), 'text-action'))
+    list.replaceChildren(empty)
     return
   }
-  for (const { courseId, revision, status } of courses) {
-    const active = ['paused', 'active'].includes(status)
-    const row = button('', () => openCourse(courseId), 'course-link')
-    row.append(element('strong', courseId), element('small', '版本 ' + revision),
-      element('span', statuses[status]), element('b', active ? '继续学习 →' : '查看 →'))
-    list.append(row)
+  const options = { all: '全部', ...statuses }
+  filters.hidden = false
+  const query = search.value.trim().toLowerCase()
+  const matching = library.filter(c => (c.goal + ' ' + c.courseId).toLowerCase().includes(query))
+  const rows = key => matching.filter(c => key === 'all' || c.status === key)
+  if (!filters.childElementCount) {
+    for (const key of Object.keys(options)) {
+      const tab = button(options[key], () => { filter = key; renderLibrary() }, 'tab')
+      tab.dataset.filter = key
+      filters.append(tab)
+    }
   }
+  for (const tab of filters.children) {
+    const key = tab.dataset.filter
+    tab.setAttribute('aria-pressed', String(filter === key))
+    tab.textContent = options[key] + '  ' + rows(key).length
+  }
+  list.replaceChildren()
+  for (const { courseId, goal, updatedAt, visited, step, status } of rows(filter)) {
+    const card = button('', () => openCourse(courseId), 'course-link')
+    const top = element('span', '', 'meta')
+    top.append(element('small', courseId), element('span', statuses[status], 'badge ' + status))
+    const meter = element('span', '', 'milestones')
+    meter.setAttribute('aria-label', '已访问 ' + visited.length + ' 个主要环节，共 4 个')
+    for (const stage of stages) {
+      const mark = element('span', labels[stage], visited.includes(stage) ? 'visited' : '')
+      mark.title = visited.includes(stage) ? '已访问' : '未访问'
+      meter.append(mark)
+    }
+    const foot = element('span', '', 'meta')
+    foot.append(element('small', dateFormat.format(updatedAt)), element('b', labels[step] + ' →'))
+    card.append(top, element('strong', goal), meter, foot)
+    list.append(card)
+  }
+  if (!list.childElementCount) list.append(element('p', '没有匹配的课程，试试其他关键词或筛选条件。', 'empty'))
 }
+search.oninput = renderLibrary
 
 function showLesson(s) {
   select('lesson')
@@ -147,6 +216,8 @@ function showLesson(s) {
   const top = element('div', '', 'desk-row')
   top.append(button('← 我的课程', () => navigate('home')), button('刷新课程', () => openCourse(courseId)))
   const card = element('article', '', 'lesson-card')
+  card.tabIndex = -1
+  card.setAttribute('aria-label', labels[s.step])
   card.append(element('small', [courseId, statuses[s.status], '版本 ' + revision, ...s.topics].join(' · ')),
     element('h2', s.goal))
   if (s.prompt) {
@@ -157,7 +228,7 @@ function showLesson(s) {
   if (s.review) card.append(element('small', '仅记录回答动作。可在本机 CLI 复核，或选择下一个学习步骤。'))
   if (s.actions.includes('respond')) card.append(element('small', '请先在对话中或独立作答。「我已回答」只记录动作，不保存答案或评分。'))
   const actions = element('div', '', 'lesson-actions')
-  for (const action of s.actions) {
+  function actionButton(action) {
     const control = button(labels[action], () => {
       if (['finish', 'cancel'].includes(action) && !confirm('确定要' + labels[action] + '吗？此操作不可撤回。')) return
       const args = { courseId, sessionId, revision, action }
@@ -167,11 +238,27 @@ function showLesson(s) {
       }
       task('step', args, showLesson)
     }, action === s.next ? 'cta' : 'plain')
-    if (action === s.next) actions.prepend(control)
-    else actions.append(control)
+    if (['cancel', 'finish'].includes(action)) control.classList.add('danger')
+    return control
   }
-  card.append(actions)
-  root.replaceChildren(top, card)
+  if (s.actions.includes(s.next)) actions.append(actionButton(s.next))
+  for (const [title, actionsInGroup] of [
+    ['探索', ['ask', 'explain', 'example', 'counterexample', 'hint', 'prerequisite']],
+    ['练习', ['respond', 'selfExplain', 'verify', 'summarize', 'skip']],
+    ['课程', ['pause', 'resume', 'finish', 'cancel']],
+  ]) {
+    const visible = actionsInGroup.filter(action => action !== s.next && s.actions.includes(action))
+    if (visible.length) actions.append(element('span', title, 'group-label'), ...visible.map(actionButton))
+  }
+  const controls = element('aside', '', 'controls')
+  controls.append(element('strong', '学习操作'), actions)
+  const layout = element('div', '', 'lesson-layout')
+  if (s.actions.length) layout.append(controls)
+  else layout.className = ''
+  layout.append(card)
+  root.replaceChildren(top, layout)
+  card.focus({ preventScroll: true })
+  if (card.getBoundingClientRect().top < 0) card.scrollIntoView({ block: 'start' })
 }
 
 for (const el of document.querySelectorAll('[data-page]')) el.onclick = () => navigate(el.dataset.page)
@@ -179,7 +266,7 @@ for (const el of document.querySelectorAll('[data-close]')) el.onclick = () => {
   if (!pending) el.closest('dialog').close()
 }
 byId('start').oncancel = event => { if (pending) event.preventDefault() }
-byId('new').onclick = byId('begin').onclick = () => start()
+byId('new').onclick = begin.onclick = () => start()
 byId('refresh').onclick = () => navigate('home')
 byId('course-form').onsubmit = event => {
   event.preventDefault()
@@ -215,4 +302,38 @@ editor.onsubmit = event => {
   drawGraph()
   byId('editor').close()
 }
+const compact = matchMedia('(max-width: 930px)')
+const rail = byId('sidebar'), menu = byId('menu'), grip = byId('resize')
+let activePage = 'home'
+function toggleRail(open) {
+  const modal = compact.matches && open
+  document.body.classList.toggle('rail-open', open)
+  rail.inert = !open
+  document.querySelector('main').inert = modal
+  byId('shade').hidden = !modal
+  menu.setAttribute('aria-expanded', String(open))
+  if (modal) byId('dismiss').focus()
+  else if (!open && rail.contains(document.activeElement)) menu.focus()
+}
+menu.onclick = () => toggleRail(rail.inert)
+byId('dismiss').onclick = byId('shade').onclick = () => { toggleRail(false); menu.focus() }
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !byId('shade').hidden) byId('dismiss').click()
+})
+function resizeRail(width) {
+  const value = Math.round(Math.max(192, Math.min(width, 300)))
+  document.body.style.setProperty('--rail', value + 'px')
+  grip.setAttribute('aria-valuenow', value)
+}
+grip.onpointerdown = e => grip.setPointerCapture(e.pointerId)
+grip.onpointermove = e => { if (grip.hasPointerCapture(e.pointerId)) resizeRail(e.clientX) }
+grip.ondblclick = () => resizeRail(216)
+grip.onkeydown = e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault()
+    resizeRail(Number(grip.getAttribute('aria-valuenow')) + (e.key === 'ArrowLeft' ? -8 : 8))
+  }
+}
+compact.onchange = () => toggleRail(!compact.matches)
+toggleRail(!compact.matches)
 navigate('home')

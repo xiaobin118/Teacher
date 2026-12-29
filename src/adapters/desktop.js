@@ -172,7 +172,7 @@ export function createDesktopStore(directory) {
     return guarded(() => directoryReady(root) ? readRecord(root, courseId) : null)
   }
 
-  function list() {
+  function list(detailed = false) {
     return guarded(() => {
       if (!directoryReady(root)) return []
       const result = []
@@ -180,7 +180,14 @@ export function createDesktopStore(directory) {
         const record = readRecord(root, courseId)
         if (!record) continue // An archive can race this read-only listing.
         const { revision, status } = record.session
-        result.push({ courseId, revision, status })
+        const row = { courseId, revision, status }
+        if (detailed) {
+          const { goal, updatedAt, currentStep, plannedObjectives } = record.session
+          const seen = new Set(record.events.map(e => e.payload.step))
+          Object.assign(row, { goal, updatedAt, step: currentStep,
+            visited: plannedObjectives.filter(step => seen.has(step)) })
+        }
+        result.push(row)
       }
       return result
     })
@@ -230,5 +237,5 @@ export function createDesktopStore(directory) {
     })
   }
 
-  return { read, commit, list, archive }
+  return { read, commit, list: () => list(), dashboard: () => list(true), archive }
 }

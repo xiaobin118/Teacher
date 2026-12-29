@@ -11,6 +11,7 @@ const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', '
 
 export const commands = {
   list: strict({}),
+  dashboard: strict({}),
   open: strict({ courseId, language }),
   start: strict({ courseId, goal: z.string().trim().min(1).max(240),
     topics: z.array(id).max(3).optional(), language }),
@@ -57,6 +58,10 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
       return store.archive(args.courseId, args.sessionId, args.revision)
     }
     if (command === 'list') return store.list()
+    if (command === 'dashboard') {
+      if (!store.dashboard) fail('unsupported')
+      return store.dashboard()
+    }
     if (command === 'path') return core.planPath(args.nodes, args.goalId, args.startId)
     const previous = (await store.read(args.courseId))?.session ?? null
     let transition

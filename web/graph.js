@@ -93,12 +93,13 @@ export function mountGraph(root, { nodes, onLearn }) {
       <input type="search" placeholder="搜索知识点，回车定位" aria-label="搜索知识点">
       <span aria-live="polite"></span>
       <div class="tg-zoom"></div>
+      <button type="button" class="toggle-info" aria-controls="node-detail" aria-expanded="true">收起详情</button>
     </div>
     <div class="tg-field" tabindex="0" aria-label="先修图谱，从左向右学习"></div>
-    <div class="tg-summary"><div><small></small><h3></h3></div>
+    <aside id="node-detail"><div class="tg-summary"><div><small></small><h3></h3></div>
       <button type="button">开始学习</button></div>
     <div class="tg-route"><label>路线起点 <select></select></label>
-      <div aria-live="polite"></div></div>`
+      <div aria-live="polite"></div></div></aside>`
   const find = selector => box.querySelector(selector)
   const field = find('.tg-field'), search = find('input'), from = find('select')
   const learn = find('.tg-summary button'), route = find('.tg-route div')
@@ -138,15 +139,23 @@ export function mountGraph(root, { nodes, onLearn }) {
     field.scrollLeft = p.x * scale - field.clientWidth / 2
     field.scrollTop = p.y * scale - field.clientHeight / 2
   }
-  function resize(value) {
+  let autoFit = true
+  function resize(value, automatic = false) {
+    autoFit = automatic
     scale = Math.max(.5, Math.min(2, value))
     canvas.setAttribute('width', width * scale)
     canvas.setAttribute('height', height * scale)
     reset.textContent = Math.round(scale * 100) + '%'
     center()
   }
-  const reset = button('100%', () => resize(1))
-  reset.title = '恢复原始大小'
+  function fit() {
+    // Show the complete graph when it fits at a legible scale.
+    const ratio = Math.min(field.clientWidth / width, field.clientHeight / height)
+    resize(ratio < .70 ? .9 : Math.min(1, ratio), true)
+  }
+  const reset = button('100%', fit)
+  reset.title = '自适应缩放'
+  reset.setAttribute('aria-label', reset.title)
   const out = button('−', () => resize(scale - .15)), plus = button('+', () => resize(scale + .15))
   out.setAttribute('aria-label', '缩小')
   plus.setAttribute('aria-label', '放大')
@@ -172,10 +181,25 @@ export function mountGraph(root, { nodes, onLearn }) {
     else if (!ids.length) route.textContent = '该起点无法到达目标，请更换起点。'
     else {
       route.append(from.value ? '最短路径' : '学习顺序')
-      for (const step of ids) route.append(button(points.get(step).label, () => select(step)))
+      for (const [index, step] of ids.entries()) {
+        const entry = button((index + 1) + '. ' + points.get(step).label, () => select(step))
+        entry.title = step
+        route.append(entry)
+      }
     }
     center()
   }
+  const detail = find('#node-detail'), toggle = find('.toggle-info')
+  toggle.onclick = () => {
+    detail.hidden = !detail.hidden
+    toggle.setAttribute('aria-expanded', String(!detail.hidden))
+    toggle.textContent = detail.hidden ? '展开详情' : '收起详情'
+  }
+  // Keep the active topic visible after changing panes or resizing the window.
+  const observer = new ResizeObserver(() => {
+    if (field.clientWidth) autoFit ? fit() : center()
+  })
+  observer.observe(field)
   learn.onclick = () => onLearn(selected)
   from.onchange = () => select(selected)
   let matches = [], next = 0
@@ -198,6 +222,7 @@ export function mountGraph(root, { nodes, onLearn }) {
   }
   search.oninput()
   // Preserve readable labels on phones and long chains. The field scrolls.
-  resize(Math.max(.8, Math.min(1, (field.clientWidth || width) / width)))
+  fit()
   select(goal)
+  return () => observer.disconnect()
 }
