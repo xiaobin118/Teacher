@@ -9,6 +9,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
+  '/campus.js', '/campus.css', '/reflection.js', '/reflection.css', '/unit-guide.js',
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
   '/debug.js', '/debug.css', '/src/core/debug.js',
@@ -21,7 +22,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
 assets.set('/', assets.get('/index.html'))
 addPdfAssets(assets)
 const routes = new Map([
-  'reasoning_list', 'reasoning_submit', 'reasoning_review',
+  'reasoning_topics', 'reasoning_list', 'reasoning_submit', 'reasoning_review',
   'learner_profile', 'curriculum_evaluation',
   'site_fetch', 'curriculum_suggest', 'curriculum_link', 'curriculum_map',
   'curriculum_preview', 'curriculum_apply', 'curriculum_open', 'curriculum_unit', 'curriculum_update',

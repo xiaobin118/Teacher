@@ -21,6 +21,10 @@ test('missed delayed checks and reviewed reasoning change the next teaching acti
   const success = new Map([['a', { independent: { total: 1, correct: 1 }, recentMiss: false }]])
   assert.equal(decide('a', graph, success, [{ topic: 'a', timestamp: 1 }], time).action, 'retention')
   assert.equal(decide('a', graph, success, [{ topic: 'a', timestamp: time }], time).action, 'transfer')
+  const branches = [{ id: 'a' }, { id: 'b', prerequisites: ['a', 'c'] }, { id: 'c' }]
+  assert.equal(decide('a', branches, success, [], time).action, 'near')
+  success.set('c', { independent: { correct: 1 }, recentMiss: true })
+  assert.equal(decide('a', branches, success, [], time).action, 'near')
   assert.equal(decide('a', [{ id: 'a', prerequisites: ['a'] }], counts, [], time).action, 'resolve')
 })
 test('progress cannot suppress a recent independent miss or fabricate success', () => {

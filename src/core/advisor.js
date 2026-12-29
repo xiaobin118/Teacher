@@ -42,6 +42,10 @@ export function decide(topic, nodes, counts, events, now, focus) {
   if (!evidence?.independent.correct) return choose('check', evidence?.assisted ? 'assisted' : 'unverified')
   const route = transferPlan(nodes, events, topic, now)
   if (route.ready) return choose('retention', 'due')
-  if (route.targets.length) return choose('transfer', 'application', route.targets[0].id)
+  const eligible = route.targets.find(target => target.other.every(id => {
+    const row = counts.get(id)
+    return row?.independent.correct && !row.recentMiss
+  }))
+  if (eligible) return choose('transfer', 'application', eligible.id)
   return choose('near', 'variation')
 }

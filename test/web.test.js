@@ -18,6 +18,7 @@ test('workspace serves only approved assets and authenticated same-origin comman
   for (const name of ['/', '/index.html', '/app.js', '/style.css', '/graph.css', '/graph.js',
     '/coach.js', '/coach.css', '/quiz.js', '/quiz.css', '/graph-library.js', '/experiment.css', '/experiment.js',
     '/src/core/experiment-trace.js',
+    '/campus.js', '/campus.css', '/reflection.js', '/reflection.css', '/unit-guide.js',
     '/recall.js', '/recall.css', '/transfer.js', '/review.js', '/review.css',
     '/materials.js', '/materials.css', '/pdf.js', '/pdfjs/pdf.mjs', '/pdfjs/pdf.worker.mjs',
     '/model.js', '/model.css', '/src/core/model.js',

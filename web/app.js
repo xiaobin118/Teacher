@@ -7,9 +7,11 @@ import { mountDebug } from './debug.js'
 import { mountOutcomes } from './outcomes.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
+import { mountCampus } from './campus.js'
+import { unitGuide } from './unit-guide.js'
 
 const byId = id => document.getElementById(id)
-const pages = { home: '学习工作台', map: '知识图谱', quiz: 'Quiz 练习', lab: '实验室',
+const pages = { home: '学习工作台', campus: '课程路线', map: '知识图谱', quiz: 'Quiz 练习', lab: '实验室',
   lesson: '课程学习', review: '复习计划', debug: '读码调试', outcomes: '学习成效' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
 const labels = {
@@ -139,6 +141,7 @@ function select(page) {
 function navigate(page) {
   if (pending) return
   select(page)
+  if (page === 'campus') openCampus(course)
   if (page === 'home') task('dashboard', {}, showCourses)
   if (page === 'map') graph.show()
   if (page === 'outcomes') releaseOutcomes = mountOutcomes(byId('outcomes'), { request })
@@ -288,6 +291,33 @@ function renderLibrary() {
 }
 search.oninput = renderLibrary
 
+function openCampus(session, initialUnit) {
+  const { courseId, sessionId } = session
+  const root = element('div')
+  const back = button('← 返回课堂', () => openCourse(courseId))
+  byId('campus').replaceChildren(back, root)
+  mountCampus({ root, call: request, courseId, sessionId, initialUnit, language: 'zh',
+    onStudy(unit) {
+      task('open', { courseId }, lesson => {
+        if (sessionId !== lesson.sessionId) return message(errors.conflict)
+        showLesson(lesson, { topic: unit.topic, label: unit.title, unit })
+      })
+    },
+    onSelect(unit, container, editLink) {
+      unitGuide(container, { request, courseId, sessionId, unit, editLink,
+        onMap(id) { select('map'); graph.show(id) },
+        onCourse(match) {
+          task('open', { courseId: match.courseId }, next => {
+            course = next
+            openCampus(next, match.unitId)
+            window.scrollTo(0, 0)
+          })
+        },
+      })
+    },
+  })
+}
+
 function showLesson(s, revisit) {
   select('lesson')
   course = s
@@ -295,12 +325,21 @@ function showLesson(s, revisit) {
   const root = byId('lesson')
   const top = element('div', '', 'desk-row')
   top.append(button('← 我的课程', () => navigate('home')), button('刷新课程', () => openCourse(courseId)))
+  const campus = button('课程路线与教材', () => navigate('campus'), 'cta')
+  campus.dataset.page = 'campus'
+  top.insertBefore(campus, top.lastChild)
   const card = element('article', '', 'lesson-card')
   card.tabIndex = -1
   card.setAttribute('aria-label', labels[s.step])
   card.append(element('small', [courseId, statuses[s.status], '版本 ' + revision, ...s.topics].join(' · ')),
     element('h2', s.goal))
-  if (revisit) {
+  if (revisit?.unit) {
+    const { unit } = revisit
+    const note = element('section', '', 'daily-revisit')
+    note.append(element('strong', unit.title), element('p', unit.objective),
+      button('知识点记录', () => memory(unit.topic, unit.title)), button('返回课程路线', () => navigate('campus')))
+    card.append(note)
+  } else if (revisit) {
     const { topic, label } = revisit
     const note = element('section', '', 'daily-revisit')
     note.append(element('strong', '今日回顾 · ' + label),

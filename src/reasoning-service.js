@@ -16,6 +16,7 @@ const diagnosis = { hypothesis: text(500), evidence: text(500), suggestion: text
 const decisions = { accept: 'accepted', reject: 'rejected', correct: 'corrected', delete: 'deleted' }
 
 export const reasoningCommands = {
+  reasoning_topics: z.strictObject({ courseId, sessionId }),
   reasoning_list: z.strictObject(target),
   reasoning_submit: z.strictObject({ ...version, ...answerFields, share: z.boolean() }),
   reasoning_review: z.strictObject({ ...version, id, action: z.enum(Object.keys(decisions)),
@@ -70,6 +71,7 @@ export function runReasoning(store, command, input, now = Date.now) {
   if (!parsed.success) fail('invalid')
   const args = parsed.data
   const { owner, name, revision, items } = snapshot(store, args)
+  if (command === 'reasoning_topics') return { topics: [...new Set(items.map(row => row.topic))] }
   const { topic } = args
   if (command === 'reasoning_list') return { revision, items: items.filter(row => row.topic === topic) }
 
