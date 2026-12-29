@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { parseJson } from '../src/parse-json.js'
 import { localTeacher } from '../src/local.js'
-import { publicError } from '../src/service.js'
+import { commands, publicError } from '../src/service.js'
 
 async function input(limit) {
   const chunks = []
@@ -20,9 +20,9 @@ async function input(limit) {
 try {
   const [, , command] = process.argv
   if (!command || command === '--help') {
-    console.log('teacher list | dashboard | start | open | step | path | review | archive   (one JSON object on stdin except list and dashboard)')
+    console.log('teacher ' + Object.keys(commands).join(' | ') + '   (one JSON object on stdin except list and dashboard)')
   } else {
-    const result = await localTeacher()(command, ['list', 'dashboard'].includes(command) ? {} : await input(command === 'path' ? 1024 * 1024 : 65536))
+    const result = await localTeacher()(command, ['list', 'dashboard'].includes(command) ? {} : await input(['path', 'graph_save', 'quiz_save', 'experiment_save'].includes(command) ? 1024 * 1024 : 65536))
     console.log(JSON.stringify(result))
   }
 } catch (error) {

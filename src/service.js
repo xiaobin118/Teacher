@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import { graphCommands, runGraph } from './graph-service.js'
+import { quizCommands, runQuiz } from './quiz-service.js'
+import { experimentCommands, runExperiment } from './experiment-service.js'
+import { teachingCommands, runTeaching } from './teaching.js'
 import * as core from './core/index.js'
 
 const strict = shape => z.strictObject(shape, { error: 'invalid' })
@@ -9,7 +13,14 @@ const version = { courseId, sessionId: id, revision: z.number().int().positive()
 const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', 'hint',
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
 
+const resources = [
+  [graphCommands, runGraph],
+  [quizCommands, runQuiz],
+  [experimentCommands, runExperiment],
+]
+
 export const commands = {
+  ...graphCommands, ...experimentCommands, ...quizCommands, ...teachingCommands,
   list: strict({}),
   dashboard: strict({}),
   open: strict({ courseId, language }),
@@ -50,6 +61,12 @@ function present(session, language) {
 export function createTeacher(store, { now = Date.now, newId = () => crypto.randomUUID() } = {}) {
   return async function run(command, input) {
     if (!Object.hasOwn(commands, command)) fail('invalid')
+    for (const [schemas, handle] of resources) {
+      if (Object.hasOwn(schemas, command)) {
+        if (!store.readResource) fail('unsupported')
+        return handle(store, command, input)
+      }
+    }
     const parsed = commands[command].safeParse(input)
     if (!parsed.success) fail('invalid')
     const args = parsed.data
@@ -64,6 +81,11 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
     }
     if (command === 'path') return core.planPath(args.nodes, args.goalId, args.startId)
     const previous = (await store.read(args.courseId))?.session ?? null
+    if (Object.hasOwn(teachingCommands, command)) {
+      if (!store.readResource) fail('unsupported')
+      if (!previous) fail('not_found')
+      return runTeaching(store, command, args, present(previous, args.language))
+    }
     let transition
     if (command === 'start') {
       if (previous) fail('conflict')

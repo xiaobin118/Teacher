@@ -1,0 +1,108 @@
+import { z } from 'zod'
+import { tutorialCourseKey } from './core/index.js'
+
+const strict = shape => z.strictObject(shape, { error: 'invalid' })
+const line = (n, empty = false) => z.string().max(n).regex(/^[^\u0000-\u001f\u007f]*$/)
+  .refine(value => empty || !!value.trim())
+const courseId = z.string().refine(tutorialCourseKey)
+const experimentId = z.uuid()
+const revision = z.number().int().positive()
+const frame = value => z.array(strict({ label: line(64), value, note: line(300) })).min(2).max(64)
+const common = { title: line(64), question: line(300), transfer: line(300) }
+const spec = z.union([
+  strict({ ...common, unit: line(16, true), frames: frame(z.number().min(-1e12).max(1e12)) }),
+  strict({ ...common, kind: z.literal('state'), unit: z.literal(''), frames: frame(line(64)) }),
+])
+const counts = { observed: z.number().int().min(2).max(64), predicted: z.number().int().min(0).max(63) }
+const validCounts = row => row.predicted < row.observed
+
+export const experimentCommands = {
+  experiment_save: strict({ courseId: courseId.optional(), spec }),
+  experiment_list: strict({ courseId: courseId.optional() }),
+  experiment_open: strict({ experimentId }),
+  experiment_observe: strict({ experimentId, revision, ...counts }).refine(validCounts),
+}
+
+const entry = strict({
+  experimentId, revision, spec, courseId: courseId.nullable(),
+  sessionId: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/).nullable(),
+  observation: strict(counts).refine(validCounts).nullable(),
+}).refine(row => (row.courseId === null) === (row.sessionId === null) &&
+  (row.observation === null ? row.revision === 1 : row.revision > 1 && row.observation.observed <= row.spec.frames.length))
+const library = strict({ schemaVersion: z.literal(1), items: z.array(entry).max(128) })
+  .refine(({ items }) => new Set(items.map(item => item.experimentId)).size === items.length)
+
+function fail(code) { throw Object.assign(new Error(code), { code }) }
+
+function snapshot(store) {
+  if (!store.readResource) fail('unsupported')
+  const saved = store.readResource('experiments')
+  if (saved === null) return { revision: 0, items: [] }
+  const parsed = library.safeParse(saved.value)
+  if (!parsed.success || !revision.safeParse(saved.revision).success) fail('corrupt')
+  return { revision: saved.revision, items: parsed.data.items }
+}
+
+function summary(row) {
+  const { experimentId, courseId, revision, observation, spec } = row
+  const steps = spec.frames.length
+  return { experimentId, courseId, revision, steps, title: spec.title,
+    observation: observation && { ...observation, complete: observation.observed === steps } }
+}
+
+// The library is ordered by most recent write. Never send text or individual predictions
+// through the lesson context, and never carry an old course's observations into a new session.
+export function experimentSummary(store, courseId) {
+  if (!store.readResource || !tutorialCourseKey(courseId)) return null
+  const { items } = snapshot(store)
+  if (!items.length) return null
+  const sessionId = store.read(courseId)?.session.sessionId
+  const related = items.filter(row => row.courseId === courseId && row.sessionId === sessionId)
+  if (!related.length) return null
+  const row = related.find(item => item.observation)
+  const latest = row ? { experimentId: row.experimentId, steps: row.spec.frames.length,
+    ...summary(row).observation } : null
+  return { count: related.length, latest }
+}
+
+export function runExperiment(store, command, args) {
+  if (!Object.hasOwn(experimentCommands, command)) fail('invalid')
+  const parsed = experimentCommands[command].safeParse(args)
+  if (!parsed.success) fail('invalid')
+  const input = parsed.data
+  const { revision, items } = snapshot(store)
+  const sessions = new Map()
+  function session(id) {
+    if (!id) return null
+    if (!sessions.has(id)) sessions.set(id, store.read(id)?.session.sessionId)
+    return sessions.get(id)
+  }
+  if (command === 'experiment_list') {
+    return items.filter(row => (!input.courseId || input.courseId === row.courseId) &&
+      session(row.courseId) === row.sessionId).map(summary)
+  }
+
+  let row
+  if (command === 'experiment_save') {
+    const sessionId = session(input.courseId)
+    if (sessionId === undefined) fail('not_found')
+    if (items.length >= 128) fail('capacity')
+    row = { experimentId: crypto.randomUUID(), courseId: input.courseId ?? null,
+      sessionId, spec: input.spec, revision: 1, observation: null }
+  } else {
+    const index = items.findIndex(item => item.experimentId === input.experimentId)
+    row = items[index]
+    if (!row || row.sessionId !== session(row.courseId)) fail('not_found')
+    if (command === 'experiment_open') return { ...summary(row), spec: row.spec }
+    if (input.revision !== row.revision) fail('conflict')
+    const { observed, predicted } = input
+    if (observed > row.spec.frames.length) fail('invalid')
+    items.splice(index, 1)
+    row = { ...row, revision: row.revision + 1, observation: { observed, predicted } }
+  }
+  const value = { schemaVersion: 1, items: [row, ...items] }
+  if (new TextEncoder().encode(JSON.stringify(value)).length > 1024 * 1024) fail('capacity')
+  store.writeResource('experiments', revision, value, row.courseId
+    ? { courseId: row.courseId, sessionId: row.sessionId } : undefined)
+  return summary(row)
+}
