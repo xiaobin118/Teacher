@@ -1,0 +1,113 @@
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body {
+  margin:0; color:#182e2c; background:#f7f9f8; font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;
+  --deep:#103932; --green:#087659; --muted:#647673; --line:#dce5e1;
+}
+button,input,textarea,select { font:inherit; color:inherit }
+button { cursor:pointer; background:none; border:0; padding:0 }
+button:disabled { opacity:.55; cursor:default }
+button:focus-visible, input:focus, textarea:focus, select:focus { outline:3px solid #37bba8; outline-offset:2px }
+body[aria-busy] :is(button, .lesson-card) { pointer-events:none }
+.rail {
+  position:fixed; inset:0 auto 0 0; width:210px; padding:36px 16px;
+  background:var(--deep); color:#fff; display:flex; flex-direction:column; gap:58px;
+}
+.brand { font:600 31px Georgia,serif; letter-spacing:-1px; display:flex; align-items:center; gap:10px; padding-inline:10px }
+.brand svg { width:34px }
+.rail nav { display:grid; gap:9px }
+.rail button,.local-label { display:flex; align-items:center; gap:14px; border-radius:10px; padding:12px 18px; color:#c9deda }
+.rail button:hover { background:#1a5047 }
+.rail button[aria-current] { background:#286254; color:#fff; font-weight:600 }
+.rail button[aria-current] svg { color:#a8f3d6 }
+.local-label { margin-top:auto; border-top:1px solid #315751; border-radius:0; padding-top:23px; color:#aac6bf }
+.ico { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
+.desk { margin-left:210px; padding:28px clamp(20px,4vw,64px) 64px; min-width:0 }
+.desk > * { max-width:1180px; margin-inline:auto }
+.mast,.desk-row,.desk-dialog footer,.lesson-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.mast { margin-bottom:26px }
+.mast h1,#home h2,.desk-dialog h2 { margin:0; font-size:23px; letter-spacing:-.5px }
+.cta,.plain { display:inline-flex; align-items:center; justify-content:center; font-weight:600; font-size:14px; gap:7px; padding:9px 16px; border-radius:9px }
+.cta { color:#fff; background:var(--green) }
+.cta:hover { background:#085742 }
+.cta .ico { width:17px }
+.plain { color:#23564c; background:#fff; box-shadow:inset 0 0 0 1px var(--line) }
+.plain:hover,.course-link:hover { background:#ecf6f1 }
+.lead {
+  display:flex; align-items:center; justify-content:space-between; position:relative; overflow:hidden;
+  border-radius:20px; background:radial-gradient(circle,#b4d6c940 1px,transparent 1.5px) 0 0/16px 16px,linear-gradient(105deg,#e6f5ec,#ccebea);
+  border:1px solid #d7ebe3; min-height:248px;
+}
+.lead-copy { padding:32px clamp(20px,3vw,48px); z-index:1 }
+.lead small { color:#327363; font:700 11px/1.4 system-ui; letter-spacing:2px }
+#home .lead h2 { font-size:clamp(25px,3vw,40px); line-height:1.3; margin:12px 0 6px; color:#0b4237 }
+.lead p { margin:0 0 22px; color:#3e655c }
+.lead .cta { background:#113e36; gap:18px; padding-inline:20px }
+.lead .cta:hover { background:var(--green) }
+.books { width:41%; max-height:266px; margin-right:4% }
+.shortcuts { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:20px 0 32px }
+.shortcuts button {
+  display:flex; align-items:center; gap:18px; background:#fff; border-radius:15px; border:1px solid var(--line);
+  padding:21px; color:#587570; font-size:21px; text-align:left;
+}
+.shortcuts button:hover { border-color:#8cbaaa; box-shadow:0 4px 15px #19342909 }
+.shortcuts svg { width:64px; background:#e3f6ee; color:#169373; padding:10px; border-radius:12px }
+.shortcuts button+button svg { color:#cb7131; background:#fdf0dd }
+.shortcuts span { margin-right:auto }
+.shortcuts strong { display:block; color:#1a3833; font-size:17px }
+.shortcuts small,.lesson-card small,.desk-dialog small,.course-link small,#source { display:block; color:var(--muted); font-size:13px }
+.desk-row { margin-bottom:16px }
+#home .desk-row h2 { font-size:20px }
+#courses,.lesson-card,.desk-dialog { background:white; border:1px solid var(--line); border-radius:16px; overflow:hidden }
+.empty { text-align:center; color:var(--muted); padding:32px 16px; margin:0 }
+.course-link { width:100%; display:grid; grid-template-columns:minmax(0,1fr) 90px 85px 110px; align-items:center; text-align:left; padding:20px 24px; gap:12px; overflow-wrap:anywhere }
+.course-link + .course-link { border-top:1px solid var(--line) }
+.course-link span { background:#eaf5ef; padding:4px 12px; border-radius:20px; text-align:center; font-size:13px; color:var(--green) }
+.course-link b { text-align:right; color:var(--green); font-size:14px }
+.lesson-card { padding:clamp(20px,4vw,48px); overflow-wrap:anywhere }
+.lesson-card h2 { margin:8px 0 28px }
+.lesson-card strong { color:var(--green) }
+.lesson-card p,.lesson-card blockquote { margin:10px 0 20px; padding:20px; font-size:18px; background:#eef7f3; border-radius:12px }
+.lesson-actions { justify-content:flex-start; margin-top:24px; gap:8px }
+.desk-dialog { width:min(520px,94vw); padding:28px; overflow:auto; color:inherit }
+.desk-dialog::backdrop { background:#0b272766 }
+.desk-dialog form { display:grid; gap:16px }
+.desk-dialog label { font-size:14px; font-weight:600 }
+.desk-dialog :is(input,textarea) { display:block; width:100%; border:1px solid #b7ccc6; border-radius:8px; margin-top:4px; padding:10px; font-weight:400; resize:vertical }
+.desk-dialog footer { justify-content:flex-end }
+#sample { margin-right:auto }
+#error,.desk-dialog [role=alert] { padding:12px 16px; border-radius:10px; color:#9b3921; background:#feece6 }
+@media(max-width:1020px) {
+  .rail { width:170px; padding-inline:10px }
+  .brand { font-size:25px }
+  .desk { margin-left:170px; padding-inline:22px }
+  .shortcuts button { gap:10px; padding:15px }
+  .shortcuts svg { width:48px; padding:7px }
+  .books { width:35%; margin-right:2% }
+}
+@media(max-width:840px) {
+  .rail { position:static; flex-direction:row; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; width:100%; padding:12px }
+  .rail nav { display:flex; gap:2px }
+  .rail button { padding:8px 10px; gap:6px; font-size:14px }
+  .local-label { display:none }
+  .desk { margin:0; padding:20px 16px 44px }
+  .mast { margin-bottom:16px }
+}
+@media(max-width:600px) {
+  .brand { font-size:21px; padding-left:4px }
+  .brand svg { width:26px }
+  .rail { justify-content:center }
+  .rail nav { width:100%; justify-content:center }
+  .rail button { font-size:13px; padding:7px 8px }
+  .mast h1 { font-size:20px }
+  .lead { min-height:0 }
+  .lead-copy { padding:22px 16px }
+  .lead p { font-size:13px }
+  .books { position:absolute; right:0; bottom:-8px; width:36%; max-height:92px }
+  .shortcuts { grid-template-columns:1fr; gap:10px; margin:12px 0 24px }
+  .shortcuts button { padding:12px 16px; gap:14px }
+  .shortcuts strong { font-size:15px }
+  .course-link { grid-template-columns:minmax(0,1fr) 80px; padding:14px }
+  .course-link small { grid-row:2 }
+  .desk-dialog { padding:16px }
+}

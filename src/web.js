@@ -1,0 +1,74 @@
+import { createServer } from 'node:http'
+import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { parseJson } from './parse-json.js'
+import { publicError } from './service.js'
+
+const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css',
+  '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
+  '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
+assets.set('/', assets.get('/index.html'))
+const routes = new Map(['list', 'open', 'step', 'start'].map(name => ['/api/' + name, name]))
+const policy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+async function input(req) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    size += chunk.length
+    if (size > 65536) {
+      req.resume()
+      throw new Error()
+    }
+    chunks.push(chunk)
+  }
+  return parseJson(new TextDecoder('utf8', { fatal: true }).decode(Buffer.concat(chunks)))
+}
+
+// A new capability per listener. A URL fragment never enters HTTP access logs.
+export async function startWorkspace(run) {
+  const token = randomBytes(32).toString('hex')
+  let host
+  const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
+    res.setHeader('Content-Security-Policy', policy)
+    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    const json = (status, value) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(value))
+    const denied = () => json(403, { error: 'forbidden' })
+    if (!host || req.headers.host !== host) return denied()
+    try {
+      const file = assets.get(req.url)
+      if (req.method === 'GET' && file) {
+        const type = file.pathname.endsWith('.js') ? 'text/javascript' :
+          file.pathname.endsWith('.css') ? 'text/css' : 'text/html'
+        const data = await readFile(file)
+        return res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(data)
+      }
+      const command = routes.get(req.url)
+      if (req.method !== 'POST' || !command) return json(404, { error: 'not_found' })
+      if (req.headers.origin !== 'http://' + host || req.headers['x-teacher'] !== token ||
+        !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'])) return denied()
+      let body
+      try { body = await input(req) } catch { return json(400, { error: 'invalid' }) }
+      return json(200, await run(command, body))
+    } catch (error) {
+      const result = publicError(error)
+      return json(({ conflict: 409, busy: 409, invalid: 400, illegal: 400,
+        capacity: 507, not_found: 404 })[result.error] ?? 503, result)
+    }
+  })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  host = '127.0.0.1:' + server.address().port
+  return {
+    url: 'http://' + host + '/#' + token,
+    close() {
+      server.close()
+      server.closeAllConnections()
+    },
+  }
+}

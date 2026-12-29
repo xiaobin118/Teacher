@@ -1,0 +1,53 @@
+.teacher-trial {
+  padding: clamp(16px, 3vw, 36px);
+  background: #fff;
+  border: 1px solid #d9e6e0;
+  border-radius: 22px;
+  color: #163e35;
+  overflow-wrap: anywhere;
+}
+.teacher-trial header, .teacher-trial form, .teacher-trial label, .teacher-trial .trial-reading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.teacher-trial header { justify-content: space-between; color: #087663; font-size: 14px }
+.teacher-trial h2 { margin: 18px 0 0; font-size: clamp(22px, 3vw, 31px) }
+.teacher-trial p { margin: 8px 0 16px; line-height: 1.7; color: #49665e }
+.teacher-trial .trial-stage {
+  padding: 20px;
+  background: linear-gradient(125deg, #f3fbf8, #eef6f2);
+  border-radius: 16px;
+  margin-bottom: 20px;
+}
+.teacher-trial .trial-reading { color: #45756b; font-variant-numeric: tabular-nums }
+.teacher-trial .trial-reading b { font-size: 24px; color: #076852 }
+.teacher-trial .trial-reading [data-index] { margin-left: auto; font-size: 14px }
+.teacher-trial .trial-stage svg { display: block; width: 100%; max-height: 260px; margin: 10px auto }
+.teacher-trial .trial-stage p { margin: 0; color: #174d41 }
+.teacher-trial :is(input, select, button, textarea) {
+  font: inherit;
+  color: #13574b;
+  background: white;
+  border: 1px solid #c9dcd4;
+  border-radius: 10px;
+  padding: 10px 14px;
+  max-width: 100%;
+}
+.teacher-trial form, .teacher-trial details { font-size: 14px }
+.teacher-trial label { margin-right: auto }
+.teacher-trial input { width: 166px }
+.teacher-trial :is(button, select, summary) { cursor: pointer }
+.teacher-trial :is([type=submit], [data-load]) { color: #fff; background: #087663; border-color: transparent }
+.teacher-trial button:enabled:hover { color: #fff; background: #17564b }
+.teacher-trial :disabled { cursor: default; opacity: .48 }
+.teacher-trial details { border-top: 1px solid #dfeae5; padding-top: 16px; color: #235f53 }
+.teacher-trial textarea { display: block; width: 100%; min-height: 240px; margin-bottom: 12px; font: 13px/1.6 monospace }
+.teacher-trial [role=alert] { color: #a33c20 }
+@media (max-width: 600px) {
+  .teacher-trial .trial-stage { padding: 14px }
+  .teacher-trial label { width: 100% }
+  .teacher-trial input { flex: 1; min-width: 90px }
+  .teacher-trial button { padding: 9px 12px }
+}

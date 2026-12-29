@@ -1,0 +1,67 @@
+.tg-map {
+  --tg-ink: #103d37;
+  --tg-accent: #007561;
+  --tg-line: #d8e6e0;
+  background: #fff;
+  border: 1px solid var(--tg-line);
+  border-radius: 18px;
+  overflow: hidden;
+  color: var(--tg-ink);
+  min-width: 0;
+}
+.tg-map :is(.tg-tools, .tg-summary, .tg-route, .tg-route div, .tg-zoom) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tg-map :is(.tg-tools, .tg-summary, .tg-route) { padding: 16px 20px; }
+.tg-map :is(.tg-tools, .tg-route) { font-size: 13px; color: #536f68; }
+.tg-map :is(button, input, select) {
+  padding: 8px 12px;
+  border: 1px solid var(--tg-line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--tg-ink);
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.tg-map input { cursor: text; width: 210px; }
+.tg-map select { max-width: min(210px, 100%); margin-left: 4px; }
+.tg-map button:hover { background: #e0f7ef; }
+.tg-map .tg-zoom { margin-left: auto; gap: 4px; font-variant-numeric: tabular-nums; }
+.tg-map .tg-field {
+  height: clamp(310px, 46vh, 580px);
+  display: flex;
+  overflow: auto;
+  background: radial-gradient(#cfded9 .9px, transparent 1px) 0 0 / 18px 18px #f6faf8;
+  border-block: 1px solid var(--tg-line);
+}
+.tg-map svg { flex: none; margin: auto; max-width: none; }
+.tg-map path { fill: none; stroke: #a6c1b8; stroke-width: 1.6; }
+.tg-map path.tg-active { stroke: #00977e; stroke-width: 2.5; }
+.tg-map g { cursor: pointer; }
+.tg-map rect { fill: white; stroke: #c4d9d2; }
+.tg-map text { fill: #58746c; font: 11px ui-monospace, monospace; }
+.tg-map text:last-child { font: 600 14px system-ui, sans-serif; fill: var(--tg-ink); }
+.tg-map .tg-active rect { fill: #ddf6ec; stroke: #41ae94; }
+.tg-map g[aria-pressed=true] rect { fill: var(--tg-ink); stroke: var(--tg-ink); }
+.tg-map g[aria-pressed=true] text { fill: white; }
+.tg-map g:is(:focus-visible, :hover) rect { stroke: #00a88a; stroke-width: 3; }
+.tg-map .tg-dim:not(:focus) { opacity: .34; }
+.tg-map .tg-summary { justify-content: space-between; overflow-wrap: anywhere; }
+.tg-map h3 { font-size: 20px; margin: 4px 0 0; }
+.tg-map small { font: 12px ui-monospace, monospace; color: var(--tg-accent); }
+.tg-map .tg-summary button { color: white; background: var(--tg-accent); padding: 11px 20px; }
+.tg-map .tg-summary button:hover { background: var(--tg-ink); }
+.tg-map button:disabled { opacity: .5; cursor: not-allowed; }
+.tg-map .tg-route { border-top: 1px solid var(--tg-line); }
+.tg-map .tg-route div { gap: 6px; overflow-wrap: anywhere; max-height: 160px; overflow: auto; }
+.tg-map .tg-route button { font-weight: 600; padding: 6px 9px; color: var(--tg-accent); }
+.tg-map .tg-route button + button::before { content: '→ '; color: #679289; }
+@media (max-width: 560px) {
+  .tg-map input { width: 100%; }
+  .tg-map :is(.tg-tools, .tg-summary, .tg-route) { padding: 12px; gap: 8px; }
+}

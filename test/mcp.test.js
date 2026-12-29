@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,7 +37,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const first = await connect()
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
-    ['teacher_list', 'teacher_open', 'teacher_path', 'teacher_start', 'teacher_step'])
+    ['teacher_list', 'teacher_open', 'teacher_path', 'teacher_start', 'teacher_step', 'teacher_workspace'])
   assert.ok(!JSON.stringify(tools).includes(env.TEACHER_DATA_DIR))
   const path = await call(first, 'path', { nodes: [{ id: 'bits' }, { id: 'page', prerequisites: ['bits'] }],
     startId: 'bits', goalId: 'page' })
@@ -43,7 +45,15 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const courseId = 'systems'
   const start = await call(first, 'start', { courseId, goal: 'TLB', topics: ['os.tlb'], language: 'zh' })
   assert.ok(start.prompt)
+  const { url } = await call(first, 'workspace', {})
+  assert.equal((await call(first, 'workspace', {})).url, url)
+  const { origin, hash } = new URL(url)
+  const response = await fetch(origin + '/api/open', { method: 'POST',
+    headers: { origin, 'Content-Type': 'application/json', 'X-Teacher': hash.slice(1) },
+    body: JSON.stringify({ courseId }) })
+  assert.deepEqual(await response.json(), start)
   await first.close()
+  await assert.rejects(fetch(origin, { signal: AbortSignal.timeout(2000) }))
   const second = await connect()
   const opened = await call(second, 'open', { courseId, language: 'en' })
   assert.notEqual(opened.prompt, start.prompt)
@@ -60,6 +70,20 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   assert.equal(invalid.isError, true)
   assert.doesNotMatch(JSON.stringify(invalid.content), /sensitive key|secret answer/)
   assert.deepEqual(await call(second, 'list', {}), [{ courseId, revision: 2, status: 'active' }])
+})
+
+test('an MCP host closing stdin also closes the workspace without a kill signal', async t => {
+  const child = spawn(process.execPath, [script('mcp')], { env: { ...process.env, ...workspace(t) } })
+  const exit = once(child, 'exit', { signal: AbortSignal.timeout(6000) })
+  t.after(() => { if (child.exitCode === null) child.kill() })
+  const lines = createInterface({ input: child.stdout })
+  const response = once(lines, 'line', { signal: AbortSignal.timeout(5000) })
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: { name: 'teacher_workspace', arguments: {} } }) + '\n')
+  const [line] = await response
+  assert.ok(JSON.parse(JSON.parse(line).result.content[0].text).url)
+  child.stdin.end()
+  assert.deepEqual(await exit, [0, null])
 })
 
 test('CLI rejects broken UTF-8 before persisting a goal', t => {

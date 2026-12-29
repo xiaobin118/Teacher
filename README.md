@@ -6,6 +6,16 @@
 
 换到同一台电脑上的另一个已接入客户端后，可以说「用 Teacher 打开 os，告诉我上次停在哪一步，先别给答案」。如果已经回答过，Teacher 可以还原内置问题。对话中助手自拟的变体和你的回答需要你补充。
 
+## 打开交互工作台
+
+安装依赖后，在 Codex 桌面端说「调用 teacher_workspace，在本机内置浏览器打开学习工作台」。旧会话若只看到五个工具，重载 MCP 服务或新建会话。也可以从终端独立运行 `npm run workspace`，在本机浏览器打开输出的完整链接。
+
+- **工作台** 与对话共用同一份课程文件。跨客户端更新后点击刷新，核对当前步骤再继续。
+- **知识图谱** 支持搜索、缩放、查看先修路径和从节点开课。可在「编辑图谱数据」中粘贴自定义节点数组。默认显示跨课程示例。
+- **实验室** 让学生先预测，再逐步观察、回放和尝试迁移问题。任何学科均可用 [实验 JSON](docs/experiments.md) 描述单变量数值序列。
+
+自定义图谱和实验仅保留在当前页面。工作台链接含临时访问凭据，不要分享。终端启动时用 Ctrl+C 停止，MCP 启动时随该服务进程退出。参见 [Mermaid 架构图与权限边界](docs/rfc-002.md)。
+
 ## 快速开始
 
 需要 Node.js 22 或更高版本。将仓库放在固定位置，在仓库根目录安装。只使用桌面功能时可以省略开发依赖。
@@ -55,6 +65,7 @@ $s.prompt
 | MCP 工具 | CLI | 用法 |
 | --- | --- | --- |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |
+| `teacher_workspace` | npm run workspace | 按需打开本地工作台，返回私有链接 |
 | `teacher_start` | start | 提供 courseId、goal，可选最多 3 个 topics |
 | `teacher_open` | open | 读取当前 step、prompt、允许的 actions 和建议的 next |
 | `teacher_step` | step | 提供 courseId、sessionId、revision、action。仅 prerequisite 需要额外的 knowledgeId |
@@ -68,7 +79,7 @@ $s.prompt
 echo '{"nodes":[{"id":"csapp.address"},{"id":"os.paging","prerequisites":["csapp.address"]},{"id":"os.tlb","prerequisites":["os.paging"]}],"startId":"csapp.address","goalId":"os.tlb"}' | node bin/teacher.js path
 ```
 
-示例返回 `csapp.address → os.paging → os.tlb`。每次最多 200 条声明，每个节点最多 20 个先修。path 是一条最短路线，order 包含目标所需的完整顺序。缺失、冲突或循环的先修会返回 unsafe 和 blocked。关系由调用方明确提供。原版可视化图谱仍由 DSH 提供。
+示例返回 `csapp.address → os.paging → os.tlb`。每次最多 200 条声明，每个节点最多 20 个先修。path 是一条最短路线，order 包含目标所需的完整顺序。缺失、冲突或循环的先修会返回 unsafe 和 blocked。把示例中的 nodes 数组粘贴到工作台图谱编辑器即可查看。
 
 ## 数据控制和开发
 

@@ -1,0 +1,40 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { startWorkspace } from '../src/web.js'
+
+test('workspace serves only approved assets and authenticated same-origin commands', async t => {
+  const calls = []
+  const server = await startWorkspace(async (cmd, args) => {
+    calls.push(cmd)
+    if (cmd === 'open') throw Object.assign(new Error('private'), { code: 'conflict' })
+    return args
+  })
+  t.after(() => server.close())
+  const { origin, hash, hostname } = new URL(server.url)
+  assert.equal(hostname, '127.0.0.1')
+  const headers = { origin, 'content-type': 'application/json', 'x-teacher': hash.slice(1) }
+  const post = (cmd, override = {}, body = '{}') => fetch(origin + '/api/' + cmd,
+    { method: 'POST', headers: { ...headers, ...override }, body })
+  for (const name of ['/', '/index.html', '/app.js', '/style.css', '/graph.css', '/graph.js',
+    '/experiment.css', '/experiment.js', '/src/core/path.js', '/src/core/validation.js', '/src/parse-json.js']) {
+    const res = await fetch(origin + name)
+    assert.equal(res.status, 200, name)
+    assert.match(res.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+    assert.ok(!(await res.text()).includes(hash.slice(1)))
+  }
+  for (const name of ['/src/local.js', '/.teacher/os.json', '/%2e%2e/package.json', '/api/list']) {
+    assert.equal((await fetch(origin + name)).status, 404)
+  }
+  for (const fields of [{origin:'https://example.org'}, {'x-teacher':'1'}, {'content-type':'text/plain'}]) {
+    assert.equal((await post('list', fields)).status, 403)
+  }
+  for (const cmd of ['archive','review','constructor']) assert.equal((await post(cmd)).status, 404)
+  for (const body of ['{"a":0,"a":1}', '{', ' '.repeat(65537)]) {
+    assert.equal((await post('start', {}, body)).status, 400)
+  }
+  assert.deepEqual(calls, [])
+  const stale = await post('open')
+  assert.equal(stale.status, 409)
+  assert.deepEqual(await stale.json(), { error:'conflict' })
+  assert.deepEqual(await (await post('list')).json(), {})
+})
