@@ -80,3 +80,45 @@
 .teacher-trial [data-observe] { margin: 6px 0 }
 .teacher-trial .trial-library button { overflow-wrap: anywhere }
 .teacher-trial .trial-save { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:14px }
+
+.teacher-trial [data-trace] { container-type:inline-size; font-size:14px }
+.teacher-trial [data-trace-inputs] {
+  margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; color:#734016;
+}
+.teacher-trial [data-trace-inputs]:empty { display:none }
+.teacher-trial [data-trace-variant] { padding:6px 10px; font:13px/1.5 monospace; overflow-wrap:anywhere }
+.teacher-trial [data-trace-variant][aria-pressed=true] {
+  background:#fff2de; color:#823604; border-color:#ad5415; font-weight:700;
+}
+.teacher-trial [data-trace-variant][aria-pressed=true]::before { content:'✓ ' }
+.teacher-trial .trial-trace-grid {
+  display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; margin:14px 0 8px;
+}
+.teacher-trial .trial-trace-grid section {
+  min-width:0; background:#fff; border:1px solid #f1dfd0; border-radius:10px; overflow:hidden;
+}
+.teacher-trial .trial-trace-caption {
+  display:flex; gap:8px; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  padding:8px 12px; border-bottom:1px solid #f1dfd0; font-size:13px;
+}
+.teacher-trial [data-trace-position] { color:#944209 }
+.teacher-trial [data-trace-code], .teacher-trial [data-trace-vars] {
+  max-height:264px; overflow:auto; font:14px/1.6 monospace; padding:8px 0;
+}
+.teacher-trial [data-trace-code] { position:relative }
+.teacher-trial [data-trace-code] > div {
+  display:grid; grid-template-columns:3ch minmax(0,1fr); gap:10px; padding:3px 10px 3px 4px;
+  border-left:3px solid transparent;
+}
+.teacher-trial [data-trace-code] span { text-align:right; user-select:none; color:var(--muted) }
+.teacher-trial [data-trace-code] code { white-space:pre-wrap; overflow-wrap:anywhere }
+.teacher-trial [data-trace-code] [aria-current=step] { background:#fff0da; color:#823604; border-color:#b9520b; font-weight:650 }
+.teacher-trial [data-trace-vars] { display:grid; gap:8px; padding:12px }
+.teacher-trial [data-trace-vars] > div { display:flex; gap:6px; align-items:baseline; flex-wrap:wrap }
+.teacher-trial [data-trace-vars] :is(code,small) { white-space:pre-wrap }
+.teacher-trial [data-trace-vars] small { color:#883c09; background:#fff0da; padding:1px 6px; border-radius:6px }
+.teacher-trial [data-trace] > small { color:var(--muted); font-size:12px }
+@container (max-width: 520px) {
+  .teacher-trial .trial-trace-grid { grid-template-columns:minmax(0,1fr) }
+  .teacher-trial [data-trace-code] { font-size:13px }
+}

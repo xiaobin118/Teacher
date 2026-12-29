@@ -8,6 +8,7 @@ import { addPdfAssets } from './pdf-assets.js'
 const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
+  '/src/core/experiment-trace.js',
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
   '/debug.js', '/debug.css', '/src/core/debug.js',

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { tutorialCourseKey } from './core/index.js'
 import { buildExperiment, matchesExperiment } from './core/model.js'
+import { consistentTrace, framesFor } from './core/experiment-trace.js'
 
 const strict = shape => z.strictObject(shape, { error: 'invalid' })
 const line = (n, empty = false) => z.string().max(n).regex(/^[^\u0000-\u001f\u007f]*$/)
@@ -10,11 +11,20 @@ const experimentId = z.uuid()
 const revision = z.number().int().positive()
 const frame = value => z.array(strict({ label: line(64), value, note: line(300) })).min(2).max(64)
 const common = { title: line(64), question: line(300), transfer: line(300) }
+const traceFrames = z.array(strict({
+  label: line(64), value: line(64), note: line(300), line: z.int().min(1).max(64),
+  variables: z.array(strict({ name: line(32), value: line(120) })).max(12),
+})).min(2).max(64)
 const spec = z.union([
   strict({ ...common, unit: line(16, true), frames: frame(z.number().min(-1e12).max(1e12)) }),
   strict({ ...common, kind: z.literal('state'), unit: z.literal(''), frames: frame(line(64)) }),
+  strict({ ...common, kind: z.literal('trace'), unit: z.literal(''), language: line(24),
+    code: z.array(line(200, true)).min(1).max(64), frames: traceFrames, input: line(120).optional(),
+    variants: z.array(strict({ input: line(120), frames: traceFrames })).min(1).max(4).optional(),
+  }).refine(consistentTrace),
 ])
-const counts = { observed: z.number().int().min(2).max(64), predicted: z.number().int().min(0).max(63) }
+const counts = { observed: z.number().int().min(2).max(64), predicted: z.number().int().min(0).max(63),
+  variant: z.int().min(1).max(4).optional() }
 const validCounts = row => row.predicted < row.observed
 const model = strict({ ...common, unit: line(16, true), initial: z.number(), steps: z.int().min(1).max(63),
   expression: line(120), parameters: z.record(z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,15}$/), z.number()) })
@@ -36,7 +46,8 @@ const entry = strict({
   sessionId: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/).nullable(),
   observation: strict(counts).refine(validCounts).nullable(),
 }).refine(consistent).refine(row => (row.courseId === null) === (row.sessionId === null) &&
-  (row.observation === null ? row.revision === 1 : row.revision > 1 && row.observation.observed <= row.spec.frames.length))
+  (row.observation === null ? row.revision === 1 : row.revision > 1 &&
+    row.observation.observed <= framesFor(row.spec, row.observation.variant)?.length))
 const library = strict({ schemaVersion: z.literal(1), items: z.array(entry).max(128) })
   .refine(({ items }) => new Set(items.map(item => item.experimentId)).size === items.length)
 
@@ -53,7 +64,7 @@ function snapshot(store) {
 
 function summary(row) {
   const { experimentId, courseId, revision, observation, spec } = row
-  const steps = spec.frames.length
+  const steps = framesFor(spec, observation?.variant).length
   return { experimentId, courseId, revision, steps, title: spec.title,
     observation: observation && { ...observation, complete: observation.observed === steps } }
 }
@@ -72,8 +83,9 @@ export function experimentSignals(store, courseId) {
   const related = items.filter(row => row.courseId === courseId && row.sessionId === sessionId)
   if (!related.length) return null
   const row = related.find(item => item.observation)
-  const latest = row ? { experimentId: row.experimentId, steps: row.spec.frames.length,
-    ...summary(row).observation } : null
+  const result = row && summary(row)
+  const latest = result ? { experimentId: result.experimentId, steps: result.steps,
+    observed: result.observation.observed, predicted: result.observation.predicted, complete: result.observation.complete } : null
   return { summary: { count: related.length, latest },
     activity: related.reduce((total, item) => total + item.revision, 0),
     unopened: !related[0].observation }
@@ -113,10 +125,11 @@ export function runExperiment(store, command, args) {
     if (!row || row.sessionId !== session(row.courseId)) fail('not_found')
     if (command === 'experiment_open') return { ...summary(row), spec: row.spec, ...(row.model ? { model: row.model } : {}) }
     if (input.revision !== row.revision) fail('conflict')
-    const { observed, predicted } = input
-    if (observed > row.spec.frames.length) fail('invalid')
+    const { observed, predicted, variant } = input
+    const frames = framesFor(row.spec, variant)
+    if (!frames || observed > frames.length) fail('invalid')
     items.splice(index, 1)
-    row = { ...row, revision: row.revision + 1, observation: { observed, predicted } }
+    row = { ...row, revision: row.revision + 1, observation: { observed, predicted, ...(variant ? { variant } : {}) } }
   }
   const value = { schemaVersion: 1, items: [row, ...items] }
   if (new TextEncoder().encode(JSON.stringify(value)).length > 1024 * 1024) fail('capacity')

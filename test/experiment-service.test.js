@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createDesktopStore } from '../src/adapters/desktop.js'
 import { startTutorial, advanceTutorial } from '../src/core/index.js'
-import { examples, createTrial, experimentPrompt } from '../web/experiment.js'
+import { examples, createTrial, experimentPrompt, parseExperiment } from '../web/experiment.js'
 import { runExperiment, experimentSummary } from '../src/experiment-service.js'
 
 function setup() {
@@ -105,6 +105,120 @@ test('authoring prompt identifies data and host tool without sending course stat
   assert.match(prompt, /teacher_experiment_save/)
   assert.match(prompt, /观察时间复杂度/)
   assert.match(prompt, /"courseId":"os"/)
+  assert.match(prompt, /trace.*code/)
+  assert.match(prompt, /variables/)
+  assert.match(prompt, /variants/)
+})
+
+const trace = {
+  kind: 'trace', title: '条件分支', unit: '', language: 'Python',
+  question: 'x 是多少？', transfer: '如果条件取反呢？',
+  code: ['if x > 0:', '    x += 1', 'print(x)'],
+  input: 'x = 0',
+  frames: [
+    { line: 1, label: '判断', value: '0', variables: [{ name: 'x', value: '0' }], note: '不成立' },
+    { line: 3, label: '输出', value: '0', variables: [{ name: 'x', value: '0' }], note: '结束' },
+  ],
+  variants: [{ input: 'x = 1', frames: [
+    { line: 1, label: '判断', value: '1', variables: [{ name: 'x', value: '1' }], note: '成立' },
+    { line: 2, label: '增加', value: '2', variables: [{ name: 'x', value: '2' }], note: '未来状态' },
+    { line: 3, label: '输出', value: '2', variables: [{ name: 'x', value: '2' }], note: '即将结束' },
+  ] }],
+}
+
+test('trace input sets allow different branches, with private predictions per run', () => {
+  const { store, call } = setup()
+  assert.ok(examples.some(item => item.kind === 'trace' && item.variants?.length))
+  const { experimentId } = call('save', { courseId: 'os', spec: parseExperiment(JSON.stringify(trace)) })
+  const opened = call('open', { experimentId })
+  assert.deepEqual(opened.spec, trace)
+  const base = createTrial(opened.spec)
+  const branch = createTrial(opened.spec, 1)
+  assert.throws(() => createTrial(trace, 2))
+  assert.doesNotMatch(JSON.stringify(branch.view()), /未来状态|即将结束/)
+  branch.advance('private guess')
+  assert.equal(branch.view().frames.at(-1).line, 2)
+  assert.equal(branch.view().frames.at(-1).variables[0].value, '2')
+  branch.rewind()
+  branch.advance('replacement')
+  assert.equal(branch.view().prediction, 'private guess')
+  assert.equal(branch.view().transfer, null)
+  branch.advance()
+  assert.equal(branch.view().transfer, trace.transfer)
+  assert.deepEqual(branch.observation(), { variant: 1, observed: 3, predicted: 1 })
+  const args = { experimentId, revision: 1, ...branch.observation() }
+  assert.throws(() => call('observe', { ...args, variant: 2 }), { code: 'invalid' })
+  assert.throws(() => call('observe', { ...args, variant: undefined }), { code: 'invalid' })
+  assert.equal(call('observe', args).steps, 3)
+  assert.deepEqual(call('open', { experimentId }).observation, { ...branch.observation(), complete: true })
+  assert.deepEqual(experimentSummary(store, 'os'), { count: 1, latest: {
+    experimentId, observed: 3, predicted: 1, steps: 3, complete: true,
+  } })
+  assert.doesNotMatch(JSON.stringify(store.readResource('experiments')), /private guess|replacement/)
+  base.advance()
+  assert.deepEqual(base.observation(), { observed: 2, predicted: 0 })
+  assert.equal(call('observe', { experimentId, revision: 2, ...base.observation() }).steps, 2)
+  assert.equal(call('list')[0].steps, 2)
+})
+
+test('built-in conditional sum follows the loop, including skipped additions and the empty input', () => {
+  const spec = examples.find(item => item.kind === 'trace')
+  for (const [index, lines, output] of [
+    [0, [1, 2, 3, 4, 2, 3, 2, 3, 4, 2, 5], '5'],
+    [1, [1, 2, 3, 2, 3, 2, 3, 4, 2, 5], '2'],
+    [2, [1, 2, 5], '0'],
+  ]) {
+    const trial = createTrial(spec, index)
+    for (const line of lines) {
+      const frame = trial.view().frames.at(-1)
+      assert.equal(frame.line, line)
+      assert.equal(frame.variables.find(v => v.name === 'total').value, frame.value)
+      trial.advance()
+    }
+    assert.equal(trial.view().frames.at(-1).value, output)
+    assert.equal(trial.view().transfer, spec.transfer)
+    trial.reset()
+    assert.equal(trial.view().limit, 0)
+    assert.equal(trial.observation().variant ?? 0, index)
+  }
+})
+
+test('stored trace observations must belong to an existing input and fit that input’s steps', () => {
+  const { store, call } = setup()
+  const { experimentId } = call('save', { spec: trace })
+  call('observe', { experimentId, revision: 1, variant: 1, observed: 3, predicted: 1 })
+  const resource = store.readResource('experiments')
+  const { observation } = resource.value.items[0]
+  store.readResource = () => resource
+  observation.variant = 2
+  assert.throws(() => call('list'), { code: 'corrupt' })
+  delete observation.variant
+  assert.throws(() => call('list'), { code: 'corrupt' })
+})
+
+test('trace import and persistence reject invalid line references, state, inputs and extra fields', () => {
+  const { call } = setup()
+  const changed = patch => [{ ...trace.frames[0], ...patch }, trace.frames[1]]
+  const variable = { name: 'x', value: '0' }
+  for (const patch of [
+    { code: [] }, { code: Array(65).fill('x') }, { code: ['x\ny', 'x', 'y'] }, { code: [' ', 'x', 'y'] },
+    { code: ['x\u2028y', 'x', 'y'] }, { code: ['x\u202ey', 'x', 'y'] },
+    { frames: changed({ line: 0 }) }, { frames: changed({ line: 1.5 }) }, { frames: changed({ line: 4 }) },
+    { frames: changed({ variables: [variable, variable] }) }, { frames: changed({ variables: [true] }) },
+    { frames: changed({ variables: Array(13).fill(variable) }) }, { frames: changed({ value: 2 }) },
+    { frames: changed({ extra: true }) }, { input: undefined }, { variants: [] }, { variants: [{ input: trace.input, frames: trace.frames }] },
+    { variants: [{ input: 'new', frames: changed({ line: 100 }) }] }, { script: 'alert(1)' }, { unit: 'V' },
+  ]) {
+    const source = JSON.stringify({ ...trace, ...patch })
+    assert.throws(() => parseExperiment(source))
+    assert.throws(() => call('save', { spec: JSON.parse(source) }), { code: 'invalid' })
+  }
+  const { input, variants, ...single } = trace
+  const inert = { ...single, code: ['<img src=x onerror=alert(1)>', 'throw Error()', 'print(x)'] }
+  assert.deepEqual(parseExperiment(JSON.stringify(inert)), inert)
+  const { experimentId } = call('save', { spec: inert })
+  assert.deepEqual(call('open', { experimentId }).spec, inert)
+  assert.throws(() => call('observe', { experimentId, revision: 1, variant: 1, observed: 2, predicted: 0 }), { code: 'invalid' })
 })
 
 test('real file library survives reopen and protects against a concurrent course restart', t => {
