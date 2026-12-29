@@ -177,7 +177,8 @@ try {
   await run('quiz_save', { courseId: 'smoke', quizId: 'quiz-1', title: '迁移练习', questions: [
     { type: 'single', knowledgeId: 'os.tlb', prompt: '首次访问空缓存命中吗？',
       options: ['是', '否'], correct: [1], explanation: '尚无条目。' },
-    { type: 'multiple', knowledgeId: 'os.tlb', prompt: '选择两种可能的结果。',
+    { type: 'multiple', knowledgeId: 'os.tlb', prompt: '选择两种可能的结果。', familyId: 'cache.outcomes',
+      hints: ['先只考虑缓存本身。', '回忆命中条件。'],
       options: ['命中', '未命中', '必然缺页'], correct: [0, 1], explanation: '检查映射。' },
   ] })
   await page.click('.coach button:has-text("Quiz")')
@@ -186,6 +187,12 @@ try {
   await page.check('.qz input[type=checkbox] >> nth=0')
   await page.selectOption('.qz [name=assistance]', 'alone')
   await page.check('.qz input[type=checkbox] >> nth=1')
+  await page.click('.qz [data-hint="1"]')
+  await page.waitForSelector('.qz-hints:has-text("先只考虑缓存本身")')
+  const hinted = await run('quiz_open', { quizId: 'quiz-1' })
+  assert.equal(hinted.questions[1].hintLevel, 1)
+  assert.doesNotMatch(JSON.stringify(hinted), /回忆命中条件|检查映射/)
+  if (process.env.TEACHER_PREVIEW) await page.screenshot({ path: join(process.env.TEACHER_PREVIEW, 'teacher-hints.png'), fullPage: true })
   await page.click('.qz [type=submit]')
   await page.waitForSelector('.qz-score:has-text("独立")')
   await page.waitForSelector('.qz-score')

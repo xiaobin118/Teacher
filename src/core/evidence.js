@@ -6,7 +6,7 @@ const priority = ['missed', 'unknown', 'assisted', 'unverified', 'retry', 'stale
 
 function classify(event, now) {
   if (now - event.timestamp > recent) return 'stale'
-  if (event.retry) return 'retry'
+  if (event.retry || event.familiar) return 'retry'
   if (event.assisted === true) return 'assisted'
   if (event.assisted !== false || event.retry !== false || typeof event.correct !== 'boolean') return 'unverified'
   return event.correct ? 'correct' : 'missed'

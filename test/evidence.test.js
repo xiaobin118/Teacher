@@ -7,6 +7,7 @@ import { createDesktopStore } from '../src/adapters/desktop.js'
 import { createTeacher } from '../src/service.js'
 import { readEvidence, runQuiz, quizSummary } from '../src/quiz-service.js'
 import { rankParents } from '../src/core/evidence.js'
+import { reviewQueue } from '../src/core/review.js'
 
 const day = 86_400_000
 const now = 180 * day
@@ -174,7 +175,7 @@ test('a 1 MiB v1 bank remains gradable and additional decks cannot consume the g
   assert.ok(statSync(path).size > limit)
   assert.equal(readEvidence(createDesktopStore(root)).length, 24)
   assert.throws(() => runQuiz(store, 'quiz_save', quiz), { code: 'capacity' })
-  assert.throws(() => store.writeResource('quizzes', revision + 1, 'a'.repeat(limit * 1.25)), { code: 'capacity' })
+  assert.throws(() => store.writeResource('quizzes', revision + 1, 'a'.repeat(limit * 1.5)), { code: 'capacity' })
   assert.throws(() => store.writeResource('experiments', 0, 'a'.repeat(limit)), { code: 'capacity' })
   assert.equal(store.readResource('quizzes').revision, revision + 1)
 })
@@ -209,4 +210,144 @@ test('same-time mixed outcomes and the 30-day boundary give stable follow-up can
   const expected = ['a', 'b'].map(id => ({ id, reason: 'missed', timestamp }))
   assert.deepEqual(rankParents(['b', 'a'], events, now), expected)
   assert.deepEqual(rankParents(['a', 'b'], events.toReversed(), now), expected)
+})
+
+const enhanced = {
+  ...quiz, questions: quiz.questions.map((q, i) => ({ ...q, hints: ['Goal', 'Clue', 'Example'],
+    familyId: 'pattern-' + i, role: 'transfer', sourceTopic: 'vm', misconceptionId: 'hypothesis-' + i })),
+}
+
+test('hints advance atomically and only for the requested question, surviving desktop restarts', async t => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-hints-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const store = createDesktopStore(root)
+  await createTeacher(store)('start', { courseId: 'os', goal: 'Paging' })
+  const { quizId, revision } = runQuiz(store, 'quiz_save', enhanced)
+  const open = () => runQuiz(createDesktopStore(root), 'quiz_open', { quizId })
+  assert.equal(open().questions[0].role, 'transfer')
+  assert.equal(open().questions[0].hintCount, 3)
+  assert.doesNotMatch(JSON.stringify(open()), /Goal|Clue|Example|correct|explanation|pattern|hypothesis/)
+  const hint = revision => runQuiz(createDesktopStore(root), 'quiz_hint', { quizId, index: 1, revision })
+  assert.deepEqual(hint(revision), { revision: 2, hint: 'Goal', level: 1 })
+  assert.throws(() => hint(revision), { code: 'conflict' })
+  assert.throws(() => runQuiz(store, 'quiz_submit', { quizId, revision, answers: [[0], [0]] }), { code: 'conflict' })
+  assert.doesNotMatch(JSON.stringify(open()), /Clue|Example/)
+  assert.deepEqual(hint(2), { revision: 3, hint: 'Clue', level: 2 })
+  assert.deepEqual(hint(3), { revision: 4, hint: 'Example', level: 3 })
+  assert.throws(() => hint(4), { code: 'illegal' })
+  assert.deepEqual(open().questions.map(q => [q.hintLevel, q.hints]), [[0, []], [3, enhanced.questions[1].hints]])
+  assert.deepEqual(readEvidence(store), [])
+  const { feedback } = runQuiz(store, 'quiz_submit', { quizId, revision: 4, answers: [[0], [1]], assistance: [null, false] })
+  assert.deepEqual(feedback.map(f => f.assisted), [null, true])
+  assert.deepEqual(open().questions.map(q => q.hints), [[], []])
+  const [a, b] = readEvidence(createDesktopStore(root))
+  assert.equal(a.assisted, null)
+  assert.equal(a.misconceptionId, undefined)
+  assert.deepEqual(b, { courseId: 'os', sessionId: a.sessionId, quizId, timestamp: a.timestamp, index: 1,
+    topic: 'paging', correct: false, assisted: true, externalHelp: false, hintLevel: 3, solutionSeen: false,
+    retry: false, familyId: 'pattern-1', sourceTopic: 'vm', role: 'transfer', misconceptionId: 'hypothesis-1' })
+  assert.doesNotMatch(JSON.stringify(store.readResource('quizzes').value[0].history),
+    /answers|choices|feedback|options|explanation|prompt|hypothesis|Goal|Clue|Example/)
+})
+
+test('partial retries use immutable indices and retain pending help for other questions', () => {
+  const { save, submit, store, read } = fixture()
+  const { quizId } = save(enhanced)
+  submit({ assistance: [false, true] })
+  const hint = (index, retry, revision) => runQuiz(store, 'quiz_hint', { quizId, index, retry, revision })
+  assert.throws(() => hint(0, true, 2), { code: 'invalid' })
+  hint(0, false, 2)
+  hint(1, true, 3)
+  assert.throws(() => submit({ retry: true, answers: [[0]], assistance: [false, false] }), { code: 'invalid' })
+  submit({ retry: true, answers: [[0]], assistance: [null] }, now + 1)
+  const [retry] = read()
+  assert.equal(retry.index, 1)
+  assert.equal(retry.solutionSeen, true)
+  assert.equal(retry.externalHelp, null)
+  assert.equal(retry.assisted, true)
+  assert.equal(retry.hintLevel, 1)
+  assert.deepEqual(runQuiz(store, 'quiz_open', { quizId }).questions.map(q => q.hintLevel), [1, 0])
+  submit({ assisted: false }, now + 2)
+  assert.deepEqual(read().slice(0, 2).map(e => e.assisted), [true, false])
+})
+
+test('stale, malformed and interrupted help requests do not store or expose new clues', () => {
+  const { store, save, submit, sessions } = fixture()
+  for (const change of [{ role: 'mastered' }, { familyId: 'unsafe/id' }, { sourceTopic: 'Source' },
+    { hints: [''] }, { hints: ['x'.repeat(501)] }, { hints: ['a', 'b', 'c', 'd'] },
+    { misconceptionId: 'invalid id' }, { misconceptions: ['a', 'b'] }]) {
+    assert.throws(() => save({ ...quiz, questions: [{ ...quiz.questions[0], ...change }] }), { code: 'invalid' })
+  }
+  const { quizId, revision } = save(enhanced)
+  for (const input of [{ assistance: [] }, { assistance: [null, 'true'] }, { assistance: [false, null], assisted: false }]) {
+    assert.throws(() => submit(input), { code: 'invalid' })
+  }
+  const hint = index => runQuiz(store, 'quiz_hint', { quizId, revision, index })
+  assert.throws(() => hint(2), { code: 'invalid' })
+  store.writeResource = () => { throw Object.assign(new Error('busy'), { code: 'busy' }) }
+  assert.throws(() => hint(0), { code: 'busy' })
+  assert.equal(runQuiz(store, 'quiz_open', { quizId }).questions[0].hintLevel, 0)
+  sessions.os = 'replacement'
+  assert.throws(() => hint(0), { code: 'not_found' })
+})
+
+test('corrupt pending exposure, hint counts or assistance cannot silently qualify as independent', () => {
+  const { store, save, submit } = fixture()
+  save(enhanced)
+  submit({ assistance: [false, false] })
+  submit({ retry: true, answers: [[0]], assistance: [true] })
+  for (const change of [
+    q => { q.pending = '1' }, q => { q.exposed = [null, 1] }, q => { q.exposed = [99, 99] },
+    q => { q.history[1].assisted.external = '01' }, q => { q.history[1].assisted.levels = '10' },
+    q => { q.history[0].assisted.external = '0' }, q => { q.history[0].assisted.levels = '40' },
+    q => { q.questions[0].hints = []; q.history[0].assisted.levels = '10' },
+  ]) {
+    const data = structuredClone(store.readResource('quizzes'))
+    change(data.value[0])
+    assert.throws(() => fixture(data).read(), { code: 'corrupt' })
+  }
+})
+
+test('a simultaneous assisted miss cannot hide an independent result on the same topic', () => {
+  const { save, submit, read } = fixture()
+  save({ ...quiz, questions: quiz.questions.map(q => ({ ...q, knowledgeId: 'cache' })) })
+  submit({ assistance: [false, true] })
+  for (const events of [read(), read().toReversed()]) {
+    assert.equal(reviewQueue(events, now)[0].status, 'scheduled')
+    assert.equal(rankParents(['cache'], events, now)[0].reason, 'correct')
+  }
+})
+
+test('same family or normalized prompt and reordered options block new evidence even at identical timestamps', () => {
+  const { save, submit, read } = fixture()
+  save(enhanced)
+  submit({ assistance: [true, true] })
+  const quizId = 'copy'
+  save({ ...enhanced, quizId, questions: [
+    { ...enhanced.questions[0], prompt: 'Different' },
+    { ...enhanced.questions[1], familyId: 'renamed', prompt: '  ＷＨＩＣＨ？ ', options: ['Ｂ', 'a'], correct: [1] },
+  ] })
+  submit({ quizId, assistance: [false, false] })
+  const copies = read().filter(e => e.quizId === quizId)
+  assert.deepEqual(copies.map(e => [e.correct, e.retry, e.familiar]), [[true, false, true], [true, false, true]])
+  assert.ok(reviewQueue(read(), now).every(q => q.dueAt === null))
+  assert.ok(rankParents(['cache', 'paging'], read(), now).every(q => q.reason !== 'correct'))
+  submit({ assisted: false }, now + day)
+  assert.ok(read().filter(e => e.quizId === quizId).every(e => e.familiar))
+  assert.ok(reviewQueue(read(), now + day).every(q => q.dueAt === null))
+})
+
+test('an abandoned hint affects only its matching topic across live courses', () => {
+  const { save, store, submit, sessions } = fixture()
+  const { quizId, revision } = save(enhanced)
+  runQuiz(store, 'quiz_hint', { quizId, revision, index: 0 })
+  save({ ...enhanced, quizId: 'math-quiz', courseId: 'math', questions: [
+    enhanced.questions[0], { ...enhanced.questions[0], knowledgeId: 'algebra' },
+  ] })
+  submit({ quizId: 'math-quiz', assistance: [false, false] })
+  const math = () => readEvidence(store, 'math')
+  assert.deepEqual(math().map(e => e.familiar), [true, undefined])
+  assert.equal(rankParents(['cache'], math(), now)[0].reason, 'retry')
+  sessions.os = 'os-2'
+  assert.deepEqual(math().map(e => e.familiar), [undefined, undefined])
 })

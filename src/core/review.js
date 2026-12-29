@@ -25,9 +25,9 @@ function reviewTopic(events, now) {
     const { timestamp, quizId } = event
     // A quiz ID identifies one immutable deck. Repeating a deck or answering
     // multiple questions about this topic in it cannot count as a fresh check.
-    if (event.retry !== false || seen.has(quizId)) continue
-    seen.add(quizId)
+    if (event.retry !== false || event.familiar || seen.has(quizId)) continue
     if (event.assisted !== false || typeof event.correct !== 'boolean') continue
+    seen.add(quizId)
     if (latest?.timestamp === timestamp) continue
     if (!event.correct) {
       delayedChecks = 0
@@ -49,7 +49,7 @@ function reviewTopic(events, now) {
   const source = latest ?? events.at(-1)
   const { topic, courseId, quizId, timestamp } = source
   let status
-  if (!latest) status = source.retry ? 'retry' : source.assisted === true ? 'assisted' : 'unverified'
+  if (!latest) status = source.retry || source.familiar ? 'retry' : source.assisted === true ? 'assisted' : 'unverified'
   else status = !latest.correct ? 'refresh' : dueAt <= now ? 'due' : 'scheduled'
   return { topic, courseId, quizId, timestamp, correct: latest?.correct ?? null,
     status, dueAt, intervalDays, delayedChecks }

@@ -12,6 +12,11 @@ const question = shape({
   options: z.array(text(300)).min(2).max(8).refine(unique),
   correct: choices.describe('Zero-based option indices, exactly one for single, at least two for multiple.'),
   explanation: text(1200), knowledgeId: id,
+  familyId: id.optional().describe('Keep this template ID stable across variants.'),
+  hints: z.array(text(500)).max(3).optional().describe('Gradual clues, never include the answer or solution.'),
+  role: z.enum(['practice', 'near', 'transfer', 'retention', 'debug']).optional(),
+  sourceTopic: id.optional(),
+  misconceptionId: id.optional().describe('Possible misconception to probe after a miss, not a diagnosis.'),
 }).refine(q => (q.type === 'single') === (q.correct.length === 1)
   && q.correct.every(i => i < q.options.length))
 const deck = { courseId, quizId: id, title: text(100), questions: z.array(question).min(1).max(24) }
@@ -22,7 +27,10 @@ export const quizCommands = {
   quiz_save: shape(deck),
   quiz_list: shape({ courseId: courseId.optional() }),
   quiz_open: shape(open),
-  quiz_submit: shape({ ...open, revision, answers: z.array(choices).min(1).max(24), assisted: z.boolean().optional() }),
+  quiz_hint: shape({ ...open, revision, index: z.int().min(0).max(23) }),
+  quiz_submit: shape({ ...open, revision, answers: z.array(choices).min(1).max(24),
+    assisted: z.boolean().optional(), assistance: z.array(z.boolean().nullable()).min(1).max(24).optional(),
+  }).refine(q => !q.assistance || (q.assisted === undefined && q.assistance.length === q.answers.length)),
 }
 
 // Each character is a result at the immutable question index. A dash skips a
@@ -30,14 +38,33 @@ export const quizCommands = {
 const HISTORY_LIMIT = 16
 const batch = shape({
   attempt: revision, timestamp: z.int().nonnegative().max(8.64e15),
-  assisted: z.boolean().nullable(), outcomes: z.string().regex(/^[01-]{1,24}$/),
+  // Legacy batches have one self-report for the entire submission. New batches
+  // keep external help distinct from actual hint exposure, even on a retry.
+  assisted: z.union([z.boolean().nullable(), shape({
+    external: z.string().regex(/^[01?-]{1,24}$/), levels: z.string().regex(/^[0-3-]{1,24}$/),
+  })]),
+  outcomes: z.string().regex(/^[01-]{1,24}$/),
 })
 
+function validLevels(levels, questions) {
+  return levels.length === questions.length && [...levels].every((level, i) =>
+    level === '-' || Number(level) <= (questions[i].hints?.length ?? 0))
+}
+
 function validHistory(q) {
+  if (q.pending && !validLevels(q.pending, q.questions)) return false
+  if (q.exposed && (q.exposed.length !== q.questions.length ||
+    q.exposed.some((v, i) => (v !== null) !== Boolean(q.attempts || Number(q.pending?.[i]))))) return false
+  if (!q.attempts && q.pending && !q.exposed) return false
   if (!q.history) return true // Older v1 records have only the latest score.
   if (!q.latest || q.history.at(-1)?.attempt !== q.attempts || (q.latest.retry && q.attempts === 1)) return false
-  for (const [i, { attempt, outcomes }] of q.history.entries()) {
+  for (const [i, { attempt, outcomes, assisted }] of q.history.entries()) {
     if (outcomes.length !== q.questions.length || !/[01]/.test(outcomes)) return false
+    if (assisted && typeof assisted === 'object') {
+      if (assisted.external.length !== outcomes.length || !validLevels(assisted.levels, q.questions)) return false
+      if ([...outcomes].some((v, j) => (v === '-') !== (assisted.external[j] === '-')
+        || (v === '-') !== (assisted.levels[j] === '-'))) return false
+    }
     if (attempt === 1 && outcomes.includes('-')) return false
     if (i === 0) continue
     const prev = q.history[i - 1]
@@ -58,6 +85,8 @@ function validHistory(q) {
 
 const record = shape({
   ...deck, sessionId: id, attempts: z.int().nonnegative(),
+  pending: z.string().regex(/^[0-3]{1,24}$/).optional(),
+  exposed: z.array(revision.nullable()).min(1).max(24).optional(),
   history: z.array(batch).min(1).max(HISTORY_LIMIT).optional(),
   missed: z.array(z.int().nonnegative()).max(24).refine(unique),
   latest: shape({ correct: z.int().nonnegative(), total: revision, retry: z.boolean() }).nullable(),
@@ -66,6 +95,7 @@ const record = shape({
     && (q.latest.retry || q.latest.total === q.questions.length)
   : !q.latest && !q.missed.length)).refine(validHistory)
 const stored = shape({ revision, value: z.array(record).max(128).refine(a => unique(a.map(q => q.quizId))) })
+  .refine(data => data.value.every(q => !q.exposed?.some(v => v > data.revision)))
 
 function fail(code) { throw Object.assign(new Error(code), { code }) }
 
@@ -83,20 +113,70 @@ function describe(q) {
   return { courseId, quizId, title, attempts, latest, count: q.questions.length, mistakes: q.missed.length }
 }
 
-// The first submission graded by this version may itself be a retake.
-// Exclude both archived sessions and decks without recorded outcomes.
+function help(assisted, index, retry) {
+  if (!assisted || typeof assisted === 'boolean') return { assisted }
+  const hintLevel = Number(assisted.levels[index])
+  const externalHelp = { '?': null, 0: false, 1: true }[assisted.external[index]]
+  return { assisted: hintLevel > 0 || externalHelp, hintLevel, externalHelp, solutionSeen: retry }
+}
+
+const normalize = value => value.normalize('NFKC').trim().toLowerCase().replace(/\s+/gu, ' ')
+
+// A hint is an exposure even if the learner never submits that deck. Use
+// resource revisions for ordering across writers, including tied timestamps.
+// Pre-upgrade attempts precede these, with unknown/assisted ties first.
+function familiarQuestions(decks) {
+  const exposures = []
+  for (const { quizId, questions, attempts, exposed, history } of decks) {
+    const first = history?.[0]
+    for (const [index, question] of questions.entries()) {
+      if (!attempts && !exposed?.[index]) continue
+      exposures.push({ quizId, question, order: exposed?.[index] ?? 0,
+        time: first?.attempt === 1 ? first.timestamp : -1,
+        independent: first?.attempt === 1 && help(first.assisted, index, false).assisted === false })
+    }
+  }
+  exposures.sort((a, b) => a.order - b.order || a.time - b.time
+    || Number(a.independent) - Number(b.independent) || a.quizId.localeCompare(b.quizId))
+  const owners = new Map()
+  const familiar = new Set()
+  for (const { question: q, quizId } of exposures) {
+    const keys = [JSON.stringify([q.knowledgeId, normalize(q.prompt), q.options.map(normalize).sort()])]
+    if (q.familyId) keys.push(JSON.stringify([q.knowledgeId, q.familyId]))
+    for (const key of keys) {
+      if (!owners.has(key)) owners.set(key, quizId)
+      else if (owners.get(key) !== quizId) familiar.add(q)
+    }
+  }
+  return familiar
+}
+
+// Detect repeats across all active courses before scoping a diagnostic to
+// one course. A legacy score by itself never generates a synthetic result.
 export function readEvidence(store, onlyCourse) {
   const sessions = new Map()
   const events = []
-  for (const { courseId, sessionId, quizId, questions, history } of load(store).value) {
-    if (!history || (onlyCourse && courseId !== onlyCourse)) continue
+  const decks = load(store).value.filter(({ courseId, sessionId, attempts, pending }) => {
+    if (!attempts && !pending) return false
     if (!sessions.has(courseId)) sessions.set(courseId, store.read(courseId)?.session.sessionId)
-    if (sessions.get(courseId) !== sessionId) continue
+    return sessions.get(courseId) === sessionId
+  })
+  const familiar = familiarQuestions(decks)
+  for (const { courseId, sessionId, quizId, questions, history } of decks) {
+    if (!history || (onlyCourse && courseId !== onlyCourse)) continue
     for (const { attempt, assisted, timestamp, outcomes } of history.toReversed()) {
       for (const [index, question] of questions.entries()) {
         if (outcomes[index] === '-') continue
-        events.push({ courseId, sessionId, quizId, topic: question.knowledgeId, index,
-          correct: outcomes[index] === '1', retry: attempt > 1, assisted, timestamp })
+        const correct = outcomes[index] === '1'
+        const retry = attempt > 1
+        const event = { courseId, sessionId, quizId, topic: question.knowledgeId, index,
+          correct, retry, timestamp, ...help(assisted, index, retry) }
+        for (const key of ['familyId', 'sourceTopic', 'role']) {
+          if (question[key]) event[key] = question[key]
+        }
+        if (!correct && question.misconceptionId) event.misconceptionId = question.misconceptionId
+        if (familiar.has(question)) event.familiar = true
+        events.push(event)
       }
     }
   }
@@ -150,33 +230,63 @@ export function runQuiz(store, command, args, now = Date.now) {
     const deck = { ...input, sessionId, attempts: 0, latest: null, missed: [] }
     const value = [...decks, deck]
     // Keep the original 1 MiB bank limit independent of grading. The adapter
-    // reserves 2 KiB per deck for 16 batches, score fields and revision growth.
-    const base = value.map(({ history, ...q }) => ({ ...q, attempts: 0, latest: null, missed: [] }))
+    // reserves 4 KiB per deck for 16 batches, hints, exposure and score fields.
+    const base = value.map(({ history, pending, exposed, ...q }) => ({ ...q, attempts: 0, latest: null, missed: [] }))
     const bank = { schemaVersion: 1, key: 'quizzes', revision: revision + 1, value: base }
     if (new TextEncoder().encode(JSON.stringify(bank)).length > 1024 * 1024) fail('capacity')
     return save(deck, value)
   }
   if (!current || session(current.courseId) !== current.sessionId) fail('not_found')
-  if (command === 'quiz_submit' && input.revision !== revision) fail('conflict')
+  if (command !== 'quiz_open' && input.revision !== revision) fail('conflict')
   const retry = input.retry ?? false
   const indices = retry ? current.missed : current.questions.map((_, i) => i)
   if (!indices.length) fail('illegal')
+  const pending = [...(current.pending ?? '0'.repeat(current.questions.length))]
   if (command === 'quiz_open') {
     return { revision, ...describe(current), questions: indices.map(index => {
-      const { type, prompt, options, knowledgeId } = current.questions[index]
-      return { index, type, prompt, options, knowledgeId }
+      const { type, prompt, options, knowledgeId, hints = [], role = 'practice' } = current.questions[index]
+      const hintLevel = Number(pending[index])
+      return { index, type, prompt, options, knowledgeId, role,
+        hintLevel, hintCount: hints.length, hints: hints.slice(0, hintLevel) }
     }) }
+  }
+
+  function expose(updated, indices) {
+    // Already graded legacy decks retain their original chronological order.
+    if (current.attempts) return
+    updated.exposed = [...(current.exposed ?? current.questions.map(() => null))]
+    for (const i of indices) updated.exposed[i] ??= revision + 1
+  }
+  if (command === 'quiz_hint') {
+    const { index } = input
+    if (!indices.includes(index)) fail('invalid')
+    const level = Number(pending[index]) + 1
+    const hint = current.questions[index].hints?.[level - 1]
+    if (!hint) fail('illegal')
+    pending[index] = String(level)
+    const updated = { ...current, pending: pending.join('') }
+    expose(updated, [index])
+    const saved = save(updated, decks.map(q => q === current ? updated : q))
+    return { hint, level, revision: saved.revision }
   }
 
   if (indices.length !== input.answers.length) fail('invalid')
   const missed = []
+  const external = current.questions.map(() => '-')
+  const levels = current.questions.map(() => '-')
   const feedback = indices.map((index, position) => {
     const q = current.questions[index]
     const answer = input.answers[position]
     if ((q.type === 'single' && answer.length !== 1) || answer.some(i => i >= q.options.length)) fail('invalid')
     const right = answer.length === q.correct.length && q.correct.every(i => answer.includes(i))
     if (!right) missed.push(index)
-    return { index, right, correct: q.correct, explanation: q.explanation }
+    const report = input.assistance?.[position] ?? input.assisted ?? null
+    external[index] = report === null ? '?' : report ? '1' : '0'
+    levels[index] = pending[index]
+    pending[index] = '0'
+    const hintLevel = Number(levels[index])
+    return { index, right, correct: q.correct, explanation: q.explanation,
+      assisted: hintLevel > 0 || report, hintLevel }
   })
   const latest = { correct: indices.length - missed.length, total: indices.length, retry }
   if (current.attempts === Number.MAX_SAFE_INTEGER) fail('capacity')
@@ -185,9 +295,14 @@ export function runQuiz(store, command, args, now = Date.now) {
   for (const { index, right } of feedback) outcomes[index] = right ? '1' : '0'
   const history = [...(current.history ?? [])]
   if (history.length === HISTORY_LIMIT) history.splice(1, 1)
-  const next = { attempt: attempts, timestamp: now(), assisted: input.assisted ?? null, outcomes: outcomes.join('') }
+  const detailed = input.assistance || current.pending || current.questions.some(q => q.hints || q.role || q.familyId)
+  const assisted = detailed ? { external: external.join(''), levels: levels.join('') } : input.assisted ?? null
+  const next = { attempt: attempts, timestamp: now(), assisted, outcomes: outcomes.join('') }
   if (!batch.safeParse(next).success) fail('invalid')
   history.push(next)
   const updated = { ...current, latest, missed, attempts, history }
+  if (pending.some(level => level !== '0')) updated.pending = pending.join('')
+  else delete updated.pending
+  expose(updated, indices)
   return { ...save(updated, [updated, ...decks.filter(q => q !== current)]), feedback }
 }

@@ -171,6 +171,7 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   const quizId = 'math-gradient'
   await tool('quiz_save', { courseId, quizId, title: '方向', questions: [
     { type: 'single', prompt: '通常沿什么方向下降？', options: ['正梯度', '负梯度'], correct: [1],
+      role: 'practice', familyId: 'gradient.direction', hints: ['想想局部变化。', '二级提示。'],
       explanation: 'hidden until grading', knowledgeId: 'gradient' },
   ] })
   await client.close()
@@ -182,7 +183,12 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   await other.post('experiment_observe', { experimentId: saved.experimentId, revision: 1, observed: 2, predicted: 1 })
   const quiz = await other.post('quiz_open', { quizId })
   assert.doesNotMatch(JSON.stringify(quiz), /hidden until grading|explanation/)
-  await other.post('quiz_submit', { quizId, revision: quiz.revision, answers: [[0]] })
+  assert.doesNotMatch(JSON.stringify(quiz), /想想局部变化|二级提示/)
+  const hint = await other.post('quiz_hint', { quizId, revision: quiz.revision, index: 0 })
+  assert.equal(hint.hint, '想想局部变化。')
+  assert.doesNotMatch(JSON.stringify(hint), /二级提示|hidden until grading/)
+  const graded = await other.post('quiz_submit', { quizId, revision: hint.revision, answers: [[0]], assistance: [false] })
+  assert.equal(graded.feedback[0].assisted, true)
   const ctx = await other.tool('context', { courseId })
   assert.equal(ctx.request, null)
   assert.equal(ctx.experiment.latest.predicted, 1)

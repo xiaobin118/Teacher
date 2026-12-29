@@ -66,7 +66,8 @@ export function runTeaching(store, name, args, lesson, now = Date.now) {
   const rows = history.data
   const prior = rows.find(row => row.courseId === courseId && row.sessionId === sessionId)
   const current = prior?.revision === revision ? prior : null
-  const view = { readResource: key => snapshot.get(key), read: () => ({ session: { sessionId } }) }
+  const view = { readResource: key => snapshot.get(key),
+    read: id => id === courseId ? { session: { sessionId } } : store.read(id) }
   const quiz = quizSummary(view, courseId)
   const experiment = experimentSummary(view, courseId)
   const count = kind => kind === 'quiz' ? quiz?.count ?? 0 : kind === 'experiment' ? experiment?.count ?? 0 : 0

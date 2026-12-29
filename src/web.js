@@ -18,7 +18,7 @@ addPdfAssets(assets)
 const routes = new Map([
   'material_preview', 'material_apply',
   'list', 'dashboard', 'review_queue', 'open', 'step', 'start', 'context', 'signal', 'graph_get', 'graph_save',
-  'quiz_list', 'quiz_open', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
+  'quiz_list', 'quiz_open', 'quiz_hint', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
 ].map(name => ['/api/' + name, name]))
 const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 

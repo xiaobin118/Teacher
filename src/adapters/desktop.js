@@ -14,8 +14,8 @@ const MAX_COURSES = 32
 const MAX_EVENTS = 512
 const MAX_BYTES = 256 * 1024
 const RESOURCE_BYTES = 1024 * 1024
-// Only the quiz bank gets extra room for bounded grading history (2 KiB per deck).
-const resourceLimit = key => RESOURCE_BYTES + (key === 'quizzes' ? 256 * 1024 : 0)
+// 128 decks × 4 KiB for 16 batches of per-question evidence and pending hints.
+const resourceLimit = key => RESOURCE_BYTES + (key === 'quizzes' ? 512 * 1024 : 0)
 const resources = new Set(['graph', 'quizzes', 'experiments', 'coaching'])
 
 class StoreError extends Error {

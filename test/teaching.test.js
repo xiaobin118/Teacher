@@ -48,7 +48,7 @@ test('branch diagnostics use only qualifying question evidence and prioritize a 
   ] })
   async function deck(quizId, knowledgeId) {
     return run('quiz_save', { courseId, quizId, title: 'Practice', questions: [{
-      type: 'single', prompt: 'Which?', options: ['A', 'B'], correct: [1], explanation: 'SECRET', knowledgeId,
+      type: 'single', prompt: 'Which ' + quizId + '?', options: ['A', 'B'], correct: [1], explanation: 'SECRET', knowledgeId,
     }] })
   }
   const context = () => run('context', { courseId })

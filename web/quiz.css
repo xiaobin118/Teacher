@@ -1,4 +1,5 @@
-.qz { overflow-wrap:anywhere }
+.qz { overflow-wrap:anywhere; container-type:inline-size }
+.qz-view { padding:0; margin:0; border:0; min-width:0; scroll-margin-top:20px }
 .qz[aria-busy] { pointer-events:none; opacity:.74 }
 .qz h2,.qz h3,.qz p { margin:0 }
 .qz h2 { font-size:21px; margin-bottom:5px }
@@ -7,22 +8,45 @@
 .qz-row { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px }
 .qz-row > div { min-width:0 }
 .qz-row .qz-row { justify-content:flex-start; max-width:100% }
-.qz select { background:white; padding:8px 12px; max-width:190px; border-radius:9px; border:1px solid var(--line) }
+.qz select { background:white; padding:8px 10px; max-width:min(100%,200px); border-radius:9px; border:1px solid #dddde2 }
 .qz-card,.qz-empty,.qz-score { min-width:0; margin:16px 0; border:1px solid var(--line); padding:clamp(14px,3cqw,28px); border-radius:18px; box-shadow:var(--shadow) }
 .qz-empty,.qz-score { background:linear-gradient(115deg,#f5f3ff,#f9fbff); border-color:#e9e5fa }
 .qz-empty blockquote { background:white; margin:20px 0 0; padding:16px; border-radius:12px; user-select:all; line-height:1.85 }
 .qz-card small,.qz legend { color:var(--accent); font-size:12px; font-weight:600 }
 .qz legend { padding:0 8px; margin-left:-8px }
+.qz-role { display:inline-block; margin-left:10px; padding:2px 9px; background:var(--tint); border-radius:12px }
+.qz pre { margin:4px 0 14px; padding:16px; font:14px/1.75 Consolas,monospace; white-space:pre-wrap; tab-size:4; border-radius:10px; background:#f5f6fa; color:#252e4b }
+.qz-defaults { margin:16px 0 24px; padding:16px 20px; border-radius:12px; background:var(--base) }
+.qz-defaults > p { margin-top:8px }
 .qz label { display:flex; align-items:baseline; gap:12px; padding:13px 14px; border-radius:11px; border:1px solid var(--line); margin-top:10px }
 .qz label span,.qz-card p { white-space:pre-wrap }
-.qz fieldset:enabled label { cursor:pointer }
-.qz fieldset:enabled label:hover { background:var(--base) }
+.qz .qz-card:enabled label { cursor:pointer }
+.qz .qz-card:enabled label:hover { background:var(--base) }
 .qz label:has(input:checked) { background:var(--tint); border-color:#beb4f3 }
 .qz input { flex:none; margin:0; accent-color:var(--accent) }
 .qz label b { color:var(--muted); font-size:13px }
+.qz-tools { margin-top:16px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; font-size:13px }
+.qz-tools > div { max-width:100%; justify-content:flex-start; color:var(--muted) }
+.qz-tools select { color:var(--ink) }
+.qz-hint { color:var(--accent); padding:9px 14px; border-radius:9px; font-weight:600; background:var(--tint) }
+.qz-hint:enabled:hover { background:#e7e2ff }
+.qz-hints:not(:empty) { margin-top:16px; padding:14px 16px; border-radius:12px; background:#fff8e9; color:#865012; font-size:13px }
+.qz-hints > span { display:block; margin-bottom:6px }
+.qz-hints > div { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:12px; line-height:1.75 }
+.qz-hints p { color:#503516 }
+.qz-hints > div + div { margin-top:8px }
+.qz-groups { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px }
+.qz-groups span { padding:5px 10px; background:white; color:#534887; border:1px solid #e6e1fc; border-radius:8px; font-size:13px }
 .qz-error,.qz-right,.qz-wrong { padding:16px; border-radius:12px; margin-top:16px; display:grid; gap:6px; background:#f0faf6; color:#0e6c50 }
 .qz .qz-error,.qz-wrong { background:#fff4ea; color:#994711 }
 .qz .qz-error { margin:0 0 12px; justify-items:start }
 .qz :is(.qz-right,.qz-wrong) p { color:var(--ink); line-height:1.8 }
 .qz form > .qz-row:last-child { position:sticky; bottom:0; background:#fff; padding:16px 0; border-top:1px solid var(--line) }
-.qz > div > .qz-row + h2 { margin-top:22px }
+.qz progress { width:clamp(64px,16cqw,170px); accent-color:var(--accent) }
+.qz-view > .qz-row + h2 { margin-top:22px }
+@container (max-width:500px) {
+  .qz-defaults { padding:14px }
+  .qz-tools > div { width:100%; justify-content:space-between }
+  .qz-hint { width:100% }
+  .qz form > .qz-row:last-child { padding:10px 0 }
+}
