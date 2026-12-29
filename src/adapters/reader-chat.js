@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { curriculumCommands } from '../curriculum-service.js'
 import { fail, sessionId } from '../source-service.js'
-import { pageContext, courseContext, searchQuery, wantsQuiz, needsPage, pageReference } from '../core/reader-context.js'
+import { pageContext, searchQuery, wantsQuiz, needsPage, pageReference } from '../core/reader-context.js'
+import { queryParts } from '../core/query-parts.js'
+import { selectPassages } from '../core/course-passages.js'
 import { provider, complete } from './chat-completions.js'
 import { compactHistory } from '../core/teaching-memory.js'
 
@@ -13,7 +15,7 @@ const schema = curriculumCommands.curriculum_unit.extend({
   scope: z.enum(['page', 'course']).default('page'), quote: text(600).optional(), history: z.array(turn).max(3),
 })
 
-function lookup({ title, text }, question, { page, hit, related }) {
+function lookup({ title, text }, question, { page, hit, passages }) {
   const body = text.replace(/^#{1,6} [^\n]*\n/, '').trim()
   if (wantsQuiz(question)) {
     const prompt = body.match(/[^。！？\n?]+[？?]/g)?.at(-1)
@@ -27,7 +29,7 @@ function lookup({ title, text }, question, { page, hit, related }) {
     const excerpt = overview || /^#{1,6} /.test(hit.text) ? body.slice(0, 500).toWellFormed() : hit.text
     parts.push((overview ? '本页摘录\n' : '本页相关原文\n') + excerpt)
   }
-  if (related) {
+  for (const related of passages) {
     sources.push(related)
     parts.push((related.semantic ? '本课语义关联，供核对\n' : '本课相关原文\n') + related.text)
   }
@@ -36,12 +38,27 @@ function lookup({ title, text }, question, { page, hit, related }) {
 }
 
 async function context(run, { courseId, sessionId }, unit, scope, question, quote, move) {
-  const local = pageContext(unit, question, quote, move)
-  if (scope === 'page' || pageReference(question)) return local
-  const query = searchQuery(question)
-  const { hits, digest } = await run('source_search', { courseId, sessionId, query, hybrid: true, limit: 4, maxChars: 5600 })
-  if (!unit.digest || unit.digest !== digest) fail('conflict')
-  return { ...local, related: courseContext(unit, hits, query) }
+  const queries = new Set(scope === 'course' ? queryParts(question).map(searchQuery) : [])
+  if (queries.size === 1 && pageReference(question)) queries.clear()
+  const searches = []
+  let onPage
+  for (const query of queries) {
+    const { hits, digest } = await run('source_search', { courseId, sessionId, query, hybrid: true, limit: 4, maxChars: 5600 })
+    if (!unit.digest || unit.digest !== digest) fail('conflict')
+    // When this page already supplies one side, don't replace it with the
+    // runner-up from an unrelated chapter. Keep its full local context.
+    if (queries.size > 1 && hits[0]?.start >= unit.pageStart && hits[0].end <= unit.pageStart + unit.text.length) {
+      onPage = query
+      continue
+    }
+    searches.push({ query, hits })
+  }
+  const local = pageContext(unit, onPage ?? question, quote, move, !!onPage)
+  const passages = selectPassages(unit, searches)
+  // Two direct passages already account for both concepts. An incidental
+  // match on a common word need not send an unrelated third chapter.
+  if (passages.length === 2 && !quote && !passages.some(p => p.semantic)) local.hit = undefined
+  return { ...local, passages }
 }
 
 // Only fixed teaching moves leave the workspace. Never interpolate evidence,
@@ -99,18 +116,20 @@ export function readerChat(run, { env = process.env, fetch = globalThis.fetch } 
         const timeout = AbortSignal.timeout(45000)
         const stop = signal ? AbortSignal.any([signal, timeout]) : timeout
         stop.throwIfAborted()
-        const { page, hit, related } = await context(run, target, unit, scope, question, quote, strategy?.move)
+        const { page, hit, passages } = await context(run, target, unit, scope, question, quote, strategy?.move)
         stop.throwIfAborted()
-        const includePage = !related || related.semantic || !!hit || !!quote || needsPage(question)
+        const indirect = passages.some(p => p.semantic)
+        const includePage = !passages.length || indirect || !!hit || !!quote || (passages.length < 2 && needsPage(question))
         const payload = { title: unit.title, material: includePage ? page.text : undefined, quote, question }
-        if (related) payload.related = { line: related.line, material: related.text, indirect: related.semantic }
+        const related = passages.map(p => ({ line: p.line, material: p.text, indirect: p.semantic }))
+        if (related.length) payload.related = related.length === 1 ? related[0] : related
         if (strategy) payload.teachingHint = strategy.prompt
         const recent = compactHistory(history, question)
         if (recent !== history) meta.compressed = true
         const answer = await complete(config, [
           { role: 'system', content: instruction +
             (strategy ? ' Apply teachingHint only if consistent with the learner request.' : '') +
-            (related?.semantic ? ' An indirect excerpt is a tentative analogy. Verify relevance.' : '') },
+            (indirect ? ' An indirect excerpt is a tentative analogy. Verify relevance.' : '') },
           ...recent.flatMap(turn => [
             { role: 'user', content: turn.question },
             { role: 'assistant', content: turn.answer },
@@ -119,7 +138,7 @@ export function readerChat(run, { env = process.env, fetch = globalThis.fetch } 
         ], fetch, stop)
         const result = text(12000).safeParse(answer)
         if (!result.success) fail('unavailable')
-        return { answer: result.data, sources: [includePage && page, related].filter(Boolean), ...meta }
+        return { answer: result.data, sources: includePage ? [page, ...passages] : passages, ...meta }
       } finally {
         pending = false
       }

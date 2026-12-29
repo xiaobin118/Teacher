@@ -422,7 +422,9 @@ try {
       if (requests.length === 3) return new Promise((resolve, reject) => {
         signal.addEventListener('abort', () => { stopped = true; reject(signal.reason) })
       })
+      const payload = JSON.parse(messages.at(-1).content)
       const content = requests.length === 1 ? '合并 l 和 o 后，每个词都少一个 token。原来有 11 个，三个词共减少 3 个，所以还剩 8 个。'
+        : Array.isArray(payload.related) ? '两节课都在讨论怎样减少显存读写。算子融合让中间结果留在片上。想一想，融合后可以省去哪两次数据搬运？'
         : JSON.parse(messages.at(-1).content).question === '长回复测试' ? '推导'.repeat(2200) + '结尾问题'
         : JSON.parse(messages.at(-1).content).related ? 'KV 缓存存放历史位置的键和值。生成下一个 token 时，模型可以直接复用它们。想一想，序列越长，这部分显存会怎样变化？'
           : '<img src=x onerror=alert(1)>'
@@ -497,6 +499,17 @@ try {
   await question.press('Enter')
   await page.waitForSelector('.chat-reply small:has-text("已精简历史")')
   assert.match(requests.at(-1).at(-2).content, /省略.*结尾问题$/)
+  await page.getByRole('button', { name: '清空对话' }).click()
+  await scope.selectOption('course')
+  await question.fill('GPU 上的数据搬运与 Triton 算子融合有什么关系？')
+  await question.press('Enter')
+  await page.waitForSelector('.chat-sources summary:has-text("对照原文")')
+  await references.locator('summary').click()
+  const pair = references.locator('.chat-evidence.pair')
+  assert.deepEqual(await pair.locator('b').allTextContents(), ['单元 05', '单元 06'])
+  assert.deepEqual(await pair.locator('blockquote').allTextContents(),
+    JSON.parse(requests.at(-1).at(-1).content).related.map(item => item.material))
+  await preview('topk')
   assert.deepEqual(errors, [])
   console.log('Passed curriculum imports, paging, shared progress, reflection consent, CS336, reading controls, drawers and in-page chat')
 } finally {

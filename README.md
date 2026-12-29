@@ -1,6 +1,6 @@
 # Teacher
 
-**3.2.0** · [导入课程与 AI 带练](docs/course-guide.md) · [混合检索、对话记忆与个性化](docs/3.2.md) · [架构、数据与验收](docs/3.0.md) · [今日计划与跨课记录](docs/memory.md) · [学习成效与统计口径](docs/1.5.md)
+**3.3.0** · [导入课程与 AI 带练](docs/course-guide.md) · [跨章提问与原文对照](docs/3.3.md) · [对话记忆与个性化](docs/3.2.md) · [架构、数据与验收](docs/3.0.md) · [今日计划与跨课记录](docs/memory.md) · [学习成效与统计口径](docs/1.5.md)
 
 在 Codex、ChatGPT Desktop 和 Claude Code 之间接续一堂本地课。Teacher 记住目标、教学步骤和复核结果，由你选择何时继续、复核或结束。运行时无需安装 DSH。
 

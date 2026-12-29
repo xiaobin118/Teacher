@@ -1,4 +1,5 @@
 import { retrieve } from './retrieval.js'
+import { selectPassages } from './course-passages.js'
 
 const breaks = text => text.match(/\n/g)?.length ?? 0
 const broad = /总结|概括|概览|核心概念|梳理|整页|全文|对比|比较|区别|\b(?:summari[sz]e|summary|overview|compare|contrast)\b/i
@@ -44,14 +45,14 @@ function pageBlocks(text, pageLine) {
 
 // Rank small blocks, then expand to intact neighbors. All returned text is a
 // contiguous slice so the reader can verify it against the imported edition.
-export function pageContext(unit, question, quote, move) {
+export function pageContext(unit, question, quote, move, keepPage = false) {
   const { text, pageLine = unit.line ?? 1 } = unit
   const page = source('page', text, pageLine)
   const blocks = pageBlocks(text, pageLine)
   const query = searchQuery(quote || question)
   const [hit] = retrieve(text, blocks, query, { limit: 1, maxChars: 500 })
   const full = { page, hit }
-  if (!hit || needsPage(question) || /^[ \t]*(?:```|~~~)/m.test(text)) return full
+  if (keepPage || !hit || needsPage(question) || /^[ \t]*(?:```|~~~)/m.test(text)) return full
   const i = blocks.findIndex(block => block.start <= hit.start && hit.start < block.end)
   if (i < 0 || (i === 0 && /^#{1,6} /.test(text))) return full
   const first = blocks[Math.max(0, i - 1)]
@@ -72,28 +73,7 @@ export function pageContext(unit, question, quote, move) {
   return { page: source('page', window, first.line), hit }
 }
 
-// A short course website can share one index block across many units. Keep
-// the untouched sides of a crossing block and require a fresh match there.
+// Compatibility for callers requesting one course excerpt.
 export function courseContext(unit, hits, query) {
-  const end = unit.pageStart + unit.text.length
-  for (const hit of hits) {
-    if (hit.semantic) {
-      if (hit.start < end && hit.end > unit.pageStart) continue
-      const { text } = hit
-      if (!text || text.length > 1000 || unit.text.includes(text)) continue
-      return { ...source('course', text, hit.line), semantic: true }
-    }
-    const ranges = hit.start < end && hit.end > unit.pageStart
-      ? [[0, unit.pageStart - hit.start], [end - hit.start, hit.text.length]]
-      : [[0, hit.text.length]]
-    for (const [start, stop] of ranges) {
-      if (stop <= start) continue
-      const piece = hit.text.slice(start, stop)
-      const text = piece.trim()
-      if (!text || unit.text.includes(text)) continue
-      const line = hit.line + breaks(hit.text.slice(0, start + piece.length - piece.trimStart().length))
-      const [match] = retrieve(text, [{ start: 0, end: text.length, line }], query, { limit: 1, maxChars: 1000 })
-      if (match) return source('course', match.text, match.line)
-    }
-  }
+  return selectPassages(unit, [{ query, hits }])[0]
 }

@@ -49,6 +49,8 @@ test('additional course evidence is bounded, centered, never overlaps or duplica
   assert.ok(related.text.isWellFormed())
   assert.ok(related.text.length <= 1000)
   assert.ok(related.text.includes('FIFO 先进先出。'))
-  assert.equal(related.line, 90)
+  // The first line is unrelated. Keep the complete matching line.
+  assert.equal(related.line, 91)
+  assert.equal(related.text, text.split('\n')[1])
   assert.equal(related.endLine, 91)
 })

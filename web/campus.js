@@ -630,7 +630,8 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       reader.replaceChildren(tools, excerpt, resources, objective, actions, privacy, chat, nav)
       refresh()
       read(selected, excerpt, example)
-      releaseChat = mountChat(chat, { call, icon, courseId, sessionId, unit: selected, body: excerpt.querySelector('#campus-text') })
+      releaseChat = mountChat(chat, { call, icon, courseId, sessionId, unit: selected, units: data.units,
+        body: excerpt.querySelector('#campus-text') })
       extras()
     }
     showUnit()

@@ -216,6 +216,11 @@ body:has(#campus:not([hidden])) .mast span:first-of-type { display:none }
 .chat-sources summary:hover { color:var(--ink) }
 .chat-sources small { display:block; margin:8px 0 4px }
 .chat-sources blockquote { color:#333; margin:0 0 6px; padding-left:12px; border-color:#ddd; max-height:none }
+.chat-evidence { display:grid; gap:10px; margin-top:6px }
+.chat-evidence.pair { grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:18px }
+.chat-evidence > div { min-width:0 }
+.chat-evidence b { font-weight:600; margin-right:10px }
+.chat-evidence small { display:inline-block; margin-top:2px }
 @container(max-width:570px) {
   #campus .tutor-composer textarea { font-size:16px }
   .chat-head { gap:4px 8px }
