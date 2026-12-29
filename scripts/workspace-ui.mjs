@@ -9,7 +9,8 @@ import assert from 'node:assert/strict'
 
 // Never use the caller's storage or persistent browser profile.
 const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-browser-'))
-const run = createTeacher(createDesktopStore(root))
+let elapsed = 0
+const run = createTeacher(createDesktopStore(root), { now: () => Date.now() + elapsed })
 const server = await startWorkspace(run)
 const channel = process.env.TEACHER_BROWSER || (process.platform === 'win32' ? 'msedge' : 'chrome')
 let browser
@@ -185,6 +186,9 @@ try {
       options: ['命中', '未命中', '必然缺页'], correct: [0, 1], explanation: '检查映射。' },
   ] })
   await page.click('.coach button:has-text("Quiz")')
+  const quizContext = await run('context', { courseId: 'smoke' })
+  await run('teach', { courseId: 'smoke', sessionId, revision: quizContext.revision, evidence: quizContext.evidence,
+    message: '先独立尝试这组题。', question: '怎样判断是否命中？' })
   await page.click('.qz button:has-text("开始练习")')
   await page.check('.qz input[type=radio] >> nth=0')
   await page.check('.qz input[type=checkbox] >> nth=0')
@@ -205,9 +209,23 @@ try {
   await page.click('.qz [type=submit]')
   await page.click('.qz button:has-text("返回课程")')
   await page.waitForSelector('.coach-stats:has-text("错题重练")')
+  await page.waitForSelector('.coach-prior summary')
+  await page.click('.coach-prior summary')
+  await page.waitForSelector('.coach-prior:has-text("先独立尝试")')
+  await page.click('.coach-prior summary')
   await page.waitForSelector('.coach-diagnosis:has-text("confuse.miss")')
-  await page.click('.coach-diagnosis button')
+  assert.equal(await page.locator('[data-advice]').count(), 1)
+  if (process.env.TEACHER_PREVIEW) {
+    await page.locator('.coach').screenshot({ path: join(process.env.TEACHER_PREVIEW, 'teacher-adaptive.png') })
+  }
+  await page.click('[data-advice=contrast] [data-advice-go]')
   await page.waitForSelector('.coach-handoff:has-text("待证伪")')
+  assert.deepEqual((await run('context', { courseId: 'smoke', brief: true })).focus,
+    { goalId: 'os.tlb', reason: 'contrast' })
+  await page.click('.coach [data-signal=hint]')
+  await page.waitForSelector('.coach-handoff:has-text("给我提示")')
+  assert.doesNotMatch(await page.textContent('.coach-handoff'), /待证伪|confuse.miss/)
+  assert.equal((await run('context', { courseId: 'smoke' })).focus, undefined)
   assert.equal((await run('context', { courseId: 'smoke' })).quiz.next, 'transfer')
   await page.waitForSelector('#lesson blockquote')
   assert.equal((await run('open', { courseId: 'smoke' })).revision, 2)
@@ -387,6 +405,34 @@ try {
   await page.click('[data-outcome-refresh]')
   await page.waitForSelector('.outcome-coverage')
   if (process.env.TEACHER_PREVIEW) await page.screenshot({ path: join(process.env.TEACHER_PREVIEW, 'teacher-outcomes.png'), fullPage: true })
+  // Drive the same lesson from a composite miss back to the goal, then
+  // advance the isolated clock without changing any resource revisions.
+  const adaptive = 'adaptive'
+  await run('start', { courseId: adaptive, goal: '多核失效', topics: ['os.shootdown'] })
+  async function attempt(quizId, ids, choice) {
+    const { revision } = await run('quiz_save', { courseId: adaptive, quizId, title: 'Check',
+      questions: ids.map(knowledgeId => ({ type: 'single', knowledgeId, familyId: quizId,
+        prompt: quizId + ' ' + knowledgeId, correct: [1], options: ['A', 'B'], explanation: 'PRIVATE' })) })
+    await run('quiz_submit', { quizId, revision, answers: ids.map(() => [choice]), assistance: ids.map(() => false) })
+  }
+  await attempt('combined', ['os.shootdown'], 0)
+  await navigate('home')
+  await page.click('.course-link:has-text("adaptive")')
+  await page.click('[data-advice=branches] [data-advice-go]')
+  await page.waitForSelector('.coach-handoff:has-text("teacher_graph_focus")')
+  await attempt('separate', ['os.tlb', 'os.page'], 1)
+  await page.click('#lesson button:has-text("刷新课程")')
+  await page.waitForSelector('[data-advice=recheck]:has-text("os.shootdown")')
+  await attempt('combined-new', ['os.shootdown'], 1)
+  await page.click('#lesson button:has-text("刷新课程")')
+  await page.click('[data-advice=recall] [data-advice-go]')
+  await page.waitForSelector('[data-advice=transfer]')
+  assert.equal((await run('context', { courseId: adaptive })).step, 'selfExplain')
+  elapsed += 7 * 86_400_000
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await page.click('[data-advice=retention] [data-advice-go]')
+  await page.waitForSelector('.coach-handoff:has-text("role=retention")')
+  assert.doesNotMatch(await page.textContent('.coach-handoff'), /PRIVATE/)
   assert.deepEqual(errors, [])
   console.log('Passed responsive navigation, graph persistence, lesson sync, experiments, quizzes, diagnosis, transfer, debugging, outcomes and restart')
 } finally {

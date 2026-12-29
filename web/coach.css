@@ -3,15 +3,30 @@
 .coach .coach-row strong { margin-right:auto; color:var(--ink); font-size:16px }
 .coach .plain { font-size:13px; padding:7px 11px }
 .coach .plain[aria-pressed=true] { color:var(--accent); background:var(--tint); border-color:#c7baef }
-.coach-summary { margin:16px 0 }
-.coach-diagnosis { border-left:3px solid var(--accent); margin:16px 0; padding:6px 14px; font-size:14px; line-height:1.65; overflow-wrap:anywhere }
-.coach-diagnosis span { flex:1 1 260px; color:var(--muted) }
+.coach-summary:not(:empty) { margin-top:18px; padding-top:16px; border-top:1px solid var(--line); display:grid; gap:10px }
+.coach-options { margin-top:16px }
+.coach-options small { flex-basis:100% }
 .coach-stats { color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums }
-.coach .advice { margin-top:10px; justify-content:space-between }
+.coach .advice {
+  display:flex; align-items:center; flex-wrap:wrap; gap:14px; margin-top:16px; padding:16px 18px;
+  background:#f7f6ff; border:1px solid #e4dffa; border-radius:10px; color:#515263; line-height:1.65
+}
+.coach .advice > div { flex:1 1 270px; min-width:0 }
+.coach .advice small { color:var(--accent); font-weight:600 }
+.coach .advice strong { display:block; margin:4px 0; color:var(--ink); font-size:16px }
+.coach .advice .cta { background:var(--accent); border-color:#593fbd }
+.coach .advice .cta:hover { background:#4b36ac }
 .coach-note,.coach-handoff { background:#f7f6ff; border-radius:10px; padding:16px; margin-top:16px; line-height:1.75; white-space:pre-wrap }
-.coach-note b { display:block; margin-top:8px }
+.coach-prior { margin-top:12px; line-height:1.75; white-space:pre-wrap }
+.coach-prior summary { padding:8px 0; color:var(--muted); font-weight:560; cursor:pointer }
+.coach-note b,.coach-prior b { display:block; margin-top:8px }
 .coach-handoff { background:var(--base); font-size:13px }
-.coach-handoff div { margin:6px 0 12px; user-select:all }
+.coach-handoff strong { display:block; margin-bottom:4px; font-size:15px }
+.coach-handoff div { margin:10px 0 12px; user-select:all }
 .coach [role=status]:not(:empty) { margin-top:10px }
-@media(max-width:700px) { .coach .plain { min-height:40px } }
-.coach-row .plain { max-width:100%; overflow-wrap:anywhere }
+.coach button { max-width:100%; overflow-wrap:anywhere }
+@media(max-width:700px) {
+  .coach button { min-height:40px }
+  .coach .advice { padding:14px }
+  .coach .advice .cta { width:100% }
+}

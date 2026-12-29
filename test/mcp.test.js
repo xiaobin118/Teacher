@@ -215,4 +215,19 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   assert.deepEqual(received, { revision: local.revision, nodes: local.nodes })
   assert.equal(Object.hasOwn(await other.tool('graph_save', received), 'sources'), false)
   assert.deepEqual((await other.post('graph_get', {})).sources, local.sources)
+  // A browser choice must reach MCP without disclosing the learner's work.
+  const clientCourse = 'focus-test'
+  const lesson = await other.tool('start', { courseId: clientCourse, goal: 'Memory', topics: ['memory'] })
+  const deck = await other.tool('quiz_save', { courseId: clientCourse, quizId: 'probe', title: 'Probe',
+    questions: [{ type: 'single', knowledgeId: 'memory', familyId: 'probe', misconceptionId: 'paging',
+      prompt: 'PRIVATE QUESTION', options: ['A', 'B'], correct: [1], explanation: 'PRIVATE KEY' }] })
+  await other.post('quiz_submit', { quizId: 'probe', revision: deck.revision, assistance: [false], answers: [[0]] })
+  const browser = await other.post('context', { courseId: clientCourse })
+  const target = { goalId: 'memory', reason: 'contrast' }
+  await other.post('signal', { courseId: clientCourse, sessionId: lesson.sessionId, revision: lesson.revision,
+    evidence: browser.evidence, request: 'quiz', focus: target })
+  const refreshed = await other.tool('context', { courseId: clientCourse, brief: true })
+  assert.deepEqual(refreshed.focus, target)
+  assert.equal(refreshed.request, 'quiz')
+  assert.doesNotMatch(JSON.stringify(refreshed), /PRIVATE|options|explanation/)
 })

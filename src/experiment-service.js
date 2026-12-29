@@ -61,6 +61,10 @@ function summary(row) {
 // The library is ordered by most recent write. Never send text or individual predictions
 // through the lesson context, and never carry an old course's observations into a new session.
 export function experimentSummary(store, courseId) {
+  return experimentSignals(store, courseId)?.summary ?? null
+}
+
+export function experimentSignals(store, courseId) {
   if (!store.readResource || !tutorialCourseKey(courseId)) return null
   const { items } = snapshot(store)
   if (!items.length) return null
@@ -70,7 +74,9 @@ export function experimentSummary(store, courseId) {
   const row = related.find(item => item.observation)
   const latest = row ? { experimentId: row.experimentId, steps: row.spec.frames.length,
     ...summary(row).observation } : null
-  return { count: related.length, latest }
+  return { summary: { count: related.length, latest },
+    activity: related.reduce((total, item) => total + item.revision, 0),
+    unopened: !related[0].observation }
 }
 
 export function runExperiment(store, command, args) {

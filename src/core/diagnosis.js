@@ -1,16 +1,14 @@
 // Copyright (c) 2026 karliar (xiaobin118)
 // SPDX-License-Identifier: MIT
 
-const windowMs = 30 * 86_400_000
+import { independentAttempt, recent } from './evidence.js'
 const id = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,79}$/.test(value)
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0
 
 function independent(event, now) {
   return Number.isSafeInteger(event.timestamp) && event.timestamp >= 0
-    && event.timestamp <= now && now - event.timestamp <= windowMs
-    && event.retry === false && !event.familiar && event.assisted === false
-    && !event.hintLevel && !event.solutionSeen && !event.externalHelp
-    && typeof event.correct === 'boolean' && id(event.topic) && id(event.familyId) && id(event.quizId)
+    && event.timestamp <= now && now - event.timestamp <= recent
+    && independentAttempt(event) && id(event.topic) && id(event.familyId) && id(event.quizId)
 }
 
 // Author-supplied tags suggest questions to ask. They cannot establish why

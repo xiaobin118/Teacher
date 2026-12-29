@@ -161,9 +161,13 @@ function familiarQuestions(decks) {
 // Detect repeats across all active courses before scoping a diagnostic to
 // one course. A legacy score by itself never generates a synthetic result.
 export function readEvidence(store, onlyCourse) {
+  return collectEvidence(store, load(store).value, onlyCourse)
+}
+
+function collectEvidence(store, bank, onlyCourse) {
   const sessions = new Map()
   const events = []
-  const decks = load(store).value.filter(({ courseId, sessionId, attempts, pending }) => {
+  const decks = bank.filter(({ courseId, sessionId, attempts, pending }) => {
     if (!attempts && !pending) return false
     if (!sessions.has(courseId)) sessions.set(courseId, store.read(courseId)?.session.sessionId)
     return sessions.get(courseId) === sessionId
@@ -196,7 +200,28 @@ export function quizSummary(store, courseId) {
   if (!store.readResource) return null
   const session = store.read(courseId)?.session
   if (!session) return null
-  const decks = load(store).value.filter(q => q.courseId === courseId && q.sessionId === session.sessionId)
+  return quizSignals(store, courseId, session.sessionId).summary
+}
+
+// Validate the bank once per context. The closures keep keys, prompts and
+// options out of serialized teaching responses.
+export function quizSignals(store, courseId, sessionId) {
+  const bank = load(store).value
+  const decks = bank.filter(q => q.courseId === courseId && q.sessionId === sessionId)
+  return {
+    summary: summarize(decks),
+    activity: decks.reduce((total, deck) => total + 1 + deck.attempts, 0),
+    evidence: () => collectEvidence(store, bank),
+    count(focus, parents = []) {
+      if (!focus) return decks.length
+      const targets = new Set([focus.goalId, ...parents])
+      return decks.filter(deck => deck.questions.some(q => targets.has(q.knowledgeId)
+        && (focus.reason !== 'retention' || q.role === 'retention'))).length
+    },
+  }
+}
+
+function summarize(decks) {
   if (!decks.length) return null
   const weak = decks.flatMap(q => q.missed.map(i => q.questions[i].knowledgeId))
   return {

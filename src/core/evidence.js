@@ -1,14 +1,20 @@
 // Copyright (c) 2026 karliar (xiaobin118)
 // SPDX-License-Identifier: MIT
 
-const recent = 30 * 86_400_000
+export const recent = 30 * 86_400_000
+
+export function independentAttempt(event) {
+  return event.retry === false && !event.familiar && event.assisted === false
+    && !event.hintLevel && !event.solutionSeen && !event.externalHelp
+    && typeof event.correct === 'boolean'
+}
 const priority = ['missed', 'unknown', 'assisted', 'unverified', 'retry', 'stale', 'correct']
 
 function classify(event, now) {
   if (now - event.timestamp > recent) return 'stale'
   if (event.retry || event.familiar) return 'retry'
   if (event.assisted === true) return 'assisted'
-  if (event.assisted !== false || event.retry !== false || typeof event.correct !== 'boolean') return 'unverified'
+  if (!independentAttempt(event)) return 'unverified'
   return event.correct ? 'correct' : 'missed'
 }
 
