@@ -1,4 +1,11 @@
 import { extractPdf } from './pdf.js'
+import { cs336 } from './cs336.js'
+
+let readingSize = 18
+try {
+  const saved = Number(localStorage.getItem('teacher.reader.font'))
+  if (Number.isInteger(saved) && saved >= 16 && saved <= 24) readingSize = saved
+} catch { /* Storage may be disabled in the host browser. */ }
 
 const limit = 3_000_000
 const topicId = /^[a-z0-9][a-z0-9._-]{0,79}$/
@@ -76,7 +83,7 @@ const guidance = new Map([
   ['每个单元仅保留前 30 个不同的链接。', 'Only the first 30 distinct links per unit were kept.'],
 ])
 
-export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, onStudy, onSelect }) {
+export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, showExample, onStudy, onSelect }) {
   const en = language === 'en'
   const t = (zh, english) => en ? english : zh
   const localize = text => en ? guidance.get(text) ?? text.replace(/^已将 (\d+) 个单元合并为 300 个，保留每组首个标题和完整行范围。$/,
@@ -126,7 +133,12 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       try { data = await request('open') } catch (error) {
         if (issue(error) !== 'not_found') throw error
       }
-      if (mounted()) data ? workspace(data) : importer()
+      if (!mounted()) return
+      if (data) workspace(data)
+      else {
+        const editor = importer()
+        if (showExample) await previewExample(editor)
+      }
     }, load)
   }
   function warnings(items, expanded) {
@@ -153,6 +165,11 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     return list
   }
 
+  async function previewExample(editor) {
+    const input = { kind: 'textbook', title: cs336.title, content: cs336.content }
+    const data = await request('preview', input)
+    if (mounted()) review(data, input, editor)
+  }
   function importer() {
     const editor = el('div', '', 'campus-card campus-editor')
     const file = field('input', 'file'), kind = field('select', 'kind')
@@ -249,11 +266,18 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         }
       })
     }, 'cta')
-    editor.append(el('h2', t('导入课程资料', 'Import course material')), help,
+    const example = button('cs336', t('预览 CS336 示例', 'Preview CS336'), () => {
+      run(t('正在整理示例…', 'Preparing example…'), () => previewExample(editor))
+    })
+    const sample = row(el('strong', 'Stanford CS336'), example)
+    sample.classList.add('campus-sample')
+    sample.append(el('small', t('按 2026 年春季课表编排的 19 节中文导读，由 Teacher 编写。确认导入后才会保存。', '19 Chinese study notes by Teacher following the Spring 2026 schedule. Saved only after confirmation.')))
+    editor.append(el('h2', t('导入课程资料', 'Import course material')), sample, help,
       row(label(t('资料类型', 'Source type'), kind), label(t('本地文件（可选）', 'Local file (optional)'), file)),
       label(t('资料名称', 'Title'), title), source, label(t('正文或 HTML 源码', 'Text or HTML source'), content),
       row(size, preview), el('small', t('资料在本机处理。导入前请移除隐私信息和访问凭据。', 'Processed locally. Remove private information and credentials before importing.')))
     panel.replaceChildren(editor)
+    return editor
   }
 
   function review(data, input, editor) {
@@ -265,7 +289,8 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         el('p', localize(unit.objective)), links(unit.links))
       list.append(li)
     }
-    const back = button('back', t('← 修改资料', '← Edit source'), () => {
+    const example = input.content === cs336.content
+    const back = button('preview-back', example ? t('← 返回导入', '← Back') : t('← 修改资料', '← Edit source'), () => {
       alert.replaceChildren()
       panel.replaceChildren(editor)
       editor.scrollIntoView({ block: 'nearest' })
@@ -288,6 +313,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     apply.disabled = true
     reviewed.onchange = () => { apply.disabled = !reviewed.checked }
     card.append(row(el('h2', data.title), back), el('p', [input.url, t('共 ' + data.units.length + ' 个单元', data.units.length + ' units')].filter(Boolean).join(' · ')),
+      ...(example ? [el('p', cs336.content.split('\n').slice(1, 5).join('\n')), links([cs336.source])] : []),
       warnings(data.warnings, true), list, row(check, apply))
     panel.replaceChildren(card)
     card.scrollIntoView({ block: 'nearest' })
@@ -317,10 +343,13 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const progress = row(count, meter)
     if (data.url) progress.append(links([{ label: t('课程原网页', 'Source page'), url: data.url }]))
     const banner = el('div', '', 'campus-cover')
-    const eyebrow = el('span', t('课程路线', 'Course roadmap'), 'campus-eyebrow')
+    const example = data.title === cs336.title && data.units.length === cs336.lessons.length &&
+      data.units.every(u => cs336.lessons[Number(u.id.slice(1)) - 1]?.[0] === u.title)
+    const eyebrow = el('span', example ? 'STANFORD  /  SPRING 2026' : t('课程路线', 'Course roadmap'), 'campus-eyebrow')
     eyebrow.prepend(icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'))
     const intro = el('div', '', 'campus-intro')
-    intro.append(eyebrow, el('h2', data.title), progress)
+    intro.append(eyebrow, el('h2', data.title))
+    if (example) intro.append(links([cs336.source]))
     banner.append(document.getElementById('course-landscape').content.cloneNode(true), intro)
     head.append(banner, warnings(data.warnings, false))
     const layout = el('div', '', 'campus-layout')
@@ -345,13 +374,68 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const navHead = row(el('strong', t('课程目录', 'Course outline')), el('small', data.units.length + t(' 个单元', ' units')))
     toggle.setAttribute('aria-label', t('学习顺序，共享进度', 'Study order, shared progress'))
     navigator.append(navHead, toggle, find, list)
-    outline.append(browse, navigator)
+    outline.append(browse, head, progress, navigator)
     const detail = el('div', '', 'campus-detail')
     const reader = el('article', '', 'campus-card campus-reader')
     const tools = el('div', '', 'campus-tools')
-    detail.append(reader)
-    layout.append(outline, detail)
-    panel.replaceChildren(head, layout)
+    const companion = field('aside', 'companion')
+    companion.setAttribute('aria-label', t('学习助手', 'Study companion'))
+    const drawer = el('dialog', '', 'companion-drawer')
+    drawer.setAttribute('aria-label', companion.getAttribute('aria-label'))
+    const narrow = matchMedia('(max-width: 1099px)')
+    const close = button('close-guide', '', () => {
+      if (drawer.open) drawer.close()
+      else {
+        layout.classList.add('guide-folded')
+        launch.focus()
+      }
+    }, '')
+    close.setAttribute('aria-label', t('收起学习助手', 'Hide companion'))
+    close.append(icon('M4 4h16v16H4zM14 4v16M8 9l3 3-3 3'))
+    const name = el('strong', t('学习助手', 'Study companion'))
+    name.prepend(icon('m10 4 2.3 6.7L19 13l-6.7 2.3L10 22l-2.3-6.7L1 13l6.7-2.3zM19 2v6m-3-3h6'))
+    const bar = row(name, close)
+    bar.classList.add('companion-header')
+    companion.append(bar)
+    const launch = button('guide', t('学习助手', 'Companion'), () => {
+      layout.classList.remove('guide-folded')
+      if (narrow.matches) {
+        drawer.append(companion)
+        drawer.showModal()
+      }
+      close.focus({ preventScroll: true })
+    }, '')
+    launch.prepend(icon('M4 4h16v16H4zM14 4v16M10 9l-3 3 3 3'))
+    launch.setAttribute('aria-controls', companion.id)
+    drawer.onclose = () => {
+      layout.append(companion)
+      if (mounted() && narrow.matches) launch.focus()
+    }
+    drawer.onclick = event => { if (event.target === drawer) drawer.close() }
+    const decrease = button('smaller', 'A−', () => resize(readingSize - 1), '')
+    const increase = button('larger', 'A+', () => resize(readingSize + 1), '')
+    const reset = button('font', '', () => resize(18), '')
+    for (const [btn, tooltip] of [[decrease, t('缩小字号', 'Smaller text')], [increase, t('放大字号', 'Larger text')],
+      [reset, t('恢复默认字号', 'Reset font size')]]) {
+      btn.title = tooltip
+      btn.setAttribute('aria-label', tooltip)
+    }
+    function resize(size, remember = true) {
+      readingSize = Math.min(24, Math.max(16, size))
+      box.style.setProperty('--reader-size', readingSize + 'px')
+      reset.textContent = readingSize + ' px'
+      decrease.disabled = readingSize <= 16
+      increase.disabled = readingSize >= 24
+      if (remember) {
+        try { localStorage.setItem('teacher.reader.font', String(readingSize)) } catch { /* Use this tab only. */ }
+      }
+    }
+    resize(readingSize, false)
+    const toolbar = row(row(decrease, reset, increase), launch)
+    toolbar.classList.add('reading-toolbar')
+    detail.append(toolbar, reader)
+    layout.append(outline, detail, companion)
+    panel.replaceChildren(layout, drawer)
 
     function drawList() {
       const query = search.value.trim().toLowerCase()
@@ -396,7 +480,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       showUnit()
       reader.focus({ preventScroll: true })
       const top = reader.getBoundingClientRect().top
-      if (top < 0 || top > window.innerHeight / 2) reader.scrollIntoView({ block: 'start' })
+      if (top < toolbar.offsetHeight || top > window.innerHeight / 2) reader.scrollIntoView({ block: 'start' })
     }
     const kicker = el('small', '', 'campus-kicker'), heading = el('h3'), objective = el('p', '', 'campus-goal')
     const star = button('star', '', () => update({ unitId: selected.id, starred: !selected.starred }, star))
@@ -505,7 +589,8 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     }
     function extras() {
       const container = field('div', 'extras')
-      detail.replaceChildren(reader, container)
+      companion.replaceChildren(bar, container)
+      companion.scrollTop = 0
       onSelect?.(selected, container, async change => {
         const unitId = selected.id
         const result = await request('link', { ...change, revision: data.revision, unitId })
@@ -537,13 +622,13 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       resources.replaceChildren(links(selected.links))
       reader.replaceChildren(tools, excerpt, resources, objective, actions, privacy, nav)
       refresh()
-      read(selected, excerpt)
+      read(selected, excerpt, example)
       extras()
     }
     showUnit()
   }
 
-  function read({ id: unitId, title }, excerpt) {
+  function read({ id: unitId, title }, excerpt, example) {
     const text = field('div', 'text')
     text.tabIndex = 0
     const info = el('small')
@@ -567,8 +652,12 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         // Hide only a repeated Markdown heading. Preserve code, whitespace
         // and literal source characters without interpreting arbitrary HTML.
         const first = !offset && /^ {0,3}#{1,6}[ \t]+([^\n]+)\n+/.exec(result.text)
-        text.textContent = first && first[1].replace(/\s+#+\s*$/, '').trim() === title &&
+        const body = first && first[1].replace(/\s+#+\s*$/, '').trim() === title &&
           result.text.slice(first[0].length).trim() ? result.text.slice(first[0].length) : result.text
+        if (example && !offset && body.trim() === cs336.lessons[Number(unitId.slice(1)) - 1].slice(1).join('\n\n')) {
+          text.replaceChildren(...body.trim().split('\n\n').map((part, i) =>
+            el(part.startsWith('    ') ? 'pre' : (!i || (unitId === 'u1' && i === 2)) ? 'h4' : 'p', part.trim().replace(/\n    /g, '\n'))))
+        } else text.textContent = body
         pager.hidden = !offset && result.nextOffset == null
         text.scrollTop = 0
         info.textContent = t('第 ' + pages.length + ' 页', 'Page ' + pages.length)

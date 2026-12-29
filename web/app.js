@@ -8,6 +8,7 @@ import { mountOutcomes } from './outcomes.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
 import { mountCampus } from './campus.js'
+import { cs336 } from './cs336.js'
 import { unitGuide } from './unit-guide.js'
 
 const byId = id => document.getElementById(id)
@@ -122,7 +123,11 @@ function select(page) {
   sequence++
   releaseCoach?.()
   releaseCoach = null
-  if (compact.matches) toggleRail(false)
+  const previous = activePage
+  activePage = page
+  if (page !== 'campus') byId('campus').querySelector('dialog[open]')?.close()
+  if (compact.matches || page === 'campus') toggleRail(false)
+  else if (previous === 'campus') toggleRail(desktopRail)
   message('')
   for (const id of Object.keys(pages)) byId(id).hidden = id !== page
   byId('title').textContent = pages[page]
@@ -131,11 +136,10 @@ function select(page) {
     else item.removeAttribute('aria-current')
   }
   byId('crumb').textContent = page === 'home' ? '工作台' : pages[page]
-  if (page !== activePage) {
+  if (page !== previous) {
     byId('title').focus({ preventScroll: true })
     window.scrollTo(0, 0)
   }
-  activePage = page
 }
 
 function navigate(page) {
@@ -174,15 +178,24 @@ function navigate(page) {
   }
 }
 
-function start(topic, label, reference = false) {
+function start(topic, label, reference = false, example = false) {
   if (pending) return
   const form = byId('course-form')
   form.reset()
+  form.toggleAttribute('data-example', example)
   const warning = byId('topic-warning')
   warning.hidden = !reference
   warning.textContent = reference ? '示例 ID 为 ' + topic + '。默认不关联个人图谱。确认含义一致后，可在下方填写对应的个人知识点 ID。' : ''
   message('', form.querySelector('[role=alert]'))
-  if (topic) {
+  if (example) {
+    const ids = new Set(library.map(c => c.courseId))
+    let id = 'cs336'
+    for (let n = 2; ids.has(id); n++) id = 'cs336-' + n
+    form.elements.goal.value = cs336.title
+    form.elements.courseId.value = id
+    warning.hidden = false
+    warning.textContent = '新建课程后可预览 Teacher 编写的 19 节中文导读。核对目录后再确认导入。'
+  } else if (topic) {
     form.elements.goal.value = '理解' + (label || topic).slice(0, 238)
     form.elements.topics.value = reference ? '' : topic
     form.elements.courseId.value = topic.replaceAll('.', '-').slice(0, 64)
@@ -233,7 +246,8 @@ function showCourses(courses) {
   begin.onclick = () => latest ? openCourse(latest.courseId) : start()
   recent.hidden = !ongoing.length
   recent.querySelector('div').replaceChildren(...ongoing.slice(0, 5).map(c => {
-    const link = button(c.goal, () => openCourse(c.courseId), 'recent-link')
+    const link = button('', () => openCourse(c.courseId), 'recent-link')
+    link.append(element('span', c.goal), element('small', c.courseId))
     link.title = c.goal + ' · ' + c.courseId
     return link
   }))
@@ -291,12 +305,12 @@ function renderLibrary() {
 }
 search.oninput = renderLibrary
 
-function openCampus(session, initialUnit) {
+function openCampus(session, initialUnit, showExample = false) {
   const { courseId, sessionId } = session
   const root = element('div')
   byId('campus').replaceChildren(root)
   byId('campus-back').onclick = () => openCourse(courseId)
-  mountCampus({ root, call: request, courseId, sessionId, initialUnit, language: 'zh',
+  mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, language: 'zh',
     onStudy(unit) {
       task('open', { courseId }, lesson => {
         if (sessionId !== lesson.sessionId) return message(errors.conflict)
@@ -398,6 +412,7 @@ for (const el of document.querySelectorAll('[data-close]')) el.onclick = () => {
 }
 byId('start').oncancel = event => { if (pending) event.preventDefault() }
 byId('new').onclick = begin.onclick = () => start()
+byId('start-cs336').onclick = () => start(null, null, false, true)
 byId('refresh').onclick = () => navigate('home')
 byId('course-form').onsubmit = event => {
   event.preventDefault()
@@ -406,15 +421,22 @@ byId('course-form').onsubmit = event => {
   args.topics = args.topics.trim().split(/[,，\s]+/).filter(Boolean)
   task('start', args, session => {
     byId('start').close()
-    showLesson(session)
+    if (form.hasAttribute('data-example')) {
+      course = session
+      select('campus')
+      openCampus(session, undefined, true)
+    } else showLesson(session)
   }, form)
 }
 
 const compact = matchMedia('(max-width: 930px)')
 const rail = byId('sidebar'), menu = byId('menu'), grip = byId('resize')
-let activePage = 'home'
+let activePage = 'home', desktopRail = true
+const drawer = () => compact.matches || activePage === 'campus'
 function toggleRail(open) {
-  const modal = compact.matches && open
+  const modal = drawer() && open
+  if (!drawer()) desktopRail = open
+  document.body.classList.toggle('rail-drawer', drawer())
   document.body.classList.toggle('rail-open', open)
   rail.inert = !open
   document.querySelector('main').inert = modal
@@ -442,6 +464,8 @@ grip.onkeydown = e => {
     resizeRail(Number(grip.getAttribute('aria-valuenow')) + (e.key === 'ArrowLeft' ? -8 : 8))
   }
 }
-compact.onchange = () => toggleRail(!compact.matches)
+compact.onchange = () => {
+  if (activePage !== 'campus') toggleRail(!compact.matches && desktopRail)
+}
 toggleRail(!compact.matches)
 navigate('home')

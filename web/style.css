@@ -15,31 +15,40 @@ button:disabled { opacity:.55; cursor:default }
 body[aria-busy] :is(button,.lesson-card) { pointer-events:none }
 .ico { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round }
 .rail {
-  position:fixed; inset:0 auto 0 0; width:var(--rail); padding:0 14px; background:#fafafb;
-  border-right:1px solid var(--line); display:flex; flex-direction:column; gap:30px; z-index:3;
+  position:fixed; inset:0 auto 0 0; width:var(--rail); padding:0 14px; background:#f6f8f7;
+  border-right:1px solid #dfe7e3; display:flex; flex-direction:column; gap:20px; z-index:3;
+  overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
   transition:transform .22s cubic-bezier(.2,.8,.3,1); transform:translateX(-101%);
 }
 .rail-open .rail { transform:none }
 .rail-open .desk { margin-left:var(--rail) }
 .rail-open:has(#resize:active) { user-select:none }
-#resize { position:absolute; top:0; right:-4px; bottom:0; width:8px; cursor:col-resize; touch-action:none }
-#resize:hover { background:#7256e21c }
+#resize { position:absolute; top:0; right:0; bottom:0; width:6px; cursor:col-resize; touch-action:none }
+#resize:hover { background:#15655824 }
 .brand,.local-label,.rail nav button,.mast,.cta,.plain,.desk-row,.search,.shortcuts button,.meta,footer {
   display:flex; gap:10px; align-items:center
 }
 .brand { height:68px; flex:none; padding:0 9px; font-size:21px; font-weight:680; letter-spacing:-.8px }
 .brand svg { width:30px }
-.rail small { display:block; margin:0 12px 9px; font-size:12px; color:var(--muted) }
-.rail nav { display:grid; gap:4px }
-.rail nav button,.recent-link { width:100%; text-align:left; padding:9px 12px; border-radius:8px; color:#52525b; font-weight:520 }
-.rail button:hover,#menu:hover { background:#eeeef1; color:var(--ink) }
-.rail nav button[aria-current] { background:#eaeaec; color:var(--ink); font-weight:650 }
-#recent { min-height:0; overflow:auto; border-top:1px solid var(--line); padding-top:22px }
-.recent-link { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px }
-.recent-link::before { content:""; width:7px; height:7px; background:#9179e5; margin:0 12px 2px 2px; display:inline-block; border-radius:50% }
-.recent-link:nth-child(2n)::before { background:#57b9b0 }
-.recent-link:nth-child(3n)::before { background:#e3aa58 }
-.local-label { margin-top:auto; border-top:1px solid var(--line); padding:20px 9px; font-size:13px; color:var(--muted) }
+.brand rect { fill:#165e52 }
+.brand path:last-child { stroke:#ffcf84 }
+.rail small { display:block; margin:0 12px 6px; font-size:13px; color:#61726b; font-weight:550 }
+.rail nav { display:grid; gap:4px; flex:none }
+.rail nav small:not(:first-child) { margin-top:17px }
+.rail nav button,.recent-link { width:100%; text-align:left; padding:10px 12px; border-radius:10px; color:#364640; font-weight:520; font-size:15px; gap:12px }
+.rail button:hover,#menu:hover { background:#e8eeeb; color:#14362e }
+.rail nav button[aria-current] { background:#dcefe7; color:#0e5949; font-weight:650 }
+.rail nav .ico { width:20px; height:20px }
+#recent { flex:none; border-top:1px solid var(--line); padding-top:18px }
+.recent-link { display:block; font-size:14px; overflow-wrap:anywhere; line-height:1.45 }
+.recent-link small { margin:4px 0 0; font-size:12px; font-weight:400 }
+.rail-drawer .rail { width:min(288px,87vw); background:white }
+.rail-drawer.rail-open .rail { box-shadow:8px 0 40px #152f2414 }
+.rail-drawer.rail-open .desk { margin-left:0 }
+.rail-drawer.rail-open { overflow:hidden }
+.rail-drawer #dismiss { display:block }
+.rail-drawer #resize { display:none }
+.local-label { margin-top:auto; border-top:1px solid var(--line); padding:18px 10px; font-size:14px; color:var(--muted) }
 #dismiss { display:none }
 #shade { position:fixed; inset:0; background:#10101c55; z-index:2 }
 .mast { height:68px; border-bottom:1px solid var(--line); padding:0 clamp(16px,3vw,48px); color:var(--muted); font-size:13px }
@@ -67,7 +76,10 @@ h1,h2,p { margin:0 }
 .lead small:before { content:""; width:7px; height:7px; background:#856de7; border-radius:50%; box-shadow:0 0 0 4px #e8e4ff }
 .lead h2 { margin:10px 0 5px; font-size:clamp(21px,2.42cqw,30px); text-wrap:balance; letter-spacing:-.6px; line-height:1.36; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
 .lead p { color:#616070; font-size:13px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-.lead .cta { margin-top:24px; gap:16px; background:var(--accent); border-color:#593fbd; box-shadow:0 2px 4px #52409c26 }
+.start-links { display:flex; align-items:center; flex-wrap:wrap; margin-top:22px; gap:6px 20px }
+#start-cs336 { color:#534298; font-weight:600; padding:8px 0 }
+#start-cs336:hover { text-decoration:underline; text-underline-offset:4px }
+.lead .cta { gap:16px; background:var(--accent); border-color:#593fbd; box-shadow:0 2px 4px #52409c26 }
 .lead .cta:hover { background:#4b36ac }
 .art { position:absolute; width:40%; right:1%; max-height:98%; transition:transform .35s ease-out }
 .lead:has(button:hover) .art { transform:translateY(-4px) rotate(-2deg) }
