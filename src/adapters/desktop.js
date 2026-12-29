@@ -15,8 +15,8 @@ const MAX_EVENTS = 512
 const MAX_BYTES = 256 * 1024
 const RESOURCE_BYTES = 1024 * 1024
 // 128 decks × 4 KiB for 16 batches of per-question evidence and pending hints.
-const sessionFile = /^source-[a-f0-9]{64}$/
-const resourceLimit = key => sessionFile.test(key) ? 16 * RESOURCE_BYTES
+const sessionFile = /^(?:source|study)-[a-f0-9]{64}$/
+const resourceLimit = key => key.startsWith('source-') ? 16 * RESOURCE_BYTES
   : RESOURCE_BYTES + (key === 'quizzes' ? 512 * 1024 : 0)
 const resources = new Set(['graph', 'quizzes', 'experiments', 'coaching'])
 

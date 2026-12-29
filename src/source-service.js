@@ -14,7 +14,14 @@ export const sourceCommands = {
     limit: z.int().min(1).max(6).optional(), maxChars: z.int().min(80).max(6000).optional() }),
 }
 
+const outlineSchema = z.strictObject({
+  kind: z.literal('textbook'), warnings: z.array(z.string().max(500)).max(30),
+  units: z.array(z.strictObject({ title: sourceTitle, level: z.int().min(1).max(6),
+    line: z.int().positive(), endLine: z.int().positive(), objective: z.string().max(280),
+    links: z.array(z.never()).max(0) })).min(1).max(300),
+})
 const record = z.strictObject({
+  outline: outlineSchema.optional(),
   courseId, sessionId, title: sourceTitle, content: sourceText, digest: z.string().regex(/^[a-f0-9]{64}$/),
   index: z.array(z.strictObject({ start: z.int().nonnegative(), end: z.int().positive(), line: z.int().positive() })).min(1).max(20000),
 })
@@ -40,14 +47,16 @@ export function readSource(store, { owner, key }) {
 }
 
 // Editions are immutable. Changing a course ID's session cannot reattach a previous edition.
-export function saveSource(store, context, title, input) {
+export function saveSource(store, context, title, input, outline) {
   const { owner, key } = context
   const content = input.replace(/\r\n?|\u2028|\u2029/g, '\n')
   const index = indexText(content)
   if (!index.length) fail('invalid')
   if (index.length > 20000) fail('capacity')
   const digest = hash(content)
-  store.writeResource('source-' + key, 0, { ...owner, title, digest, content, index }, owner)
+  const data = record.safeParse({ ...owner, title, digest, content, index, outline })
+  if (!data.success) fail('invalid')
+  store.writeResource('source-' + key, 0, data.data, owner)
   return { title, digest, chunks: index.length, characters: content.length }
 }
 

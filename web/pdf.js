@@ -1,8 +1,6 @@
-const maxBytes = 16 * 1024 * 1024
-const maxPages = 200
-const maxChars = 250000
-
-async function readPages(document) {
+async function readPages(document, book) {
+  const maxPages = book ? 1200 : 200
+  const maxChars = book ? 3000000 : 250000
   if (document.numPages > maxPages) throw new Error('capacity')
   let text = ''
   for (let i = 1; i <= document.numPages; i++) {
@@ -28,7 +26,8 @@ async function readPages(document) {
 
 // Parse only the selected bytes in a dedicated local worker. Owning its port
 // lets the timeout terminate even a parser that cannot acknowledge destroy().
-export async function extractPdf(file) {
+export async function extractPdf(file, book = false) {
+  const maxBytes = (book ? 64 : 16) * 1024 * 1024
   if (!file?.size) throw new Error('invalid')
   if (file.size > maxBytes) throw new Error('capacity')
   let timer, port, worker, expired = false
@@ -36,7 +35,7 @@ export async function extractPdf(file) {
     timer = setTimeout(() => {
       expired = true
       reject(new Error('timeout'))
-    }, 20000)
+    }, book ? 90000 : 20000)
   })
   async function parse() {
     const data = new Uint8Array(await file.arrayBuffer())
@@ -53,7 +52,7 @@ export async function extractPdf(file) {
       disableFontFace: true, verbosity: 0,
     })
     try {
-      return await readPages(await task.promise)
+      return await readPages(await task.promise, book)
     } finally {
       await task.destroy()
     }

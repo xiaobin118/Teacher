@@ -20,6 +20,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
 assets.set('/', assets.get('/index.html'))
 addPdfAssets(assets)
 const routes = new Map([
+  'curriculum_preview', 'curriculum_apply', 'curriculum_open', 'curriculum_unit', 'curriculum_update',
   'material_preview', 'material_apply', 'transfer_plan', 'outcomes', 'topic_memory', 'daily_plan',
   'list', 'dashboard', 'review_queue', 'open', 'step', 'start', 'context', 'signal', 'graph_get', 'graph_save',
   'quiz_list', 'quiz_open', 'quiz_hint', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
@@ -27,7 +28,8 @@ const routes = new Map([
 const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 async function input(req, command) {
-  const limit = command.startsWith('material_') ? 2 * 1024 * 1024
+  const limit = ['curriculum_preview', 'curriculum_apply'].includes(command) ? 16 * 1024 * 1024
+    : command.startsWith('material_') ? 2 * 1024 * 1024
     : ['experiment_save', 'graph_save'].includes(command) ? 1024 * 1024 : 65536
   const chunks = []
   let size = 0

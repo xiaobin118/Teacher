@@ -1,0 +1,110 @@
+import { z } from 'zod'
+import { courseId, sessionId, fail, hash, scope, readSource, saveSource, sourceTitle, sourceText } from './source-service.js'
+import { compileTextbook } from './core/textbook.js'
+
+const owner = { courseId, sessionId }
+const reader = { courseId, sessionId: sessionId.optional() }
+const edition = { ...owner, kind: z.literal('textbook'), title: sourceTitle, content: sourceText }
+const unitId = z.string().regex(/^u[1-9]\d{0,2}$/)
+const track = z.enum(['official', 'personal'])
+const flags = { completed: z.boolean().optional(), starred: z.boolean().optional(), topic: sessionId.optional() }
+const state = z.strictObject({ ...owner, track, changes: z.record(unitId, z.strictObject(flags)) })
+export const curriculumCommands = {
+  curriculum_preview: z.strictObject(edition),
+  curriculum_apply: z.strictObject({ ...edition, token: z.string().length(64), reviewed: z.literal(true) }),
+  curriculum_open: z.strictObject({ ...reader, page: z.int().min(1).max(15).optional() }),
+  curriculum_unit: z.strictObject({ ...reader, unitId, offset: z.int().min(0).max(3000000).optional() }),
+  curriculum_update: z.strictObject({ ...owner, revision: z.int().nonnegative(), track: track.optional(),
+    unitId: unitId.optional(), ...flags }),
+}
+
+function textbook(content, title) {
+  const { units, warnings } = compileTextbook(content, title)
+  return { kind: 'textbook', warnings, units: units.map(unit => ({ ...unit, links: [] })) }
+}
+
+function build(args) {
+  const content = args.content.replace(/\r\n?|\u2028|\u2029/g, '\n')
+  return { content, outline: textbook(content, args.title) }
+}
+
+const numbered = units => units.map((unit, i) => ({ ...unit, id: 'u' + (i + 1) }))
+
+export function loadCurriculum(store, context) {
+  const { owner, key } = context
+  const source = readSource(store, context)
+  const outline = source.outline ?? textbook(source.content, source.title)
+  const resource = 'study-' + key
+  const saved = store.readResource(resource)
+  const parsed = state.safeParse(saved ? saved.value : { ...owner, track: 'official', changes: {} })
+  if (!parsed.success || parsed.data.courseId !== owner.courseId || parsed.data.sessionId !== owner.sessionId ||
+    Object.keys(parsed.data.changes).some(id => Number(id.slice(1)) > outline.units.length)) fail('corrupt')
+  return { resource, source, outline, revision: saved?.revision ?? 0, progress: parsed.data }
+}
+
+function present(data, key) {
+  const { source, outline, progress, revision } = data
+  const units = numbered(outline.units).map(unit => ({
+    ...unit, topic: 'unit.' + key.slice(0, 20) + '.' + unit.id,
+    completed: false, starred: false, ...progress.changes[unit.id],
+  }))
+  if (progress.track === 'personal') {
+    for (const u of units) u.reason = u.completed ? 'completed' : u.starred ? 'starred' : 'next'
+    units.sort((a, b) => Number(a.completed) - Number(b.completed) || Number(b.starred) - Number(a.starred))
+  }
+  return { courseId: source.courseId, sessionId: source.sessionId, title: source.title, digest: source.digest,
+    kind: outline.kind, track: progress.track, revision, warnings: outline.warnings, units }
+}
+
+function excerpt(source, unit, offset = 0) {
+  const { line, endLine } = unit
+  const body = source.content.split('\n', endLine).slice(line - 1).join('\n')
+  if (offset > body.length || /[\uDC00-\uDFFF]/.test(body.charAt(offset))) fail('invalid')
+  let end = Math.min(body.length, offset + 2400)
+  if (/[\uDC00-\uDFFF]/.test(body.charAt(end))) end--
+  return { ...unit, digest: source.digest, offset, text: body.slice(offset, end), nextOffset: end < body.length ? end : null }
+}
+
+export function runCurriculum(store, command, input) {
+  const parsed = curriculumCommands[command].safeParse(input)
+  if (!parsed.success) fail('invalid')
+  const args = parsed.data
+  const context = scope(store, args)
+  const { owner, key } = context
+  if (command === 'curriculum_preview' || command === 'curriculum_apply') {
+    const { title } = args
+    const { content, outline } = build(args)
+    if (!outline.units.length) fail('invalid')
+    const token = hash(JSON.stringify([key, title, content, outline]))
+    if (command === 'curriculum_preview') {
+      return { token, title, warnings: outline.warnings, units: numbered(outline.units) }
+    }
+    if (token !== args.token) fail('conflict')
+    saveSource(store, context, title, content, outline)
+  }
+  const data = loadCurriculum(store, context)
+  const view = present(data, key)
+  if (command === 'curriculum_open' || command === 'curriculum_apply') {
+    if (args.page) {
+      const start = (args.page - 1) * 20
+      return { ...view, total: view.units.length, page: args.page, units: view.units.slice(start, start + 20) }
+    }
+    return view
+  }
+  const unit = view.units.find(u => u.id === args.unitId)
+  if (command === 'curriculum_unit') {
+    if (!unit) fail('not_found')
+    return excerpt(data.source, unit, args.offset)
+  }
+  if (data.revision !== args.revision) fail('conflict')
+  const changes = Object.fromEntries(Object.keys(flags).filter(k => args[k] !== undefined).map(k => [k, args[k]]))
+  if (args.track) {
+    if (args.unitId || Object.keys(changes).length) fail('invalid')
+    data.progress.track = args.track
+  } else {
+    if (!unit || !Object.keys(changes).length) fail('invalid')
+    data.progress.changes[unit.id] = { ...data.progress.changes[unit.id], ...changes }
+  }
+  data.revision = store.writeResource(data.resource, data.revision, data.progress, owner).revision
+  return present(data, key)
+}
