@@ -7,12 +7,12 @@
 .outcomes p,.outcome-rate span { font-size:13px; line-height:1.7; color:var(--muted) }
 .outcome-tools { display:flex; flex-wrap:wrap; align-items:center; margin-bottom:18px; gap:10px }
 .outcome-tools select {
-  max-width:min(290px,100%); min-width:0; padding:8px 12px; border-radius:8px; border:1px solid #dddde2;
+  max-width:min(290px,100%); min-width:0; padding:8px 12px; border-radius:8px; border:1px solid #ddd;
   background:white; box-shadow:var(--shadow)
 }
 .outcome-tools p { margin-left:auto }
-.outcomes .outcome-error { background:#fff1e8; border-radius:10px; padding:14px 16px; color:#92370d }
-.outcome-empty { margin-bottom:16px; padding:16px 20px; border:1px dashed #d9d4eb; background:#faf9fe; border-radius:12px }
+.outcomes .outcome-error { background:#f2f2f2; border-radius:10px; padding:14px 16px; color:#333 }
+.outcome-empty { margin-bottom:16px; padding:16px 20px; border:1px dashed #ddd; background:#f7f7f7; border-radius:12px }
 .outcome-empty p { margin-top:4px }
 .outcome-grid { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr); gap:16px; margin-bottom:18px }
 .outcome-grid section { padding:clamp(16px,2.4cqw,26px); border-radius:14px; border:1px solid var(--line); box-shadow:var(--shadow) }
@@ -22,30 +22,30 @@
 .outcome-grid thead th { color:var(--muted); font-size:12px; font-weight:500 }
 .outcome-grid td:last-child { width:47% }
 .outcome-rate { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-left:24px }
-.outcome-rate b { min-width:54px; font-weight:600; color:#5443ab }
+.outcome-rate b { min-width:54px; font-weight:600; color:#333 }
 .outcome-grid progress {
   width:100%; min-width:0; height:8px; appearance:none; border:none; border-radius:10px; overflow:hidden;
-  background:#f0eff6; color:#8c78de;
+  background:#f2f2f2; color:#666;
 }
-.outcome-grid progress::-webkit-progress-bar { background:#f0eff6 }
+.outcome-grid progress::-webkit-progress-bar { background:#f2f2f2 }
 .outcome-grid progress::-webkit-progress-value { background:currentColor; border-radius:10px }
 .outcome-grid progress::-moz-progress-bar { background:currentColor; border-radius:10px }
 .outcome-grid .outcome-coverage {
-  display:flex; flex-direction:column; gap:12px; border-color:#d7eae3; background:linear-gradient(135deg,#f3fbf8,#fbfdfc)
+  display:flex; flex-direction:column; gap:12px; border-color:#e8e8e8; background:#f7f7f7
 }
-.outcome-coverage b { text-align:center; color:#146552 }
-.outcome-coverage p { color:#49665f }
+.outcome-coverage b { text-align:center; color:#333 }
+.outcome-coverage p { color:#555 }
 .outcome-ring { width:135px; aspect-ratio:1; position:relative; display:grid; place-items:center; margin:auto }
-.outcome-ring svg { width:100%; position:absolute; inset:0; fill:none; stroke:#e1eee9; stroke-width:8px }
-.outcome-ring circle:last-child { stroke:#399880 }
-.outcome-ring strong { font-size:25px; color:#145a4a; letter-spacing:-.5px }
+.outcome-ring svg { width:100%; position:absolute; inset:0; fill:none; stroke:#e8e8e8; stroke-width:8px }
+.outcome-ring circle:last-child { stroke:#666 }
+.outcome-ring strong { font-size:25px; color:#333; letter-spacing:-.5px }
 .outcome-exclusions dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 26px; margin:10px 0 16px }
 .outcome-exclusions dl div { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--line) }
-.outcome-exclusions dt { color:#50515b; font-size:13px }
+.outcome-exclusions dt { color:#333; font-size:13px }
 .outcome-exclusions dd { margin:0; font-weight:600 }
 .outcome-context h2 + p { margin-top:10px }
 .outcome-context div { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin:20px 0 }
-.outcome-context div:first-of-type progress { color:#9395a3 }
+.outcome-context div:first-of-type progress { color:#666 }
 @container (max-width:830px) {
   .outcome-grid { grid-template-columns:minmax(0,1fr); gap:12px }
   .outcome-grid .outcome-coverage { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px 20px }

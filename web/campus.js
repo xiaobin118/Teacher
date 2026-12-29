@@ -1,10 +1,11 @@
 import { extractPdf } from './pdf.js'
 import { cs336 } from './cs336.js'
 
-let readingSize = 18
+const defaultSize = 15, minSize = 13, maxSize = 24
+let readingSize = defaultSize
 try {
   const saved = Number(localStorage.getItem('teacher.reader.font'))
-  if (Number.isInteger(saved) && saved >= 16 && saved <= 24) readingSize = saved
+  if (Number.isInteger(saved) && saved >= minSize && saved <= maxSize) readingSize = saved
 } catch { /* Storage may be disabled in the host browser. */ }
 
 const limit = 3_000_000
@@ -345,12 +346,12 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const banner = el('div', '', 'campus-cover')
     const example = data.title === cs336.title && data.units.length === cs336.lessons.length &&
       data.units.every(u => cs336.lessons[Number(u.id.slice(1)) - 1]?.[0] === u.title)
-    const eyebrow = el('span', example ? 'STANFORD  /  SPRING 2026' : t('课程路线', 'Course roadmap'), 'campus-eyebrow')
+    const eyebrow = el('span', example ? 'Stanford CS336 · 2026 春' : t('课程路线', 'Course roadmap'), 'campus-eyebrow')
     eyebrow.prepend(icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'))
     const intro = el('div', '', 'campus-intro')
-    intro.append(eyebrow, el('h2', data.title))
+    intro.append(eyebrow, el('h2', example ? data.title.split(' · ').at(-1) : data.title))
     if (example) intro.append(links([cs336.source]))
-    banner.append(document.getElementById('course-landscape').content.cloneNode(true), intro)
+    banner.append(intro)
     head.append(banner, warnings(data.warnings, false))
     const layout = el('div', '', 'campus-layout')
     const outline = el('nav', '', 'campus-card campus-outline')
@@ -414,18 +415,18 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     drawer.onclick = event => { if (event.target === drawer) drawer.close() }
     const decrease = button('smaller', 'A−', () => resize(readingSize - 1), '')
     const increase = button('larger', 'A+', () => resize(readingSize + 1), '')
-    const reset = button('font', '', () => resize(18), '')
+    const reset = button('font', '', () => resize(defaultSize), '')
     for (const [btn, tooltip] of [[decrease, t('缩小字号', 'Smaller text')], [increase, t('放大字号', 'Larger text')],
       [reset, t('恢复默认字号', 'Reset font size')]]) {
       btn.title = tooltip
       btn.setAttribute('aria-label', tooltip)
     }
     function resize(size, remember = true) {
-      readingSize = Math.min(24, Math.max(16, size))
+      readingSize = Math.min(maxSize, Math.max(minSize, size))
       box.style.setProperty('--reader-size', readingSize + 'px')
       reset.textContent = readingSize + ' px'
-      decrease.disabled = readingSize <= 16
-      increase.disabled = readingSize >= 24
+      decrease.disabled = readingSize <= minSize
+      increase.disabled = readingSize >= maxSize
       if (remember) {
         try { localStorage.setItem('teacher.reader.font', String(readingSize)) } catch { /* Use this tab only. */ }
       }
@@ -461,7 +462,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         const why = reasons[unit.reason] ?? unit.reason
         if (why && data.track === 'personal' && ['review', 'prerequisite'].includes(unit.reason)) title.append(el('small', why))
         item.append(number, title)
-        if (unit.starred) item.append(el('span', '★', 'campus-gold'))
+        if (unit.starred) item.append(el('span', '★', 'campus-bookmark'))
         items.push(item)
       }
       list.replaceChildren(...(items.length ? items : [el('p', t('没有匹配的单元。', 'No matching units.'))]))
@@ -549,13 +550,14 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       }
     }
     const meta = row(kicker, row(star, focus))
+    toolbar.prepend(meta)
     settings.ontoggle = () => { study.disabled = settings.open && drafts.has(selected.id) }
     const actions = row(study, complete, clear)
     actions.classList.add('campus-actions')
     const privacy = el('small', t('课堂助手将获取单元与知识点 ID，原文按需读取。', 'Your tutor receives IDs. Text is retrieved on request.'), 'campus-privacy')
     study.setAttribute('aria-describedby', 'campus-privacy')
     privacy.id = 'campus-privacy'
-    tools.append(meta, heading)
+    tools.append(heading)
     const nav = el('div', '', 'unit-switch')
     const index = () => data.units.indexOf(selected)
     const before = button('before', t('上一节', 'Previous'), () => choose(data.units[index() - 1]), '')
@@ -583,6 +585,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       star.replaceChildren(icon('M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z'), selected.starred ? t('已收藏', 'Saved') : t('收藏', 'Save'))
       complete.textContent = selected.completed ? t('✓ 已完成', '✓ Completed') : t('标为完成', 'Mark complete')
       star.setAttribute('aria-pressed', String(selected.starred))
+      star.setAttribute('aria-label', selected.starred ? t('取消收藏', 'Remove bookmark') : t('收藏', 'Bookmark'))
       complete.setAttribute('aria-pressed', String(selected.completed))
       topic.value = drafts.get(selected.id) ?? selected.topic
       topic.oninput()
@@ -655,8 +658,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         const body = first && first[1].replace(/\s+#+\s*$/, '').trim() === title &&
           result.text.slice(first[0].length).trim() ? result.text.slice(first[0].length) : result.text
         if (example && !offset && body.trim() === cs336.lessons[Number(unitId.slice(1)) - 1].slice(1).join('\n\n')) {
-          text.replaceChildren(...body.trim().split('\n\n').map((part, i) =>
-            el(part.startsWith('    ') ? 'pre' : (!i || (unitId === 'u1' && i === 2)) ? 'h4' : 'p', part.trim().replace(/\n    /g, '\n'))))
+          text.replaceChildren(...cs336.render(unitId, body.trim()))
         } else text.textContent = body
         pager.hidden = !offset && result.nextOffset == null
         text.scrollTop = 0

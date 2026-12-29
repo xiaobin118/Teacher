@@ -9,7 +9,7 @@
   transform:rotate(-45deg)
 }
 .reflection[open] > summary::before { transform:translateY(-2px) rotate(45deg) }
-.reflection > summary:hover { background:#f8f7ff }
+.reflection > summary:hover { background:#f7f7f7 }
 .reflection > summary strong { font-size:16px; font-weight:620; margin-right:auto }
 .reflection-body,.reflection-item,.reflection-correction,.reflection-prompt { display:grid; gap:12px; min-width:0 }
 .reflection-body { margin:0; border:0; padding:6px clamp(15px,3cqw,26px) 18px }
@@ -24,23 +24,23 @@
 .reflection-heading button { font-size:13px }
 .reflection-status,.reflection-alert { font-size:13px; color:var(--muted) }
 .reflection-status:empty,.reflection-alert:empty,.reflection-list:empty { display:none }
-.reflection-alert { color:#97361f; background:#feece6; padding:10px; border-radius:8px }
-.reflection-prompt { background:#f6f5ff; padding:14px; border-radius:10px; color:#50447a; gap:6px }
+.reflection-alert { color:#333; background:#f2f2f2; padding:10px; border-radius:8px }
+.reflection-prompt { background:#f7f7f7; padding:14px; border-radius:10px; color:#333; gap:6px }
 .reflection-prompt p { user-select:all; line-height:1.7 }
 .reflection-item { gap:9px; padding:14px 0 0; border-top:1px solid var(--line); scroll-margin:14px }
 .reflection-item + .reflection-item { margin-top:18px }
-.reflection-badge { color:#535462; font-size:13px; background:var(--base); padding:3px 9px; border-radius:6px }
-.reflection-item[data-status=pending] .reflection-badge { background:#fff5df; color:#915707 }
+.reflection-badge { color:#333; font-size:13px; background:var(--base); padding:3px 9px; border-radius:6px }
+.reflection-item[data-status=pending] .reflection-badge { background:#f7f7f7; color:#555 }
 .reflection-item[data-status=proposed] .reflection-badge { background:var(--tint); color:var(--accent) }
-.reflection-item:is([data-status=accepted],[data-status=corrected]) .reflection-badge { background:#edf9f5; color:#09694d }
-.reflection-delete { color:#9b3921; font-size:13px; margin-left:auto; padding:8px; border-radius:6px }
-.reflection-delete:hover { background:#feece6 }
+.reflection-item:is([data-status=accepted],[data-status=corrected]) .reflection-badge { background:#f7f7f7; color:#333 }
+.reflection-delete { color:#333; font-size:13px; margin-left:auto; padding:8px; border-radius:6px }
+.reflection-delete:hover { background:#f2f2f2 }
 .reflection-item :is(p,blockquote,strong) { white-space:pre-wrap; line-height:1.7 }
-.reflection-answer { color:#42424d }
-.reflection-feedback { border-radius:10px; background:#f8f8fb; padding:14px }
-.reflection-feedback strong { display:block; font-size:13px; color:#58459f; margin-bottom:4px }
+.reflection-answer { color:#333 }
+.reflection-feedback { border-radius:10px; background:#f7f7f7; padding:14px }
+.reflection-feedback strong { display:block; font-size:13px; color:#333; margin-bottom:4px }
 .reflection-feedback strong:not(:first-child) { margin-top:12px }
-.reflection-feedback blockquote { border-left:3px solid #a391eb; margin:0; padding-left:12px }
+.reflection-feedback blockquote { border-left:3px solid #888; margin:0; padding-left:12px }
 @container(max-width:430px) {
   .reflection > summary small { flex-basis:100%; margin-left:26px }
   .reflection-row :is(.cta,.plain) { min-height:44px; padding:8px 10px; flex:auto }

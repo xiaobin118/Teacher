@@ -1,11 +1,11 @@
 #memory {
-  --pad:clamp(14px,3vw,24px); --tone:var(--accent); --wash:#f6f4ff;
+  --pad:clamp(14px,3vw,24px); --tone:var(--accent); --wash:#f7f7f7;
   width:min(710px,94vw); max-height:92dvh; padding:0; overflow-wrap:anywhere;
   font-variant-numeric:tabular-nums; overscroll-behavior:contain
 }
 #memory[open] { display:flex; flex-direction:column }
-#memory[data-memory-state=retained] { --tone:#126554; --wash:#eff9f5 }
-#memory:is([data-memory-state=missed],[data-memory-state=lapsed]) { --tone:#984219; --wash:#fff5e9 }
+#memory[data-memory-state=retained] { --tone:#333; --wash:#f7f7f7 }
+#memory:is([data-memory-state=missed],[data-memory-state=lapsed]) { --tone:#333; --wash:#f7f7f7 }
 #memory :is(header,footer) { display:flex; align-items:center; gap:12px; flex:none; padding:16px var(--pad) }
 #memory header { justify-content:space-between; border-bottom:1px solid var(--line) }
 #memory h2 { font-size:20px; line-height:1.4; min-width:0 }
@@ -21,7 +21,7 @@
 #memory .memory-summary { background:var(--wash); border-radius:12px; padding:16px }
 #memory .memory-summary h3 { display:flex; align-items:center; gap:9px; color:var(--tone) }
 #memory .memory-summary h3::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor }
-#memory .memory-summary p { color:#484856; margin-top:4px }
+#memory .memory-summary p { color:#333; margin-top:4px }
 #memory .memory-summary dl,#memory .memory-metrics {
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:12px; gap:10px
 }
@@ -37,11 +37,11 @@
 #memory section > p { margin-top:10px }
 #memory ol { list-style:none; margin-top:8px }
 #memory li {
-  --result:#666873; position:relative; padding:10px 0 10px 22px; font-size:13px;
+  --result:#555; position:relative; padding:10px 0 10px 22px; font-size:13px;
   display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr) auto; gap:4px 14px
 }
-#memory .memory-hit { --result:#116b53 }
-#memory .memory-miss { --result:#ac461e }
+#memory .memory-hit { --result:#181818 }
+#memory .memory-miss::before { background:white; border:2px solid #333; box-sizing:border-box }
 #memory .memory-excluded { color:var(--muted) }
 #memory li b { color:var(--result) }
 #memory li::before {
@@ -56,7 +56,7 @@
 #memory label { display:flex; align-items:center; white-space:nowrap; gap:10px; flex:1 }
 #memory select {
   min-width:0; flex:1; font-weight:400; text-overflow:ellipsis;
-  border:1px solid #d6d6db; background:white; border-radius:8px; padding:8px
+  border:1px solid #ddd; background:white; border-radius:8px; padding:8px
 }
 @media (max-width:660px) {
   #memory .memory-summary dl { grid-template-columns:1fr; gap:4px }

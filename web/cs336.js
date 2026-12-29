@@ -63,7 +63,63 @@ const lessons = [
     '如果只有一张 GPU，你会保留哪组对照，又会放弃哪些结论？'],
 ]
 
+function part(tag, text, className) {
+  const element = document.createElement(tag)
+  if (className) element.className = className
+  if (text) element.textContent = text
+  return element
+}
+
+// Two reversible merges from the worked example. Keep the underlying excerpt
+// available for reading and quoting, independent of the current display step.
+function merges(source) {
+  const words = source.split('\n').map(line => line.split('→')[0].trim())
+  const demo = part('figure', '', 'bpe')
+  const back = part('button', '上一步'), next = part('button', '合并一次')
+  back.type = next.type = 'button'
+  back.id = 'bpe-prev'
+  next.id = 'bpe-next'
+  const caption = part('figcaption')
+  const state = part('strong')
+  state.setAttribute('aria-live', 'polite')
+  const result = part('span', '', 'merge-result')
+  caption.append(state, result, back, next)
+  const rows = part('div')
+  const original = part('details', '', 'bpe-source')
+  original.append(part('summary', '查看原文'), part('pre', source))
+  demo.append(caption, rows, original)
+  let step = 0
+  function draw() {
+    back.disabled = step === 0
+    next.disabled = step === 2
+    const prefix = step + 1
+    const count = words.reduce((n, word) => n + word.length - step, 0)
+    result.textContent = ['', 'l + o → lo', 'lo + w → low'][step]
+    state.textContent = ['初始', '第 1 轮', '第 2 轮'][step] + ' · ' + count + ' 个 token'
+    rows.replaceChildren(...words.map(word => {
+      const row = part('div')
+      const pieces = part('span', '', 'bpe-word')
+      pieces.append(part('span', word.slice(0, prefix), step ? 'merged' : ''))
+      for (const token of word.slice(prefix)) pieces.append(part('span', token))
+      row.append(part('code', word), part('span', '→'), pieces)
+      return row
+    }))
+  }
+  back.onclick = () => { step--; draw() }
+  next.onclick = () => { step++; draw() }
+  draw()
+  return demo
+}
+
+function render(unitId, body) {
+  return body.split('\n\n').map((block, i) => {
+    if (unitId === 'u1' && block.startsWith('    ')) return merges(block.trim().replace(/\n    /g, '\n'))
+    return part(i === 0 || (unitId === 'u1' && i === 2) ? 'h4' : 'p', block)
+  })
+}
+
 export const cs336 = {
+  render,
   title: 'CS336 · 从零构建语言模型',
   source: { label: 'Stanford 官方课表', url: 'https://cs336.stanford.edu/' },
   lessons,

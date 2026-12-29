@@ -1,27 +1,27 @@
 #materials {
-  --mat-teal:#086b5c;
-  --mat-line:#dce6e4;
+  --mat-action:#333;
+  --mat-line:#ddd;
   width:min(820px,95vw);
   max-width:95vw;
   max-height:92dvh;
   padding:0;
   border:1px solid var(--mat-line);
   border-radius:16px;
-  box-shadow:0 20px 60px #12293030;
-  color:#193b40;
+  box-shadow:0 20px 60px #00000030;
+  color:#333;
   overflow-wrap:anywhere;
 }
 #materials[open] { display:flex; flex-direction:column }
-#materials::backdrop { background:#15283560; backdrop-filter:blur(3px) }
+#materials::backdrop { background:#00000060; backdrop-filter:blur(3px) }
 body:has(#materials[open]) { overflow:hidden }
 #materials :is(header,.mat-tools) { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
 #materials header { justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--mat-line) }
 #materials h2 { font-size:19px }
 #materials h3 { font-size:16px; margin:0 auto 0 0 }
-#materials p,#materials small { font-size:13px; color:#526467; line-height:1.65 }
+#materials p,#materials small { font-size:13px; color:#555; line-height:1.65 }
 #materials :is(.cta,.plain) { padding:8px 14px; font-weight:580 }
-#materials .cta { background:var(--mat-teal); border-color:var(--mat-teal) }
-#materials .cta:hover:enabled { background:#134941 }
+#materials .cta { background:var(--mat-action); border-color:var(--mat-action) }
+#materials .cta:hover:enabled { background:#333 }
 #materials fieldset {
   min-width:0;
   margin:0;
@@ -30,7 +30,7 @@ body:has(#materials[open]) { overflow:hidden }
   overflow:auto;
   overscroll-behavior:contain;
 }
-#material-source summary { cursor:pointer; font-size:15px; color:var(--mat-teal); font-weight:620 }
+#material-source summary { cursor:pointer; font-size:15px; color:var(--mat-action); font-weight:620 }
 #material-source > :not(summary) { margin-top:12px }
 #materials :is(input:not([type=checkbox]),textarea) {
   display:block;
@@ -39,20 +39,20 @@ body:has(#materials[open]) { overflow:hidden }
   margin-top:5px;
   padding:9px 11px;
   border-radius:8px;
-  border:1px solid #c7d6d2;
+  border:1px solid #ddd;
   background:white;
   font-size:14px;
   font-weight:400;
 }
 #materials textarea { resize:vertical; line-height:1.65 }
-#material-cards input[aria-invalid=true] { box-shadow:0 0 0 2px #b95727 }
+#material-cards input[aria-invalid=true] { box-shadow:0 0 0 2px #555 }
 #materials label { display:block; font-size:13px; font-weight:550 }
-#material-format { padding:12px 14px; background:#f3f7f6; border-radius:10px }
+#material-format { padding:12px 14px; background:#f7f7f7; border-radius:10px }
 #materials #material-file { padding:2px; border:none; background:none; font-size:13px }
 #material-file::file-selector-button {
   cursor:pointer;
   background:white;
-  color:var(--mat-teal);
+  color:var(--mat-action);
   border:1px solid var(--mat-line);
   border-radius:8px;
   padding:7px 14px;
@@ -62,7 +62,7 @@ body:has(#materials[open]) { overflow:hidden }
 #materials .mat-grid,#material-cards section { display:grid; gap:10px 14px; grid-template-columns:repeat(2,minmax(0,1fr)) }
 #material-review { margin-top:16px; padding-top:16px; border-top:1px solid var(--mat-line) }
 #material-review > p { margin-top:8px }
-#materials #material-origin { font-weight:620; color:#245d59 }
+#materials #material-origin { font-weight:620; color:#333 }
 #material-summary {
   margin:12px 0;
   font-size:13px;
@@ -70,23 +70,23 @@ body:has(#materials[open]) { overflow:hidden }
   white-space:pre-line;
   padding:10px 14px;
   border-radius:9px;
-  background:#f3f6fa;
+  background:#f7f7f7;
 }
-#material-summary.mat-ready { background:#e4f6ee; color:#146347 }
-#material-summary.mat-issue,#materials #material-error { background:#fff3df; color:#843f14 }
+#material-summary.mat-ready { background:#f2f2f2; color:#333 }
+#material-summary.mat-issue,#materials #material-error { background:#f7f7f7; color:#333 }
 #material-cards { display:grid; gap:12px }
 #material-cards section {
   padding:14px 16px;
   align-items:center;
   border-radius:12px;
-  background:#f8faf9;
+  background:#f7f7f7;
   border:1px solid var(--mat-line);
 }
 #material-cards .mat-wide { grid-column:1/-1 }
 #materials :is(.mat-include,#material-actions label) {
-  display:flex; align-items:center; cursor:pointer; gap:8px; color:var(--mat-teal);
+  display:flex; align-items:center; cursor:pointer; gap:8px; color:var(--mat-action);
 }
-#materials input[type=checkbox] { accent-color:var(--mat-teal); height:17px; width:17px; margin:0; flex:none }
+#materials input[type=checkbox] { accent-color:var(--mat-action); height:17px; width:17px; margin:0; flex:none }
 #material-cards small { text-align:right }
 #material-cards section:not(:has(:checked)) { background:var(--base) }
 #material-cards section:not(:has(:checked)) label { color:var(--muted) }

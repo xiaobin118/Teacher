@@ -237,17 +237,23 @@ function showCourses(courses) {
   library = courses.sort((a, b) => b.updatedAt - a.updatedAt)
   const ongoing = library.filter(c => ['active', 'paused'].includes(c.status))
   const latest = ongoing[0]
-  byId('kicker').textContent = latest ? '最近学习' : '开启新课程'
+  byId('kicker').textContent = latest ? '上次学到「' + labels[latest.step] + '」' : '开启新课程'
   byId('headline').textContent = latest?.goal ?? '今天，想弄懂什么？'
   byId('subtitle').textContent = latest
-    ? [latest.courseId, statuses[latest.status], '上次停在「' + labels[latest.step] + '」'].join('  ·  ')
+    ? '上次学习 ' + dateFormat.format(latest.updatedAt)
     : '从一个问题出发，用自己的话讲清楚。'
   begin.querySelector('span').textContent = latest ? '继续学习' : library.length ? '开始新课程' : '开设第一门课'
   begin.onclick = () => latest ? openCourse(latest.courseId) : start()
+  const reader = byId('open-reader')
+  reader.hidden = !latest
+  reader.onclick = latest ? () => task('open', { courseId: latest.courseId }, session => {
+    course = session
+    navigate('campus')
+  }) : null
   recent.hidden = !ongoing.length
   recent.querySelector('div').replaceChildren(...ongoing.slice(0, 5).map(c => {
     const link = button('', () => openCourse(c.courseId), 'recent-link')
-    link.append(element('span', c.goal), element('small', c.courseId))
+    link.append(element('span', c.goal))
     link.title = c.goal + ' · ' + c.courseId
     return link
   }))
@@ -288,7 +294,7 @@ function renderLibrary() {
   for (const { courseId, goal, updatedAt, visited, step, status } of rows(filter)) {
     const card = button('', () => openCourse(courseId), 'course-link')
     const top = element('span', '', 'meta')
-    top.append(element('small', courseId), element('span', statuses[status], 'badge ' + status))
+    top.append(element('strong', goal), element('small', courseId))
     const meter = element('span', '', 'milestones')
     meter.setAttribute('aria-label', '已访问 ' + visited.length + ' 个主要环节，共 4 个')
     for (const stage of stages) {
@@ -297,8 +303,8 @@ function renderLibrary() {
       meter.append(mark)
     }
     const foot = element('span', '', 'meta')
-    foot.append(element('small', dateFormat.format(updatedAt)), element('b', labels[step] + ' →'))
-    card.append(top, element('strong', goal), meter, foot)
+    foot.append(element('span', statuses[status], 'badge ' + status), element('small', dateFormat.format(updatedAt)))
+    card.append(top, meter, foot, element('b', labels[step] + ' ›'))
     list.append(card)
   }
   if (!list.childElementCount) list.append(element('p', '没有匹配的课程，试试其他关键词或筛选条件。', 'empty'))

@@ -176,12 +176,12 @@ function plot(chart, frames, count) {
     chart.append(el)
     return el
   }
-  for (const row of [20, 62, 104, 146]) draw('line', { x1: 16, x2: 484, y1: row, y2: row, stroke: '#eee6dc' })
-  draw('line', { x1: 16, x2: 484, y1: y(0), y2: y(0), stroke: '#bcaa98' })
+  for (const row of [20, 62, 104, 146]) draw('line', { x1: 16, x2: 484, y1: row, y2: row, stroke: '#e5e5e5' })
+  draw('line', { x1: 16, x2: 484, y1: y(0), y2: y(0), stroke: '#999' })
   const points = values.map((v, i) => [16 + i * 468 / (count - 1), y(v)])
-  draw('polyline', { points: points.join(' '), stroke: '#c05c19', 'stroke-width': 3, fill: 'none' })
+  draw('polyline', { points: points.join(' '), stroke: '#222', 'stroke-width': 3, fill: 'none' })
   points.forEach(([cx, cy], i) => {
-    const dot = draw('circle', { cx, cy, fill: '#c05c19', stroke: '#fff',
+    const dot = draw('circle', { cx, cy, fill: '#222', stroke: '#fff',
       'stroke-width': 2, r: i === points.length - 1 ? 7 : 4 })
     const title = document.createElementNS(dot.namespaceURI, 'title')
     title.textContent = frames[i].label + ' · ' + values[i]

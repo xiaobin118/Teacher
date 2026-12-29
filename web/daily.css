@@ -10,10 +10,10 @@
   margin-bottom:18px;
 }
 .daily [data-daily] {
-  border:1px solid #ddd9f3;
+  border:1px solid #ddd;
   border-radius:12px;
   box-shadow:var(--shadow);
-  background:#f7f6ff;
+  background:#f7f7f7;
 }
 .daily [data-daily] > summary {
   display:grid;
@@ -30,12 +30,12 @@
 .daily [data-daily] > summary::-webkit-details-marker { display:none }
 .daily [data-daily] > summary:hover { text-decoration:none; background:var(--tint) }
 .daily [data-daily] > summary strong { font-size:16px; color:var(--ink) }
-.daily [data-daily-count] { color:#5b5870; font-size:13px }
+.daily [data-daily-count] { color:#555; font-size:13px }
 .daily [data-daily][open] .daily-chevron { transform:rotate(180deg) }
 .daily .daily-content {
   background:white;
   border-radius:0 0 12px 12px;
-  border-top:1px solid #e7e3fa;
+  border-top:1px solid #e8e8e8;
   padding-inline:18px;
 }
 .daily ol { list-style:none; margin:0; padding:0 }
@@ -64,10 +64,10 @@
   gap:5px 12px;
   flex-wrap:wrap;
   font-size:13px;
-  color:#5c5c69;
+  color:#555;
 }
 .daily .daily-info strong { font-size:15px; color:var(--ink); font-weight:630 }
-.daily .daily-caution { flex-basis:100%; color:#9a470e }
+.daily .daily-caution { flex-basis:100%; color:#333 }
 .daily .daily-actions { gap:6px }
 .daily .plain,.daily .daily-memory,.daily select {
   font-size:13px;
@@ -76,14 +76,14 @@
   padding:6px 10px;
 }
 .daily .daily-memory:hover { color:var(--accent); background:var(--base) }
-.daily .daily-actions .plain { color:var(--accent); border-color:#d9d3f6; min-width:100px }
+.daily .daily-actions .plain { color:var(--accent); border-color:#ddd; min-width:100px }
 .daily .daily-actions .plain:hover { background:var(--tint) }
 .daily li:first-child .plain { background:var(--accent); color:white; border-color:var(--accent) }
-.daily li:first-child .plain:hover { background:#4c36ad }
-.daily .daily-error { padding-top:12px; color:#92370d }
+.daily li:first-child .plain:hover { background:#333 }
+.daily .daily-error { padding-top:12px; color:#333 }
 .daily .daily-tools { padding-block:10px; gap:8px 14px }
 .daily .daily-tools label { display:flex; align-items:center; gap:8px }
-.daily select { padding-inline:8px; color:var(--ink); background:white; border:1px solid #dddde2 }
+.daily select { padding-inline:8px; color:var(--ink); background:white; border:1px solid #ddd }
 .daily [data-daily-assistant] { margin-left:auto }
 .daily [data-daily-assistant] summary {
   cursor:pointer;
@@ -100,7 +100,7 @@
   margin:8px 0;
   resize:vertical;
   color:var(--ink);
-  border:1px solid #dddde2;
+  border:1px solid #ddd;
   border-radius:8px;
   padding:10px;
   overflow-wrap:anywhere;
