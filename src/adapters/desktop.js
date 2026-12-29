@@ -13,6 +13,8 @@ import { parseJson } from '../parse-json.js'
 const MAX_COURSES = 32
 const MAX_EVENTS = 512
 const MAX_BYTES = 256 * 1024
+const RESOURCE_BYTES = 1024 * 1024
+const resources = new Set(['graph', 'quizzes', 'experiments', 'coaching'])
 
 class StoreError extends Error {
   constructor(code) {
@@ -73,8 +75,7 @@ function courseIds(directory) {
   return ids.sort()
 }
 
-function readRecord(directory, courseId) {
-  const file = join(directory, courseId + '.json')
+function readDocument(file, limit, validate) {
   const pathStat = lstatSync(file, { throwIfNoEntry: false })
   if (!pathStat) return null
   if (!pathStat.isFile() || pathStat.nlink !== 1) fail('corrupt')
@@ -89,7 +90,7 @@ function readRecord(directory, courseId) {
     const stat = fstatSync(fd)
     if (!stat.isFile() || stat.nlink > 1) fail('corrupt')
     if (!stat.nlink || stat.dev !== pathStat.dev || stat.ino !== pathStat.ino) fail('busy')
-    if (stat.size > MAX_BYTES) fail('capacity')
+    if (stat.size > limit) fail('capacity')
     // Bound the actual read even if another process grows the file after stat.
     const bytes = Buffer.alloc(stat.size + 1)
     let offset = 0
@@ -101,15 +102,35 @@ function readRecord(directory, courseId) {
     if (offset !== stat.size) fail('corrupt')
     return guarded(() => {
       const data = parseJson(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, offset)))
-      if (data?.schemaVersion !== 1 || Object.keys(data).length !== 3 ||
-          data.session?.courseId !== courseId || !Array.isArray(data.events)) fail('corrupt')
-      if (data.events.length > MAX_EVENTS) fail('capacity')
-      if (!validateTutorialReplay(data.session, data.events)) fail('corrupt')
-      return { session: data.session, events: data.events }
+      return validate(data)
     }, 'corrupt')
   } finally {
     closeSync(fd)
   }
+}
+
+function readRecord(directory, courseId) {
+  return readDocument(join(directory, courseId + '.json'), MAX_BYTES, data => {
+    if (data?.schemaVersion !== 1 || Object.keys(data).length !== 3 ||
+        data.session?.courseId !== courseId || !Array.isArray(data.events)) fail('corrupt')
+    if (data.events.length > MAX_EVENTS) fail('capacity')
+    if (!validateTutorialReplay(data.session, data.events)) fail('corrupt')
+    return { session: data.session, events: data.events }
+  })
+}
+
+function resourcePath(root, key) {
+  if (!resources.has(key)) fail('invalid')
+  return join(root, '.teacher-' + key + '.v1')
+}
+
+function readResourceFile(file, key) {
+  return readDocument(file, RESOURCE_BYTES, data => {
+    if (data?.schemaVersion > 1) fail('unsupported')
+    if (data?.schemaVersion !== 1 || data.key !== key || !Object.hasOwn(data, 'value') ||
+        Object.keys(data).length !== 4 || !Number.isSafeInteger(data.revision) || data.revision < 1) fail('corrupt')
+    return { revision: data.revision, value: data.value }
+  })
 }
 
 function serialize(record) {
@@ -129,6 +150,10 @@ function writeRecord(directory, record) {
   const content = serialize(record)
   if (Buffer.byteLength(content) > MAX_BYTES) fail('capacity')
   const target = join(directory, record.session.courseId + '.json')
+  writeDocument(directory, target, content)
+}
+
+function writeDocument(directory, target, content) {
   const temporary = join(directory, '.' + randomUUID() + '.tmp')
   const fd = openSync(temporary, 'wx', 0o600)
   try {
@@ -237,5 +262,40 @@ export function createDesktopStore(directory) {
     })
   }
 
-  return { read, commit, list: () => list(), dashboard: () => list(true), archive }
+  function readResource(key) {
+    const file = resourcePath(root, key)
+    return guarded(() => directoryReady(root) ? readResourceFile(file, key) : null)
+  }
+
+  // Resource revisions and tutorial revisions have independent lifetimes.
+  // A linked write can also guard the course under the same directory lock.
+  function writeResource(key, revision, value, course = null, expected = {}) {
+    const file = resourcePath(root, key)
+    if (!Number.isSafeInteger(revision) || revision < 0 || value === undefined) fail('invalid')
+    if (revision === Number.MAX_SAFE_INTEGER) fail('capacity')
+    const content = guarded(() => JSON.stringify({ schemaVersion: 1, key, revision: revision + 1, value }), 'invalid')
+    if (Buffer.byteLength(content) > RESOURCE_BYTES) fail('capacity')
+    const saved = guarded(() => parseJson(content), 'invalid')
+    if (!Object.hasOwn(saved, 'value')) fail('invalid')
+    return guarded(() => {
+      directoryReady(root, true)
+      return locked(root, () => {
+        const current = readResourceFile(file, key)
+        if ((current?.revision ?? 0) !== revision) fail('conflict')
+        if (course) {
+          if (!tutorialCourseKey(course.courseId)) fail('invalid')
+          const actual = readRecord(root, course.courseId)?.session
+          if (!actual || actual.sessionId !== course.sessionId ||
+              (course.revision != null && actual.revision !== course.revision)) fail('conflict')
+        }
+        for (const [name, version] of Object.entries(expected)) {
+          if (name !== key && (readResource(name)?.revision ?? 0) !== version) fail('conflict')
+        }
+        writeDocument(root, file, content)
+        return { revision: saved.revision, value: saved.value }
+      })
+    })
+  }
+
+  return { read, commit, list: () => list(), dashboard: () => list(true), archive, readResource, writeResource }
 }
