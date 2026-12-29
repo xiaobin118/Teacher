@@ -4,6 +4,7 @@ import { compileTextbook } from './core/textbook.js'
 import { publicUrl, outlineSchema } from './source-service.js'
 import { extractSite, safeSiteUrl } from './site.js'
 import { fetchPage } from './site-fetch.js'
+import { classifyMaterial, suggestUnits } from './core/materials.js'
 
 const owner = { courseId, sessionId }
 const reader = { courseId, sessionId: sessionId.optional() }
@@ -11,8 +12,12 @@ const edition = { ...owner, kind: z.enum(['textbook', 'website']), title: source
 const unitId = z.string().regex(/^u[1-9]\d{0,2}$/)
 const track = z.enum(['official', 'personal'])
 const flags = { completed: z.boolean().optional(), starred: z.boolean().optional(), topic: sessionId.optional() }
-const state = z.strictObject({ ...owner, track, changes: z.record(unitId, z.strictObject(flags)) })
+const supplement = { unitId, label: sourceTitle, url: publicUrl }
+const state = z.strictObject({ ...owner, track, changes: z.record(unitId, z.strictObject(flags)),
+  supplements: z.array(z.strictObject(supplement)).max(200).default([]) })
 export const curriculumCommands = {
+  curriculum_suggest: z.strictObject({ ...owner, label: sourceTitle }),
+  curriculum_link: z.strictObject({ ...owner, revision: z.int().nonnegative(), ...supplement, action: z.enum(['add', 'remove']) }),
   site_fetch: z.strictObject({ url: publicUrl }),
   curriculum_preview: z.strictObject(edition),
   curriculum_apply: z.strictObject({ ...edition, token: z.string().length(64), reviewed: z.literal(true) }),
@@ -39,7 +44,8 @@ function build(args) {
   return { content, outline: textbook(content, args.title) }
 }
 
-const numbered = units => units.map((unit, i) => ({ ...unit, id: 'u' + (i + 1) }))
+const classify = link => ({ ...link, kind: classifyMaterial(link.label, link.url) })
+const numbered = units => units.map((unit, i) => ({ ...unit, id: 'u' + (i + 1), links: unit.links.map(classify) }))
 
 export function loadCurriculum(store, context) {
   const { owner, key } = context
@@ -59,6 +65,11 @@ function present(data, key) {
     ...unit, topic: 'unit.' + key.slice(0, 20) + '.' + unit.id,
     completed: false, starred: false, ...progress.changes[unit.id],
   }))
+  for (const { unitId, ...link } of progress.supplements) {
+    const target = units[Number(unitId.slice(1)) - 1]
+    if (!target) fail('corrupt')
+    target.links.push({ ...classify(link), personal: true })
+  }
   if (progress.track === 'personal') {
     for (const u of units) u.reason = u.completed ? 'completed' : u.starred ? 'starred' : 'next'
     units.sort((a, b) => Number(a.completed) - Number(b.completed) || Number(b.starred) - Number(a.starred))
@@ -96,6 +107,7 @@ export function runCurriculum(store, command, input) {
   }
   const data = loadCurriculum(store, context)
   const view = present(data, key)
+  if (command === 'curriculum_suggest') return { suggestions: suggestUnits(args.label, view.units) }
   if (command === 'curriculum_open' || command === 'curriculum_apply') {
     if (args.page) {
       const start = (args.page - 1) * 20
@@ -109,6 +121,22 @@ export function runCurriculum(store, command, input) {
     return { ...excerpt(data.source, unit, args.offset), url: view.url }
   }
   if (data.revision !== args.revision) fail('conflict')
+  if (command === 'curriculum_link') {
+    if (!unit) fail('not_found')
+    const url = safeSiteUrl(args.url)
+    const list = data.progress.supplements
+    const index = list.findIndex(link => link.unitId === unit.id && link.url === url)
+    if (args.action === 'add') {
+      if (unit.links.some(link => link.url === url)) fail('conflict')
+      if (list.length >= 200 || unit.links.filter(l => l.personal).length >= 10) fail('capacity')
+      list.push({ unitId: unit.id, url, label: args.label })
+    } else {
+      if (index < 0) fail('not_found')
+      list.splice(index, 1)
+    }
+    data.revision = store.writeResource(data.resource, data.revision, data.progress, owner).revision
+    return present(data, key)
+  }
   const changes = Object.fromEntries(Object.keys(flags).filter(k => args[k] !== undefined).map(k => [k, args[k]]))
   if (args.track) {
     if (args.unitId || Object.keys(changes).length) fail('invalid')

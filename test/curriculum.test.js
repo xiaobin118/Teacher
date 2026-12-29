@@ -14,6 +14,24 @@ export async function classroom(t, courseId = 'systems') {
   return { run, owner: { courseId, sessionId }, root }
 }
 
+test('supplements stay separate from official links and require an explicit unit', async t => {
+  const { run, owner } = await classroom(t)
+  const fields = { ...owner, kind: 'textbook', title: 'Book', content: '# Lecture 1\nA\n# Lecture 2\nB' }
+  const { token } = await run('curriculum_preview', fields)
+  await run('curriculum_apply', { ...fields, token, reviewed: true })
+  const label = 'Lecture 2 paper'
+  const result = await run('curriculum_suggest', { ...owner, label })
+  assert.equal(result.suggestions[0].unitId, 'u2')
+  const args = { ...owner, revision: 0, unitId: 'u2', label, url: 'https://arxiv.org/abs/1234', action: 'add' }
+  await assert.rejects(run('curriculum_link', { ...args, url: 'javascript:bad()' }), { code: 'invalid' })
+  const updated = await run('curriculum_link', args)
+  assert.equal(updated.units[1].links[0].kind, 'paper')
+  assert.equal(updated.units[0].links.length, 0)
+  await assert.rejects(run('curriculum_link', args), { code: 'conflict' })
+  const empty = await run('curriculum_link', { ...args, action: 'remove', revision: 1 })
+  assert.equal(empty.units[1].links.length, 0)
+})
+
 test('preview is read-only, accepted edition fixed, both tracks share progress and reject stale edits', async t => {
   const { run, owner } = await classroom(t)
   const content = '# First\r\n' + '💡'.repeat(2500) + '\r\n## Second\nExample'
