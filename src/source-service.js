@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { tutorialCourseKey } from './core/index.js'
 import { indexText, retrieve } from './core/retrieval.js'
+import { safeSiteUrl } from './site.js'
 
 export const hash = text => createHash('sha256').update(text).digest('hex')
 export const courseId = z.string().refine(tutorialCourseKey)
@@ -14,11 +15,12 @@ export const sourceCommands = {
     limit: z.int().min(1).max(6).optional(), maxChars: z.int().min(80).max(6000).optional() }),
 }
 
-const outlineSchema = z.strictObject({
-  kind: z.literal('textbook'), warnings: z.array(z.string().max(500)).max(30),
+export const publicUrl = z.string().max(2048).refine(url => !!safeSiteUrl(url))
+export const outlineSchema = z.strictObject({
+  kind: z.enum(['textbook', 'website']), url: publicUrl.optional(), warnings: z.array(z.string().max(500)).max(30),
   units: z.array(z.strictObject({ title: sourceTitle, level: z.int().min(1).max(6),
     line: z.int().positive(), endLine: z.int().positive(), objective: z.string().max(280),
-    links: z.array(z.never()).max(0) })).min(1).max(300),
+    links: z.array(z.strictObject({ label: z.string().max(160), url: publicUrl })).max(30) })).min(1).max(300),
 })
 const record = z.strictObject({
   outline: outlineSchema.optional(),

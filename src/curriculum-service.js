@@ -1,15 +1,19 @@
 import { z } from 'zod'
 import { courseId, sessionId, fail, hash, scope, readSource, saveSource, sourceTitle, sourceText } from './source-service.js'
 import { compileTextbook } from './core/textbook.js'
+import { publicUrl, outlineSchema } from './source-service.js'
+import { extractSite, safeSiteUrl } from './site.js'
+import { fetchPage } from './site-fetch.js'
 
 const owner = { courseId, sessionId }
 const reader = { courseId, sessionId: sessionId.optional() }
-const edition = { ...owner, kind: z.literal('textbook'), title: sourceTitle, content: sourceText }
+const edition = { ...owner, kind: z.enum(['textbook', 'website']), title: sourceTitle, content: sourceText, url: publicUrl.optional() }
 const unitId = z.string().regex(/^u[1-9]\d{0,2}$/)
 const track = z.enum(['official', 'personal'])
 const flags = { completed: z.boolean().optional(), starred: z.boolean().optional(), topic: sessionId.optional() }
 const state = z.strictObject({ ...owner, track, changes: z.record(unitId, z.strictObject(flags)) })
 export const curriculumCommands = {
+  site_fetch: z.strictObject({ url: publicUrl }),
   curriculum_preview: z.strictObject(edition),
   curriculum_apply: z.strictObject({ ...edition, token: z.string().length(64), reviewed: z.literal(true) }),
   curriculum_open: z.strictObject({ ...reader, page: z.int().min(1).max(15).optional() }),
@@ -24,6 +28,13 @@ function textbook(content, title) {
 }
 
 function build(args) {
+  if (args.kind === 'website') {
+    const url = safeSiteUrl(args.url)
+    if (!url) fail('invalid')
+    const { content, units, warnings } = extractSite(args.content, url)
+    return { content, outline: { kind: 'website', url, units, warnings } }
+  }
+  if (args.url) fail('invalid')
   const content = args.content.replace(/\r\n?|\u2028|\u2029/g, '\n')
   return { content, outline: textbook(content, args.title) }
 }
@@ -53,7 +64,7 @@ function present(data, key) {
     units.sort((a, b) => Number(a.completed) - Number(b.completed) || Number(b.starred) - Number(a.starred))
   }
   return { courseId: source.courseId, sessionId: source.sessionId, title: source.title, digest: source.digest,
-    kind: outline.kind, track: progress.track, revision, warnings: outline.warnings, units }
+    kind: outline.kind, url: outline.url, track: progress.track, revision, warnings: outline.warnings, units }
 }
 
 function excerpt(source, unit, offset = 0) {
@@ -69,12 +80,13 @@ export function runCurriculum(store, command, input) {
   const parsed = curriculumCommands[command].safeParse(input)
   if (!parsed.success) fail('invalid')
   const args = parsed.data
+  if (command === 'site_fetch') return fetchPage(args.url)
   const context = scope(store, args)
   const { owner, key } = context
   if (command === 'curriculum_preview' || command === 'curriculum_apply') {
     const { title } = args
     const { content, outline } = build(args)
-    if (!outline.units.length) fail('invalid')
+    if (!outlineSchema.safeParse(outline).success) fail('invalid')
     const token = hash(JSON.stringify([key, title, content, outline]))
     if (command === 'curriculum_preview') {
       return { token, title, warnings: outline.warnings, units: numbered(outline.units) }
@@ -94,7 +106,7 @@ export function runCurriculum(store, command, input) {
   const unit = view.units.find(u => u.id === args.unitId)
   if (command === 'curriculum_unit') {
     if (!unit) fail('not_found')
-    return excerpt(data.source, unit, args.offset)
+    return { ...excerpt(data.source, unit, args.offset), url: view.url }
   }
   if (data.revision !== args.revision) fail('conflict')
   const changes = Object.fromEntries(Object.keys(flags).filter(k => args[k] !== undefined).map(k => [k, args[k]]))

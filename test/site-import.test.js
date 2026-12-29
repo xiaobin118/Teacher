@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { publicAddress, siteTarget } from '../src/site-fetch.js'
+import { createDesktopStore } from '../src/adapters/desktop.js'
+import { createTeacher } from '../src/service.js'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+test('explicit fetch only accepts a public HTTPS name and a pinned public IPv4 address', () => {
+  for (const url of ['http://courses.edu', 'https://localhost/', 'https://0x7f000001/', 'https://[::1]/',
+    'https://site.edu:9443/', 'https://site.edu/?token=private', 'https://user@site.edu/']) {
+    assert.throws(() => siteTarget(url), { code: 'invalid' })
+  }
+  assert.equal(siteTarget('https://cs336.stanford.edu').hostname, 'cs336.stanford.edu')
+  for (const ip of ['::1', '127.1.1.1', '10.0.0.1', '169.254.169.254', '100.64.0.2', '172.31.4.1',
+    '192.168.0.2', '224.0.0.1', '0.0.0.0', '192.0.2.9', '198.18.0.1']) assert.equal(publicAddress(ip), false, ip)
+  assert.equal(publicAddress('8.8.8.8'), true)
+})
+
+test('website preview freezes normalized rows with canonical anchors and never keeps scripts', async t => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-site-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const run = createTeacher(createDesktopStore(root))
+  const courseId = 'cs'
+  const { sessionId } = await run('start', { courseId, goal: 'Learn' })
+  const fields = { courseId, sessionId, kind: 'website', title: 'CS', url: 'https://course.edu/spring/',
+    content: '<h1>Systems</h1><h2>Memory</h2><p>TLB <a href="a.pdf">Notes</a></p><script>badCode()</script><h2>Cache</h2><p>LRU</p>' }
+  const { token } = await run('curriculum_preview', fields)
+  const saved = await run('curriculum_apply', { ...fields, token, reviewed: true })
+  assert.equal(saved.units.length, 2)
+  const page = await run('curriculum_unit', { courseId, unitId: 'u1' })
+  assert.equal(page.links[0].url, 'https://course.edu/spring/a.pdf')
+  assert.match(page.text, /TLB/)
+  assert.doesNotMatch(page.text, /badCode|LRU/)
+  await assert.rejects(run('curriculum_preview', { ...fields, url: 'file:///x' }), { code: 'invalid' })
+})
