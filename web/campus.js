@@ -1,6 +1,6 @@
 import { extractPdf } from './pdf.js'
 import { cs336 } from './cs336.js'
-import { mountChat } from './reader-chat.js'
+import { mountChat, selectedText } from './reader-chat.js'
 
 const defaultSize = 15, minSize = 13, maxSize = 24
 let readingSize = defaultSize
@@ -99,7 +99,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
   status.setAttribute('role', 'status')
   box.append(alert, status, panel)
   root.replaceChildren(box)
-  let releaseChat
+  let releaseChat, releaseProgress
   const mounted = () => root.contains(box)
   const errors = {
     invalid: t('请检查资料名称、原文和地址。', 'Check the title, source text and URL.'),
@@ -355,7 +355,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     if (example) intro.append(links([cs336.source]))
     banner.append(intro)
     head.append(banner, warnings(data.warnings, false))
-    const layout = el('div', '', 'campus-layout')
+    const layout = el('div', '', 'campus-layout guide-folded')
     const outline = el('nav', '', 'campus-card campus-outline')
     const search = field('input', 'search'), list = el('div', '', 'campus-list')
     outline.setAttribute('aria-label', t('课程目录', 'Course outline'))
@@ -401,6 +401,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     bar.classList.add('companion-header')
     companion.append(bar)
     const launch = button('guide', t('学习助手', 'Companion'), () => {
+      releaseChat?.()
       layout.classList.remove('guide-folded')
       if (narrow.matches) {
         drawer.append(companion)
@@ -434,7 +435,34 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       }
     }
     resize(readingSize, false)
-    const toolbar = row(row(decrease, reset, increase), launch)
+    const ask = button('btw', t('顺便问', 'Ask aside'), () => {
+      if (releaseChat) return dismiss()
+      const body = reader.querySelector('#campus-text')
+      const excerpt = selectedText(body)
+      const chat = el('dialog', '', 'reader-chat')
+      chat.setAttribute('aria-label', ask.textContent)
+      layout.append(chat)
+      ask.setAttribute('aria-expanded', 'true')
+      if (narrow.matches || box.classList.contains('is-reading')) chat.showModal()
+      else chat.show()
+      chat.oncancel = event => { event.preventDefault(); dismiss() }
+      const dispose = mountChat(chat, { call, icon, courseId, sessionId, unit: selected, units: data.units,
+        body, excerpt, close: dismiss })
+      releaseChat = () => {
+        releaseChat = null
+        dispose()
+        chat.close()
+        chat.remove()
+        ask.setAttribute('aria-expanded', 'false')
+      }
+    }, '')
+    function dismiss() {
+      releaseChat?.()
+      ask.focus({ preventScroll: true })
+    }
+    ask.onmousedown = event => event.preventDefault()
+    ask.setAttribute('aria-expanded', 'false')
+    const toolbar = row(row(decrease, reset, increase), ask, launch)
     toolbar.classList.add('reading-toolbar')
     detail.append(toolbar, reader)
     layout.append(outline, detail, companion)
@@ -486,9 +514,8 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       if (top < toolbar.offsetHeight || top > window.innerHeight / 2) reader.scrollIntoView({ block: 'start' })
     }
     const kicker = el('small', '', 'campus-kicker'), heading = el('h3'), objective = el('p', '', 'campus-goal')
-    heading.dataset.bridgeUnit = ''
     const star = button('star', '', () => update({ unitId: selected.id, starred: !selected.starred }, star))
-    const complete = button('complete', '', () => update({ unitId: selected.id, completed: !selected.completed }, complete))
+    const complete = field('small', 'complete')
     const study = button('study', t('学习本单元 →', 'Study unit →'), () => {
       run(t('正在切换课堂…', 'Opening lesson…'), async () => {
         const unitId = selected.id
@@ -536,6 +563,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       reader.scrollIntoView({ block: 'start' })
     }, 'plain')
     function setReading(enabled) {
+      releaseChat?.()
       box.classList.toggle('is-reading', enabled)
       focus.setAttribute('aria-pressed', String(enabled))
       focus.title = enabled ? t('退出专注阅读', 'Exit reading mode') : t('专注阅读', 'Reading mode')
@@ -547,6 +575,11 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     }
     setReading(false)
     panel.onkeydown = event => {
+      if (event.key === 'Escape' && releaseChat) {
+        event.preventDefault()
+        dismiss()
+        return
+      }
       if (event.key === 'Escape' && box.classList.contains('is-reading')) {
         setReading(false)
         focus.focus()
@@ -586,10 +619,10 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       clear.hidden = selected.id !== data.focus
       objective.textContent = localize(selected.objective)
       star.replaceChildren(icon('M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z'), selected.starred ? t('已收藏', 'Saved') : t('收藏', 'Save'))
-      complete.textContent = selected.completed ? t('✓ 已完成', '✓ Completed') : t('标为完成', 'Mark complete')
+      complete.textContent = selected.completed ? t('✓ 主会话已标记完成', '✓ Completed in main session')
+        : t('完成进度由主会话更新', 'Progress updates in the main session')
       star.setAttribute('aria-pressed', String(selected.starred))
       star.setAttribute('aria-label', selected.starred ? t('取消收藏', 'Remove bookmark') : t('收藏', 'Bookmark'))
-      complete.setAttribute('aria-pressed', String(selected.completed))
       topic.value = drafts.get(selected.id) ?? selected.topic
       topic.oninput()
     }
@@ -625,17 +658,39 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     function showUnit() {
       releaseChat?.()
       const excerpt = el('section', '', 'campus-excerpt')
-      const chat = el('section', '', 'reader-chat')
       settings.open = drafts.has(selected.id)
       resources.replaceChildren(links(selected.links))
-      reader.replaceChildren(tools, excerpt, resources, objective, actions, privacy, chat, nav)
+      reader.replaceChildren(tools, excerpt, resources, objective, actions, privacy, nav)
       refresh()
       read(selected, excerpt, example)
-      releaseChat = mountChat(chat, { call, icon, courseId, sessionId, unit: selected, units: data.units,
-        body: excerpt.querySelector('#campus-text') })
       extras()
     }
     showUnit()
+    // A host may mark a unit while the learner is in another window. Keep
+    // the current page, draft and open BTW intact when refreshing bookmarks.
+    releaseProgress?.()
+    let listening = true
+    async function syncProgress() {
+      if (document.hidden || panel.disabled || !mounted()) return
+      try {
+        const next = await request('open')
+        if (!listening || !mounted() || panel.disabled || next.revision <= data.revision) return
+        const unit = next.units.find(u => u.id === selected.id)
+        if (!unit) return
+        // Never acknowledge a concurrent metadata edit behind an open editor.
+        const metadata = view => JSON.stringify([view.track, view.focus, view.units.map(
+          ({ id, topic, starred, links }) => [id, topic, starred, links])])
+        if (metadata(data) !== metadata(next)) return
+        data = next
+        selected = unit
+        refresh()
+      } catch { /* A failed read leaves the visible revision intact. */ }
+    }
+    window.addEventListener('focus', syncProgress)
+    releaseProgress = () => {
+      listening = false
+      window.removeEventListener('focus', syncProgress)
+    }
   }
 
   function read({ id: unitId, title }, excerpt, example) {
@@ -656,6 +711,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       try {
         const result = await request('unit', { unitId, offset })
         if (!mounted() || !panel.contains(excerpt)) return
+        if (step) releaseChat?.()
         if (step > 0) pages.push(offset)
         if (step < 0) pages.pop()
         nextOffset = result.nextOffset
@@ -689,6 +745,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
   }
   load()
   return () => {
+    releaseProgress?.()
     releaseChat?.()
     box.querySelector('dialog[open]')?.close()
     box.remove()

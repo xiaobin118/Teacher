@@ -30,7 +30,7 @@ node -p "require('./node_modules/dsh-quiz-tutorial/package.json').version"
 **首批已交付[测验证据字段对照表](docs/dsh-evidence.md)。** 继续开发时先复跑以下用例，新增差异沿用同一组加载器和合成材料。
 
 ```powershell
-node --test test/dsh-evidence.test.js test/dsh-diagnosis.test.js test/dsh-replay.test.js
+node --test test/dsh-evidence.test.js test/dsh-diagnosis.test.js test/dsh-replay.test.js test/dsh-model.test.js test/quiz-misconceptions.test.js
 ```
 
 1. 从原版 `test/student-model.test.js`、`test/learning-diagnosis.test.js` 追踪测试加载方式、历史校验和 `deriveQuizEvidence`。从 Teacher 的 [测验入口](src/quiz-service.js) 追到 [独立性规则](src/core/evidence.js) 和 [诊断](src/core/diagnosis.js)。参考 [已有 DSH 对照测试](test/dsh.test.js)。
@@ -84,7 +84,7 @@ node --test test/evidence.test.js test/diagnosis.test.js test/quiz-service.test.
 | --- | --- |
 | 核心、适配器与数据格式 | 先跑相关文件，再运行 `npm test`。使用临时目录或独立的 `TEACHER_DATA_DIR`，不要读写真实学习记录。 |
 | 阅读、检索和提示词 | 运行 `npm run bench:reader`、`npm run bench:topk` 和按需运行 `npm run bench:context`。同时记录证据命中与输入 token，不能仅凭输入缩短推断答案质量。 |
-| UI 与工作台 | `npm run test:ui` 覆盖首次启动、工作台、课程、计算编程、桥接。需本机 Edge 或 Chrome。检查空数据、有数据、切换和刷新，保持桌面三栏底边一致。 |
+| UI 与工作台 | `npm run test:ui` 覆盖首次启动、工作台、课程、计算编程、宿主进度同步与隔离侧问。需本机 Edge 或 Chrome。检查空数据、有数据、切换和刷新，保持桌面三栏底边一致。 |
 | MCP 与 Agent Bridge | `node --test test/mcp.test.js test/bridge-mcp.test.js test/agent-bridge.test.js`。已安装 Codex 时可另跑 `node scripts/verify-codex-bridge.mjs`，它使用临时配置和固定回复，不会调用模型。 |
 | 文档与示例 | `npm run demo` 使用临时目录。需要更新截图时，将 `TEACHER_GUIDE` 设为一个新的临时输出目录，再执行 `node scripts/onboarding-ui.mjs`。检查后只替换对应图片，勿暴露工作台私有链接。 |
 

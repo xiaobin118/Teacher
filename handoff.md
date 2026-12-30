@@ -4,7 +4,7 @@
 
 ## 从这里继续
 
-**已完成 v3.6 首批[作答证据差分](docs/dsh-evidence.md)。** 已统一独立作答排除规则并修复重复回放计分。下一步优先对照原版实际误选快照和定向反证，评估桌面题级建议如何兼容旧记录。不要从零设计 BKT、认知诊断或教学策略。
+**已完成[作答证据差分](docs/dsh-evidence.md)、实际误选、显式反证、状态演进、BKT 和原版复习参考。** 下一步对照原版自适应选题、题目质量与策略回放。版本仍为 3.5.0，未发布。新出题字段与旧版回退见 [Quiz](docs/quiz.md#待验证的错因)。
 
 - 当前项目为 [xiaobin118/Teacher](https://github.com/xiaobin118/Teacher)，从原会话工作区进入 `outputs/Teacher`。不要在上级目录或相邻的 DSH 仓库提交。
 - 首批差分基于 main 的 5427018，package 版本 3.5.0。新会话先核对实际 HEAD。
@@ -17,7 +17,9 @@
 
 区分 Workspace、资料、课程、宿主线程、知识点和学习证据。一次对话可以涉及多个知识点，同一知识点也会跨会话和课程出现。Teacher 的课程 `sessionId` 与 Codex 线程 ID 含义不同。尚未实现自动绑定、读取所有对话历史或自动唤醒空闲对话。不要根据同名标题合并知识点。
 
-### 主会话与 BTW 侧问（目标行为，待实现）
+### 主会话与 BTW 侧问（已接入资料侧问，宿主分支待验证）
+
+工作台已移除对话面板和本地推进按钮。主会话用 teacher_step 推进，teacher_curriculum_progress 更新单元完成书签。顺便问只发本次资料问题，不继承历史，关闭丢弃。以下分支、笔记及返回主会话是后续目标。
 
 学生在 Codex 等宿主的主会话中跟课、推导、作答、获得反馈并继续学习。Teacher 工作台承载资料、笔记、测验和进度展示。面板内的 AI 只负责临时解释细节。借鉴 Claude Code 的 BTW 交互，优先验证 Codex。
 
@@ -35,7 +37,7 @@
 | --- | --- |
 | [首次使用](README.md#快速开始) | 正常首页只需输入目标，课程 ID 自动生成。可直接开课或创建后导入资料。已有课程保留。七张实拍截图见 README。CS336、七门课图谱、预设实验在独立的 `npm run demo`。 |
 | [课程与检索](docs/3.3.md) | 支持教材、课程网页、讲义选段、本页与本课检索、跨章对照和行号。每课绑定一份资料。Workspace 多资料增量索引待做。 |
-| [Agent Bridge](docs/agent-bridge.md) | MCP 提供 28 个工具。宿主先调用 `teacher_workspace`，再用 `teacher_bridge_wait` 等待一次问题，最多 45 秒。用同一 ID 调用 `teacher_bridge_reply`，网页最多等 120 秒。默认不分享页面摘要。讲义内问答有自己的本机检索或模型配置。 |
+| [Agent Bridge](docs/agent-bridge.md) | 仅保留接口供旧客户端使用。当前 29 个 MCP 工具，侧问不会调用桥接。 |
 | 宿主验证 | Codex 0.153.4 App Server 已用固定回复实测工具往返，没有测试模型推理质量。ChatGPT Desktop 只完成模拟客户端测试，待真机验收。用户要求优先 ChatGPT / Codex，Claude Code 桥接只列入后续计划。 |
 | [课程题集](docs/quiz.md) | 单多选精确判分、提示、逐题帮助标记、错题重练、独立首答、迁移与延迟复测已有实现。见 [统计口径](docs/1.5.md)。 |
 | [计算与编程](docs/practice.md) | 合并在「测验练习」下。数学与计算机基础算式、隔离 JavaScript 测试共 13 个题型。草稿与状态仅在标签页中。未写入课程证据。读码调试是内置 Python 轨迹模拟。 |
@@ -49,7 +51,7 @@
 | --- | --- | --- |
 | `history.js`、`quiz-evidence.js` | [quiz-service](src/quiz-service.js)、[evidence](src/core/evidence.js) | 事件版本、选项快照、置信度、题族、重做、多知识点、独立性与排除原因 |
 | `diagnosis.js`、`memory-evidence.js` | [diagnosis](src/core/diagnosis.js)、[memory](src/core/memory.js) | 实际误选与误区关联、独立反证、状态演进和证据追溯 |
-| `student-model.js`、`review-scheduler.js` | [review](src/core/review.js)、[outcomes](src/core/outcomes.js) | 原版已有未校准的 bkt-v1。桌面端已有复习与成效统计，未发现同等 BKT 实现。不要把实验用的 `model.js` 当作学生模型。 |
+| `student-model.js`、`review-scheduler.js` | [review](src/core/review.js)、[outcomes](src/core/outcomes.js) | 原版已有未校准的 bkt-v1。桌面端已有复习与成效统计，已移植默认 BKT 和原版复习参考。不要把实验用的 `model.js` 当作学生模型。 |
 | `adaptive-selection.js`、`item-quality.js` | [advisor](src/core/advisor.js)、[policy](src/core/policy.js) | 推荐下一题、题目质量反馈、题目版本与重复误选。桌面建议和原版选题需分别核对。 |
 | `policy-decision.js`、`policy-log.js` | [policy](src/core/policy.js)、[coach](web/coach.js) | 策略比较、时间与活动限制、排除理由、决策回放 |
 
@@ -64,6 +66,8 @@
 5. **v4.0** 把真实作业、数学推导和编程练习接入统一的证据与教学决策流程。新题验证应区分独立完成、使用帮助和同题重做。
 
 ## 验证记录
+
+第二批 Windows Node 24.15.0 通过 349 项测试及五组 Edge 脚本。使用隔离的 stdio MCP 客户端驱动课堂，未验证真实 Codex 临时分支。
 
 首批差分在 Windows Node 24.15.0 通过原版 48 项、Teacher 相关基线 41 项及全量 335 项（含新增 12 项）。没有改变存储格式、公开命令或版本号。
 

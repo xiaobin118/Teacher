@@ -25,12 +25,12 @@ npm run workspace
 
 ### 从一个问题开始
 
-输入「弄懂递归的终止条件」，按 Enter。自己先试着回答，也可以在已连接的助手对话里讨论。点「我已回答」记录这一步，Teacher 不会自动保存或评分你的回答。想要补充课本时，点击「课程路线与教材」。
+输入「弄懂递归的终止条件」，按 Enter。点击「复制续学指令」，在已接入 Teacher 的主会话里学习和作答。工作台显示进度、资料和练习，教学步骤由宿主调用 teacher_step 推进。
 
 <details>
 <summary>查看课堂操作截图</summary>
 
-![独立作答、提示和学习反馈](docs/images/lesson.png)
+![主会话进度和学习反馈](docs/images/lesson.png)
 
 </details>
 
@@ -52,7 +52,7 @@ TLB 缓存最近使用的地址映射。
 
 ![核对导入的三个单元并确认](docs/images/import.png)
 
-4. 左侧切换单元，中间阅读原文。试着在「问问 Teacher」切到「本课」，输入「TLB 缓存了什么？」并核对引用。默认在本机检索原文。点「学习本单元」进入课堂，点「标为完成」只记阅读进度。
+4. 左侧切换单元，在讲义上方点「顺便问」，切到「本课」，输入「TLB 缓存了什么？」并核对引用。可以先选中原文。单元完成标记由主会话按你的确认更新。
 
 ![课程目录、原文、提问入口与学习助手](docs/images/read.png)
 
@@ -91,11 +91,9 @@ TLB 缓存最近使用的地址映射。
 
 ## 连接助手
 
-**[Agent 助手](docs/agent-bridge.md)** 通过本地 MCP 复用宿主对话。本轮面向 Codex 和同一主机上的 ChatGPT 桌面端。先重载 Teacher MCP，确认工具列表包含 `teacher_bridge_wait` 与 `teacher_bridge_reply`。在对话中发送下面的请求，然后在它打开的工作台点击右上角「Agent 助手」。显示「可提问」时发送，页面摘要默认关闭。
+课程页与宿主共用本机记录。在 Codex 等主会话中发送下面的请求。工作台只保留讲义「顺便问」（BTW），每次仅依据资料，关闭即丢弃，不会写回主会话或推进课程。
 
-> 请用 teacher_workspace 打开工作台，调用 teacher_bridge_wait 等我提一个问题。收到后给一个提示，用 teacher_bridge_reply 和原请求 ID 回复。超时就停止。
-
-每次监听最多 45 秒。终端独立启动的工作台提供复制交接。Claude Code 的桥接列入后续计划，已有课程工具继续可用。
+> 请调用 teacher_workspace 打开工作台。用 teacher_open 和 teacher_context 读取我的课程，在这里教学，每次问一个问题。等我回答后再用 teacher_step 记录进度。完成单元时先和我确认，再用 teacher_curriculum_progress 更新。
 
 如果还未注册 Teacher MCP，请先完成上面的安装，再按所在系统选择对应客户端的命令。已注册的用户无需重复添加。请仅向可信客户端提供本机读写权限。
 
@@ -123,7 +121,7 @@ claude mcp add --scope local --transport stdio teacher -- "$(command -v node)" "
 
 ## 功能指南
 
-**3.5.0** · [Agent Bridge](docs/agent-bridge.md) · [测验练习](docs/quiz.md) · [导入课程与 AI 带练](docs/course-guide.md) · [跨章提问与原文对照](docs/3.3.md) · [对话记忆与个性化](docs/3.2.md) · [架构、数据与验收](docs/3.0.md) · [今日计划与跨课记录](docs/memory.md) · [学习成效与统计口径](docs/1.5.md)
+**开发版** · [作答证据和原版对照](docs/dsh-evidence.md) · [测验练习](docs/quiz.md) · [导入课程与 AI 带练](docs/course-guide.md) · [跨章提问与原文对照](docs/3.3.md) · [架构、数据与验收](docs/3.0.md) · [今日计划与跨课记录](docs/memory.md) · [学习成效与统计口径](docs/1.5.md)
 
 - **工作台** 与对话共用同一份课程文件。可以按目标或 ID 搜索、按状态筛选，或直接接着上次学习。卡片上的四段标记表示已访问的教学环节，不代表成绩或掌握程度。跨客户端更新后点击刷新，核对当前步骤再继续。
 - **[知识图谱](docs/graph.md)** 导入自己的教材或添加知识点，选定目标。并排核对最短路径、其他先修和完整学习顺序。个人图谱通过表单或 JSON 编辑，同目录客户端共享，示例始终分开。
@@ -142,9 +140,9 @@ claude mcp add --scope local --transport stdio teacher -- "$(command -v node)" "
 
 > 用 Teacher 打开课程 net，如果还没有就以「带宽与延迟」为目标开课。用 teacher_context 查看当前进度。设计一个固定延迟、逐步提高带宽的预测实验，用 teacher_experiment_save 关联到这门课。再用 teacher_quiz_save 保存两道独立迁移题，先不要透露答案。打开 teacher_workspace。
 
-在实验室做预测、回传次数，然后到 Quiz 交卷。回到对话后可以说「重新读取 net 的 teacher_context，针对我最需要复习的知识点，用 teacher_teach 发回一个提示和一个问题」。
+在实验室做预测、回传次数，然后到 Quiz 交卷。回到对话后可以说「重新读取 net 的 teacher_context，针对我最需要复习的知识点，在这里给一个提示并提问」。
 
-实验与题集可通过 MCP 由当前助手按请求生成，请核对假设与答案。讲义下方的「问问 Teacher」默认在本机查找本页原文。选择「本课」可跨章节查找，展开「参考原文」核对讲义行号。按[页内对话配置](docs/course-guide.md#在讲义下方提问)启用模型后，主动发送时才会把选取的原文、问题和对话上下文交给所配服务，可能产生费用。
+实验与题集可通过 MCP 由当前助手按请求生成，请核对假设与答案。讲义的「顺便问」默认在本机查找本页原文。选择「本课」可跨章节查找，展开「参考原文」核对讲义行号。按[侧问配置](docs/course-guide.md#在讲义下方提问)启用模型后，主动发送时才会把选取的原文、选段和本次问题交给所配服务，可能产生费用。
 
 ## 试一堂课
 
@@ -161,7 +159,7 @@ $s.prompt
 
 | MCP 工具 | CLI | 用法 |
 | --- | --- | --- |
-| `teacher_context` / `teacher_teach` | context / teach | 读取本课证据和请求，再用原版本写回教学卡片 |
+| `teacher_context` / `teacher_teach` | context / teach | 读取课程证据。teach 保留兼容，工作台不再展示对话卡片 |
 | `teacher_graph_get` / `teacher_graph_save` | graph_get / graph_save | 读取和按版本保存全局图谱 |
 | `teacher_graph_focus` | graph_focus | 只读查询个人图谱中一个目标的上下游与先修分支，传 goalId 和可选 startId |
 | `teacher_experiment_save` / `teacher_experiment_list` / `teacher_experiment_open` | 对应的 experiment_* 命令 | 设计、保存、查找或查看实验 |
@@ -170,6 +168,8 @@ $s.prompt
 | `teacher_workspace` | npm run workspace | 按需打开本地工作台，返回私有链接 |
 | `teacher_start` | start | 提供 courseId、goal，可选最多 3 个 topics |
 | `teacher_open` | open | 读取当前 step、prompt、允许的 actions 和建议的 next |
+| `teacher_curriculum_open` / `teacher_curriculum_progress` | curriculum_open / curriculum_update | 按课程目录的 revision、sessionId、unitId 和 completed 更新单元书签 |
+| `teacher_topic_memory` | topic_memory | 查看独立观测、待验证误区、未校准的 BKT 与原版复习参考 |
 | `teacher_step` | step | 提供 courseId、sessionId、revision、action。仅 prerequisite 需要额外的 knowledgeId |
 | `teacher_path` | path | 给定 nodes、goalId 和可选 startId，计算先修顺序和最短路径，不写文件 |
 

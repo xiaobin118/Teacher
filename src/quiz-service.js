@@ -16,9 +16,16 @@ const question = shape({
   hints: z.array(text(500)).max(3).optional().describe('Gradual clues, never include the answer or solution.'),
   role: z.enum(['practice', 'near', 'transfer', 'retention', 'debug']).optional(),
   sourceTopic: id.optional(),
+  optionMisconceptions: z.array(id.nullable()).min(2).max(8).optional()
+    .describe('One misconception ID or null per option. Use null for correct or untagged options.'),
+  verificationTargets: z.array(id).min(1).max(8).refine(unique).optional()
+    .describe('Misconceptions this new family explicitly checks. An ordinary success is not a targeted check.'),
   misconceptionId: id.optional().describe('Possible misconception to probe after a miss, not a diagnosis.'),
 }).refine(q => (q.type === 'single') === (q.correct.length === 1)
-  && q.correct.every(i => i < q.options.length))
+  && q.correct.every(i => i < q.options.length)
+  && (!q.optionMisconceptions || (q.optionMisconceptions.length === q.options.length
+    && q.optionMisconceptions.some(Boolean) && q.correct.every(i => q.optionMisconceptions[i] === null)))
+  && (!(q.optionMisconceptions || q.verificationTargets) || (q.familyId && !q.misconceptionId)))
 const deck = { courseId, quizId: id, title: text(100), questions: z.array(question).min(1).max(24) }
 const open = { quizId: id, retry: z.boolean().optional() }
 const revision = z.int().positive()
@@ -43,12 +50,32 @@ const batch = shape({
   assisted: z.union([z.boolean().nullable(), shape({
     external: z.string().regex(/^[01?-]{1,24}$/), levels: z.string().regex(/^[0-3-]{1,24}$/),
   })]),
+  hits: z.string().regex(/^[0-9a-f]{2,48}$/).optional(),
   outcomes: z.string().regex(/^[01-]{1,24}$/),
 })
 
 function validLevels(levels, questions) {
   return levels.length === questions.length && [...levels].every((level, i) =>
     level === '-' || Number(level) <= (questions[i].hints?.length ?? 0))
+}
+
+// Each bit identifies a distinct author tag in the immutable question,
+// not an option number. Several distractors can support the same hypothesis.
+function tags(question) {
+  return [...new Set(question.optionMisconceptions?.filter(Boolean))]
+}
+
+function validHits(questions, outcomes, hits) {
+  if (!questions.some(q => q.optionMisconceptions)) return hits === undefined
+  if (hits?.length !== questions.length * 2) return false
+  return questions.every((q, index) => {
+    const mask = parseInt(hits.slice(index * 2, index * 2 + 2), 16)
+    if (outcomes[index] !== '0') return mask === 0
+    if (mask >= 2 ** tags(q).length) return false
+    if (q.type !== 'single') return true
+    if (mask) return (mask & (mask - 1)) === 0
+    return !q.optionMisconceptions || q.optionMisconceptions.some((tag, i) => !tag && !q.correct.includes(i))
+  })
 }
 
 function validHistory(q) {
@@ -58,8 +85,9 @@ function validHistory(q) {
   if (!q.attempts && q.pending && !q.exposed) return false
   if (!q.history) return true // Older v1 records have only the latest score.
   if (!q.latest || q.history.at(-1)?.attempt !== q.attempts || (q.latest.retry && q.attempts === 1)) return false
-  for (const [i, { attempt, outcomes, assisted }] of q.history.entries()) {
+  for (const [i, { attempt, outcomes, assisted, hits }] of q.history.entries()) {
     if (outcomes.length !== q.questions.length || !/[01]/.test(outcomes)) return false
+    if (!validHits(q.questions, outcomes, hits)) return false
     if (assisted && typeof assisted === 'object') {
       if (assisted.external.length !== outcomes.length || !validLevels(assisted.levels, q.questions)) return false
       if ([...outcomes].some((v, j) => (v === '-') !== (assisted.external[j] === '-')
@@ -175,7 +203,7 @@ function collectEvidence(store, bank, onlyCourse) {
   const familiar = familiarQuestions(decks)
   for (const { courseId, sessionId, quizId, questions, history } of decks) {
     if (!history || (onlyCourse && courseId !== onlyCourse)) continue
-    for (const { attempt, assisted, timestamp, outcomes } of history.toReversed()) {
+    for (const { attempt, assisted, timestamp, outcomes, hits } of history.toReversed()) {
       for (const [index, question] of questions.entries()) {
         if (outcomes[index] === '-') continue
         const correct = outcomes[index] === '1'
@@ -185,6 +213,11 @@ function collectEvidence(store, bank, onlyCourse) {
         for (const key of ['familyId', 'sourceTopic', 'role']) {
           if (question[key]) event[key] = question[key]
         }
+        if (question.optionMisconceptions) {
+          const mask = parseInt(hits.slice(index * 2, index * 2 + 2), 16)
+          event.misconceptionIds = tags(question).filter((_, bit) => mask & (1 << bit))
+        }
+        if (question.verificationTargets) event.verificationTargets = question.verificationTargets
         if (!correct && question.misconceptionId) event.misconceptionId = question.misconceptionId
         if (familiar.has(question)) event.familiar = true
         events.push(event)
@@ -265,7 +298,10 @@ export function runQuiz(store, command, args, now = Date.now) {
     // reserves 4 KiB per deck for 16 batches, hints, exposure and score fields.
     const base = value.map(({ history, pending, exposed, ...q }) => ({ ...q, attempts: 0, latest: null, missed: [] }))
     const bank = { schemaVersion: 1, key: 'quizzes', revision: revision + 1, value: base }
-    if (new TextEncoder().encode(JSON.stringify(bank)).length > 1024 * 1024) fail('capacity')
+    // Charge opt-in snapshots against the authoring budget, reserving all 16 batches.
+    const reserve = base.reduce((sum, q) => sum + (q.questions.some(item => item.optionMisconceptions)
+      ? HISTORY_LIMIT * (10 + 2 * q.questions.length) : 0), 0)
+    if (new TextEncoder().encode(JSON.stringify(bank)).length + reserve > 1024 * 1024) fail('capacity')
     return save(deck, value)
   }
   if (!current || session(current.courseId) !== current.sessionId) fail('not_found')
@@ -306,12 +342,18 @@ export function runQuiz(store, command, args, now = Date.now) {
   const missed = []
   const external = current.questions.map(() => '-')
   const levels = current.questions.map(() => '-')
+  const hits = current.questions.map(() => '00')
   const feedback = indices.map((index, position) => {
     const q = current.questions[index]
     const answer = input.answers[position]
     if ((q.type === 'single' && answer.length !== 1) || answer.some(i => i >= q.options.length)) fail('invalid')
     const right = answer.length === q.correct.length && q.correct.every(i => answer.includes(i))
     if (!right) missed.push(index)
+    if (!right && q.optionMisconceptions) {
+      const selected = new Set(answer.map(i => q.optionMisconceptions[i]))
+      const mask = tags(q).reduce((bits, tag, i) => selected.has(tag) ? bits | (1 << i) : bits, 0)
+      hits[index] = mask.toString(16).padStart(2, '0')
+    }
     const report = input.assistance?.[position] ?? input.assisted ?? null
     external[index] = report === null ? '?' : report ? '1' : '0'
     levels[index] = pending[index]
@@ -330,6 +372,7 @@ export function runQuiz(store, command, args, now = Date.now) {
   const detailed = input.assistance || current.pending || current.questions.some(q => q.hints || q.role || q.familyId)
   const assisted = detailed ? { external: external.join(''), levels: levels.join('') } : input.assisted ?? null
   const next = { attempt: attempts, timestamp: now(), assisted, outcomes: outcomes.join('') }
+  if (current.questions.some(q => q.optionMisconceptions)) next.hits = hits.join('')
   if (!batch.safeParse(next).success) fail('invalid')
   history.push(next)
   const updated = { ...current, latest, missed, attempts, history }

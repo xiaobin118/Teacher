@@ -37,7 +37,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const first = await connect()
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
-    ['bridge_reply', 'bridge_wait', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_unit', 'daily_plan',
+    ['bridge_reply', 'bridge_wait', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
       'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
@@ -254,8 +254,21 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   // A browser choice must reach MCP without disclosing the learner's work.
   const clientCourse = 'focus-test'
   const lesson = await other.tool('start', { courseId: clientCourse, goal: 'Memory', topics: ['memory'] })
+  const book = { courseId: clientCourse, sessionId: lesson.sessionId,
+    kind: 'textbook', title: 'Course', content: '# A\nText' }
+  const { token } = await other.post('curriculum_preview', book)
+  await other.post('curriculum_apply', { ...book, token, reviewed: true })
+  const course = await other.tool('curriculum_open', { courseId: clientCourse })
+  const mark = { courseId: clientCourse, sessionId: course.sessionId, revision: course.revision,
+    unitId: course.units[0].id, completed: true }
+  assert.deepEqual(await other.tool('curriculum_progress', mark), { unitId: 'u1', completed: true, revision: 1 })
+  assert.equal((await other.post('curriculum_open', { courseId: clientCourse })).units[0].completed, true)
+  assert.equal((await other.tool('open', { courseId: clientCourse })).revision, lesson.revision)
+  for (const args of [mark, { ...mark, revision: 1, topic: 'override' }]) {
+    assert.equal((await other.client.callTool({ name: 'teacher_curriculum_progress', arguments: args })).isError, true)
+  }
   const deck = await other.tool('quiz_save', { courseId: clientCourse, quizId: 'probe', title: 'Probe',
-    questions: [{ type: 'single', knowledgeId: 'memory', familyId: 'probe', misconceptionId: 'paging',
+    questions: [{ type: 'single', knowledgeId: 'memory', familyId: 'probe', optionMisconceptions: ['paging', null],
       prompt: 'PRIVATE QUESTION', options: ['A', 'B'], correct: [1], explanation: 'PRIVATE KEY' }] })
   await other.post('quiz_submit', { quizId: 'probe', revision: deck.revision, assistance: [false], answers: [[0]] })
   const browser = await other.post('context', { courseId: clientCourse })
@@ -274,6 +287,10 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   assert.equal((await other.post('daily_plan', { limit: 1 })).items[0].reason, 'refresh')
   assert.equal(localMemory.history[0].courseId, clientCourse)
   assert.deepEqual(await other.tool('topic_memory', { topic: 'memory' }), {
+    model: { modelVersion: 'bkt-v1', calibrated: false, evidenceStatus: 'insufficient_evidence',
+      masteryEstimate: localMemory.model.masteryEstimate, independentEvidenceCount: 1 },
+    referenceReview: { status: 'diagnostic', stage: 0 },
+    misconceptions: [{ misconceptionId: 'paging', state: 'suspected', supportingEvidenceCount: 1, counterevidenceCount: 0 }],
     topic: 'memory', state: 'missed', independent: { total: 1, correct: 0 },
     retention: { total: 0, correct: 0 }, transfer: { total: 0, correct: 0 },
   })

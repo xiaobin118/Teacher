@@ -46,6 +46,22 @@ function overview(panel, data) {
       dates.append(pair)
     }
     panel.append(dates)
+    const { model, referenceReview, misconceptions } = data
+    if (model) {
+      const estimate = model.evidenceStatus === 'estimated'
+        ? (100 * model.masteryEstimate).toFixed(1) + '%' : '证据不足'
+      panel.append(el('p', 'BKT 估计 · ' + estimate + '（未校准，仅供参考） · 独立观测 ' + model.independentEvidenceCount + ' 次'))
+    }
+    if (referenceReview) {
+      const next = referenceReview.nextReviewAt
+      panel.append(el('small', '原版复习参考 · ' + (next == null ? '先做独立检查' : localTime.format(next))))
+    }
+    const phases = { suspected: '待辨析', repeated: '重复出现', needs_verification: '待定向验证',
+      improving: '已有改善迹象', needs_reassessment: '需要重新评估' }
+    for (const row of misconceptions) {
+      panel.append(el('p', '可能误区 · ' + row.misconceptionId + ' · ' + phases[row.state] +
+        ' · 支持 ' + row.supportingEvidenceCount + ' 次，反证 ' + row.counterevidenceCount + ' 次'))
+    }
   }
 }
 

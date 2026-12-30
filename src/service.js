@@ -5,7 +5,9 @@ import { sourceCommands, runSource } from './source-service.js'
 import { curriculumCommands, runCurriculum } from './curriculum-service.js'
 import { reasoningCommands, runReasoning } from './reasoning-service.js'
 import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
-import { reviewQueue } from './core/review.js'
+import { studentModel } from './core/student-model.js'
+import { diagnoseMisconceptions } from './core/diagnosis.js'
+import { dshReview, reviewQueue } from './core/review.js'
 import { transferPlan } from './core/transfer.js'
 import { summarizeAttempts } from './core/outcomes.js'
 import { topicMemory } from './core/memory.js'
@@ -120,8 +122,15 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
     if (command === 'topic_memory' || command === 'transfer_plan') {
       const { nodes } = runGraph(store, 'graph_get', {})
       const events = readEvidence(store)
-      return command === 'topic_memory' ? topicMemory(events, nodes, args.topic, now())
-        : transferPlan(nodes, events, args.topic, now())
+      const time = now()
+      if (command === 'transfer_plan') return transferPlan(nodes, events, args.topic, time)
+      const rows = events.filter(e => e.topic === args.topic)
+      return {
+        ...topicMemory(events, nodes, args.topic, time),
+        model: studentModel(rows, time)[0] ?? null,
+        referenceReview: dshReview(rows, time)[0] ?? null,
+        misconceptions: diagnoseMisconceptions(rows, time),
+      }
     }
     if (command === 'review_queue' || command === 'daily_plan') {
       const events = readEvidence(store), time = now()

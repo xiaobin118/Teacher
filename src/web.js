@@ -8,7 +8,6 @@ import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
 const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
-  '/agent-bridge.js', '/agent-bridge.css',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
@@ -36,7 +35,7 @@ const routes = new Map([
   'site_fetch', 'curriculum_suggest', 'curriculum_link', 'curriculum_map',
   'curriculum_preview', 'curriculum_apply', 'curriculum_open', 'curriculum_unit', 'curriculum_update',
   'material_preview', 'material_apply', 'transfer_plan', 'outcomes', 'topic_memory', 'daily_plan',
-  'list', 'dashboard', 'review_queue', 'open', 'step', 'start', 'context', 'signal', 'graph_get', 'graph_save',
+  'list', 'dashboard', 'review_queue', 'open', 'start', 'context', 'signal', 'graph_get', 'graph_save',
   'quiz_list', 'quiz_open', 'quiz_hint', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
 ].map(name => ['/api/' + name, name]))
 const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
@@ -89,6 +88,7 @@ export async function startWorkspace(run, options) {
         !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'])) return denied()
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
+      if (command === 'curriculum_update' && Object.hasOwn(body ?? {}, 'completed')) return denied()
       if (command === 'bridge_status') {
         return json(200, options?.bridge?.status() ?? { mode: 'local', host: '', state: 'idle' })
       }

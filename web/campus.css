@@ -175,37 +175,47 @@ body:has(#campus:not([hidden])) .mast span:first-of-type { display:none }
 #campus-extras .reflection > summary { padding:13px 18px }
 #campus-extras .reflection > summary strong { font-size:14px }
 #campus-extras .reflection > summary small { font-size:12px; flex-basis:100%; margin-left:24px }
-.reader-chat { margin:2px 0 10px; min-width:0; font-size:13px }
-.chat-head,.chat-head strong,.chat-actions,.tutor-shortcuts,.reader-chat button { display:flex; align-items:center; gap:6px }
+#campus-btw { font-weight:600; white-space:nowrap }
+#campus-btw[aria-expanded=true] { background:#eee }
+.reader-chat { margin:0; min-width:0; width:100%; height:calc(100dvh - 48px); position:sticky; top:0;
+  border:0; border-left:1px solid var(--line); padding:8px 14px; background:white; color:var(--ink);
+  overflow:auto; overscroll-behavior:contain; font-size:13px }
+.reader-chat:modal { position:fixed; margin:0 0 0 auto; width:min(94vw,380px); height:100dvh; max-height:100dvh; max-width:100vw }
+.reader-chat:modal::backdrop { background:#0004 }
+body:has(.reader-chat:modal) { overflow:hidden }
+.campus-layout:has(.reader-chat[open]) > #campus-companion { display:none }
+@media(min-width:1100px) {
+  .campus:not(.is-reading) .campus-layout:has(.reader-chat[open]:not(:modal)) {
+    grid-template-columns:var(--outline) minmax(0,1fr) clamp(300px,27%,380px) }
+}
+@media(max-width:1099px) {
+  .reader-chat[open]:not(:modal) { position:fixed; left:auto; right:0; width:min(94vw,380px); height:100dvh; z-index:3 }
+}
+.chat-head,.chat-head strong,.chat-actions,.reader-chat button { display:flex; align-items:center; gap:6px }
 .chat-head { margin-bottom:8px; flex-wrap:wrap; gap:6px 12px }
 .chat-head strong { font-size:14px }
+.chat-head small { color:var(--muted) }
 .chat-head > button { margin-left:auto }
 .reader-chat button { padding:4px 7px; border-radius:6px; color:#505050; font-size:12px; min-height:28px }
 .reader-chat button:enabled:hover { background:#eee; color:#111 }
-.tutor-shortcuts button { background:#f5f5f5; padding-inline:10px; border-radius:18px }
 .tutor-composer { border:1px solid #d2d2d2; border-radius:18px; padding:8px 10px; background:white; box-shadow:0 2px 7px #00000009; position:relative }
 .tutor-composer:focus-within { border-color:#666; box-shadow:0 2px 8px #00000010 }
 #campus .tutor-composer textarea { resize:none; width:100%; font:inherit; font-size:14px; line-height:22px; padding:4px 6px; border:none; outline:none; background:white }
-#campus .tutor-composer textarea.chat-preview { margin-top:8px; background:var(--base) }
 .reader-chat blockquote { margin:2px 32px 6px 6px; border-left:2px solid #999; color:var(--muted); padding-left:9px; max-height:88px; overflow:auto }
 .tutor-composer blockquote + button { position:absolute; right:10px; top:6px; font-size:16px }
 .chat-actions { margin-top:4px; flex-wrap:wrap }
 #campus .chat-scope { width:auto; color:#333; font:inherit; font-size:12px; padding:4px 6px; min-height:28px; background:#f5f5f5; border:0; border-radius:6px; cursor:pointer }
 .chat-actions .ico { width:15px }
-.chat-personal::before { content:""; width:7px; height:7px; border:1px solid currentColor; border-radius:50% }
-.reader-chat .chat-personal[aria-pressed=true] { color:#111; background:#eee; font-weight:600 }
-.chat-personal[aria-pressed=true]::before { background:#111 }
 .chat-notice:not(:empty) { display:block; margin:6px; color:var(--muted); line-height:1.5 }
-.chat-reply strong small { margin-left:10px; color:var(--muted); font-size:12px; font-weight:400 }
 .reader-chat .chat-send { margin-left:auto; justify-content:center; width:31px; height:31px; background:#161616; color:white; border-radius:50% }
 .reader-chat .chat-send:enabled:hover { color:white; background:#333 }
 .chat-send .ico { width:19px; height:19px; stroke-width:2.2 }
 .chat-send:disabled { opacity:.35 }
 .tutor-composer [role=status]:not(:empty) { display:block; padding:5px 6px 0 }
-.chat-help { color:var(--muted); font-size:12px; margin:6px 6px 0 }
+.chat-help { color:var(--muted); font-size:12px; margin:8px 6px 16px }
 .chat-help summary { cursor:pointer }
 .chat-help p { margin:6px 0; line-height:1.6 }
-.chat-thread { display:grid; max-height:min(46dvh,500px); overflow:auto; scrollbar-width:thin; gap:14px; font-size:14px; line-height:1.75; white-space:pre-wrap }
+.chat-thread { display:grid; grid-template-columns:minmax(0,1fr); max-height:min(46dvh,500px); overflow:auto; scrollbar-width:thin; gap:14px; font-size:14px; line-height:1.75; white-space:pre-wrap }
 .chat-thread:not(:empty) { margin-bottom:12px; padding:6px }
 .chat-user { justify-self:end; background:#f2f2f2; border-radius:16px; padding:8px 14px; max-width:86%; min-width:0 }
 .chat-reply { min-width:0 }

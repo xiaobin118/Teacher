@@ -68,7 +68,7 @@ function handoffText({ courseId, request, focus, study }) {
   return '请调用 teacher_context 读取课程 ' + courseId + '，核对当前请求（' + intents[request] +
       (topic ? '，focus.reason=' + focus.reason : study ? '，单元 ' + study.unitId + '，知识点 ' + study.topic : '，未指定知识点') + '），如有变化请先确认。' +
       (study && !topic ? '先用 teacher_learner_profile 核对下一步。按需读取本单元摘录，引用行号。' : '') +
-    guidance + '完成后用 brief=true 刷新 teacher_context。若会话或课程版本变更，重读完整上下文。用新版本调用 teacher_teach 把简短指导和一个问题发回课程。'
+    guidance + '完成后用 brief=true 刷新 teacher_context。若会话或课程版本变更，重读完整上下文。在主会话中讲解并提问，等我作答后再用 teacher_step 推进。'
 }
 
 function el(tag, text, cls) {
@@ -107,7 +107,7 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
   box.append(head, studyNote, primary, handoff, status, controls, summary)
   studyNote.hidden = true
   root.append(box)
-  let alive = true, writing = false, expired = false, current, watchUntil = 0, sequence = 0
+  let alive = true, writing = false, expired = false, current, sequence = 0
 
   function recommendation({ suggestion, diagnosis, actions }) {
     const { reason, goalId, knowledgeId, action: next } = suggestion
@@ -130,14 +130,8 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
     else if (next === 'quiz') run = () => sync('quiz')
     else {
       if (!actions?.includes(next) || !labels[next]) return
-      const control = root.parentElement.querySelector('[data-action="' + next + '"]')
-      if (!control || control.disabled) return
-      label = labels[next]
-      run = () => {
-        if (knowledgeId) control.dataset.suggested = knowledgeId
-        control.click()
-        delete control.dataset.suggested
-      }
+      label = '回主会话' + labels[next]
+      run = () => { status.textContent = '请在主会话中继续「' + labels[next] + '」，由宿主同步进度。' }
     }
     const row = el('section', '', 'advice' + (plan?.diagnosis ? ' coach-diagnosis' : ''))
     row.dataset.advice = reason
@@ -152,25 +146,11 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
   }
 
   function render(data) {
-    if (data.request && data.request !== current?.request) watchUntil = Date.now() + 120000
-    if (data.card && !data.cardPrior) watchUntil = 0
-    if (data.previousQuestion) {
-      const original = root.querySelector('blockquote')
-      if (original) original.textContent = '上一步 AI 提问 · ' + data.previousQuestion
-    }
     current = data
-    const { suggestion, experiment, quiz, card, cardPrior } = data
-    const expanded = primary.querySelector('details')?.open
+    const { suggestion, experiment, quiz } = data
     primary.replaceChildren()
-    if (course.status === 'active' && !data.request && (!card || cardPrior) && suggestion && suggestion.reason !== 'requested') {
+    if (course.status === 'active' && !data.request && suggestion && suggestion.reason !== 'requested') {
       recommendation(data)
-    }
-    if (card) {
-      const note = cardPrior ? el('details', '', 'coach-prior') : el('section', '', 'coach-note')
-      if (cardPrior && expanded) note.open = true
-      note.append(cardPrior ? el('summary', '上次讲解') : el('strong', 'AI 讲解'),
-        el('div', card.message), el('b', card.question))
-      primary.append(note)
     }
     summary.replaceChildren()
     const results = []
@@ -209,7 +189,7 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
     if (data.request) {
       const prompt = handoffText(data)
       handoff.append(el('strong', '已选择 · ' + intents[data.request] + (data.focus ? ' · ' + data.focus.goalId : '')),
-        el('small', '把下面这段话发给已连接 Teacher 的 AI 助手，回复会显示在这里。'),
+        el('small', '复制到已连接 Teacher 的主会话中继续。'),
         el('div', prompt), action('复制给助手', async () => {
           try {
             await navigator.clipboard.writeText(prompt)
@@ -229,10 +209,14 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
         const args = { courseId, revision, sessionId, evidence: current.evidence, request: intent }
         if (focus) args.focus = focus
         await request('signal', args)
-        watchUntil = Date.now() + 120000
       }
       const result = await request('context', { courseId })
       if (!alive || ticket !== sequence) return
+      if (result.sessionId === sessionId && result.revision > revision) {
+        expired = true
+        onLearn(courseId)
+        return
+      }
       if (result.sessionId !== sessionId || result.revision !== revision) {
         expired = true
         controls.hidden = handoff.hidden = true
@@ -244,10 +228,8 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
       // Seven-day and thirty-day windows can change without a new write.
       if (JSON.stringify(current) === JSON.stringify(result)) return
       const wasChoosing = primary.contains(document.activeElement)
-      const received = result.card && !result.cardPrior && current && (!current.card || current.cardPrior)
       render(result)
       status.textContent = ''
-      if (received) status.textContent = '已收到 AI 讲解。'
       if (intent && result.request) {
         if (wasChoosing) handoff.querySelector('button').focus()
         else status.textContent = '请求已保存在本机。请复制上方文字发给助手。'
@@ -258,9 +240,8 @@ export function mountCoach(root, { request, course, navigate, onLearn, onMap, la
     } finally { if (intent) writing = false }
   }
   const refresh = () => { if (!document.hidden && !root.closest('[hidden]')) sync() }
-  // A resource and the follow-up card can arrive in two separate commits.
-  // Poll only the local service, never the model, for a bounded interval.
-  const timer = setInterval(() => { if (Date.now() < watchUntil) refresh() }, 3200)
+  // Refresh only the visible lesson. Never initiate a model turn.
+  const timer = setInterval(refresh, 3200)
   window.addEventListener('focus', refresh)
   document.addEventListener('visibilitychange', refresh)
   sync()

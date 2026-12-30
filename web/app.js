@@ -5,7 +5,6 @@ import { openMemory } from './memory.js'
 import { mountQuiz } from './quiz.js'
 import { mountDebug } from './debug.js'
 import { mountPractice } from './practice.js'
-import { mountAgentBridge } from './agent-bridge.js'
 import { mountOutcomes } from './outcomes.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
@@ -23,7 +22,7 @@ const statuses = { active: '学习中', paused: '已暂停', completed: '已完�
 const labels = {
   ask: '提问', explain: '讲解', example: '举例', counterexample: '反例', selfExplain: '自己解释',
   hint: '提示', verify: '迁移验证', skip: '跳过', summarize: '总结', pause: '暂停', resume: '恢复学习',
-  prerequisite: '回到先修', respond: '我已回答', finish: '结束课程', cancel: '取消课程', review: '复核',
+  prerequisite: '回到先修', respond: '已作答', finish: '结束课程', cancel: '取消课程', review: '复核',
 }
 const errors = {
   invalid: '请检查输入内容、ID 格式和长度。', conflict: '课程已存在或被更新，请重新打开课程。',
@@ -97,7 +96,7 @@ async function task(name, data, show, form) {
   if (pending) return
   const target = form?.querySelector('[role=alert]') ?? byId('error')
   const ticket = ++sequence
-  const write = name === 'step' || name === 'start'
+  const write = name === 'start'
   pending = write
   message('', target)
   if (write) document.body.setAttribute('aria-busy', 'true')
@@ -368,7 +367,7 @@ function openCampus(session, initialUnit, showExample = false) {
 function showLesson(s, revisit) {
   select('lesson')
   course = s
-  const { courseId, sessionId, revision } = s
+  const { courseId, revision } = s
   const root = byId('lesson')
   const top = element('div', '', 'desk-row')
   top.append(button('← 我的课程', () => navigate('home')), button('刷新课程', () => openCourse(courseId)))
@@ -395,44 +394,21 @@ function showLesson(s, revisit) {
       button('返回今日计划', () => navigate('review')))
     card.append(note)
   }
-  if (s.prompt) {
-    card.append(element('strong', labels[s.step]))
-    if (s.localPrompt) card.append(element('blockquote', '内置题面 · ' + s.localPrompt.text))
-    card.append(element('p', s.prompt))
-  }
-  if (s.review) card.append(element('small', '仅记录回答动作。可在本机 CLI 复核，或选择下一个学习步骤。'))
-  if (s.actions.includes('respond')) card.append(element('small', '请先在对话中或独立作答。「我已回答」只记录动作，不保存答案或评分。'))
-  const actions = element('div', '', 'lesson-actions')
-  function actionButton(action) {
-    const control = button(labels[action], () => {
-      if (['finish', 'cancel'].includes(action) && !confirm('确定要' + labels[action] + '吗？此操作不可撤回。')) return
-      const args = { courseId, sessionId, revision, action }
-      if (action === 'prerequisite') {
-        args.knowledgeId = prompt('输入先修知识点 ID', control.dataset.suggested ?? '')?.trim()
-        if (!args.knowledgeId) return
-      }
-      task('step', args, showLesson)
-    }, action === s.next ? 'cta' : 'plain')
-    control.dataset.action = action
-    if (['cancel', 'finish'].includes(action)) control.classList.add('danger')
-    return control
-  }
-  if (s.actions.includes(s.next)) actions.append(actionButton(s.next))
-  for (const [title, actionsInGroup] of [
-    ['探索', ['ask', 'explain', 'example', 'counterexample', 'hint', 'prerequisite']],
-    ['练习', ['respond', 'selfExplain', 'verify', 'summarize', 'skip']],
-    ['课程', ['pause', 'resume', 'finish', 'cancel']],
-  ]) {
-    const visible = actionsInGroup.filter(action => action !== s.next && s.actions.includes(action))
-    if (visible.length) actions.append(element('span', title, 'group-label'), ...visible.map(actionButton))
-  }
-  const controls = element('aside', '', 'controls')
-  controls.append(element('strong', '学习操作'), actions)
-  const layout = element('div', '', 'lesson-layout')
-  if (s.actions.length) layout.append(controls)
-  else layout.className = ''
-  layout.append(card)
-  root.replaceChildren(top, layout)
+  const progress = element('div', '', 'host-progress')
+  progress.setAttribute('role', 'status')
+  progress.append(element('strong', '当前环节 · ' + labels[s.step]),
+    element('small', '在主会话中作答或继续学习。宿主更新进度后，这里会自动同步。'))
+  const copy = button('复制续学指令', async () => {
+    const text = '请用 teacher_open 和 teacher_context 接续课程 ' + courseId +
+      '，在本会话中教学。我作答后再用 teacher_step 更新进度。'
+    try {
+      await navigator.clipboard.writeText(text)
+      copy.textContent = '已复制'
+    } catch { copy.replaceWith(element('p', text)) }
+  })
+  progress.append(copy)
+  card.append(progress)
+  root.replaceChildren(top, card)
   releaseCoach = mountCoach(card, { request, course, navigate, onLearn: openCourse, labels,
     onMap(id) { select('map'); graph.show(id) } })
   card.focus({ preventScroll: true })
@@ -528,19 +504,5 @@ grip.onkeydown = e => {
 compact.onchange = () => {
   if (activePage !== 'campus') toggleRail(!compact.matches && desktopRail)
 }
-// Construct a small allowlist on demand. Never scrape whole pages, answers, or editor buffers.
-mountAgentBridge(byId('agent-bridge'), request, () => {
-  const summary = [pages[activePage]]
-  if (activePage === 'quiz' && !byId('practice').hidden) {
-    summary.push(document.querySelector('.practice-panel h2')?.textContent, byId('practice-prompt')?.textContent)
-    const results = byId('practice-results')
-    if (results?.childElementCount) summary.push('内置测试通过 ' + results.dataset.builtInScore)
-  } else if (activePage === 'campus') {
-    summary.push(document.querySelector('#campus [data-bridge-unit]')?.textContent)
-  } else if (activePage === 'lesson') {
-    summary.push(course?.goal, labels[course?.step])
-  }
-  return summary.filter(Boolean).join('\n')
-})
 toggleRail(!compact.matches)
 navigate('home')

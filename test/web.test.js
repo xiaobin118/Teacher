@@ -17,7 +17,7 @@ test('workspace serves only approved assets and authenticated same-origin comman
     { method: 'POST', headers: { ...headers, ...override }, body })
   for (const name of ['/', '/index.html', '/app.js', '/style.css', '/graph.css', '/graph.js',
     '/coach.js', '/coach.css', '/quiz.js', '/quiz.css', '/graph-library.js', '/experiment.css', '/experiment.js',
-    '/src/core/experiment-trace.js', '/agent-bridge.js', '/agent-bridge.css',
+    '/src/core/experiment-trace.js',
     '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
     '/recall.js', '/recall.css', '/transfer.js', '/review.js', '/review.css',
     '/materials.js', '/materials.css', '/pdf.js', '/pdfjs/pdf.mjs', '/pdfjs/pdf.worker.mjs',
@@ -38,14 +38,15 @@ test('workspace serves only approved assets and authenticated same-origin comman
     } else assert.doesNotMatch(res.headers.get('content-security-policy'), /unsafe-eval/)
     assert.ok(!(await res.text()).includes(hash.slice(1)))
   }
-  for (const name of ['/src/local.js', '/.teacher/os.json', '/%2e%2e/package.json', '/api/list',
+  for (const name of ['/agent-bridge.js', '/agent-bridge.css', '/src/local.js', '/.teacher/os.json', '/%2e%2e/package.json', '/api/list',
     '/quickjs/core/index.mjs.map', '/quickjs/browser/package.json']) {
     assert.equal((await fetch(origin + name)).status, 404)
   }
   for (const fields of [{origin:'https://example.org'}, {'x-teacher':'1'}, {'content-type':'text/plain'}]) {
     assert.equal((await post('list', fields)).status, 403)
   }
-  for (const cmd of ['archive','review','teach','constructor']) assert.equal((await post(cmd)).status, 404)
+  for (const cmd of ['step','curriculum_progress','archive','review','teach','constructor']) assert.equal((await post(cmd)).status, 404)
+  assert.equal((await post('curriculum_update', {}, '{"completed":true}')).status, 403)
   for (const body of ['{"a":0,"a":1}', '{', ' '.repeat(65537)]) {
     assert.equal((await post('start', {}, body)).status, 400)
   }

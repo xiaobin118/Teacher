@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { diagnose } from '../src/core/diagnosis.js'
+import { diagnose, diagnoseMisconceptions } from '../src/core/diagnosis.js'
 
 const day = 86_400_000
 const now = 45 * day
@@ -9,6 +9,54 @@ const miss = (familyId, fields = {}) => ({
   timestamp: now, correct: false, retry: false, assisted: false, ...fields,
 })
 const contrast = { topic: 'tlb', misconceptionId: 'absent', count: 1, lastAt: now, action: 'contrast' }
+
+const tagged = (family, fields = {}) => miss(family, {
+  courseId: 'os', sessionId: 'lesson', index: 0, attempt: 1,
+  misconceptionId: undefined, misconceptionIds: ['absent'], ...fields,
+})
+
+test('only new independent targeted checks can counter a selected distractor', () => {
+  const error = tagged('a', { timestamp: now - 2, misconceptionIds: ['absent', 'absent', 'other'] })
+  const check = tagged('b', { correct: true, misconceptionIds: [], verificationTargets: ['absent'] })
+  for (const patch of [{ assisted: null }, { hintLevel: 1 }, { externalHelp: true }, { solutionSeen: true },
+    { familiar: true }, { retry: true }, { familyId: 'a' }, { topic: 'cache' }, { timestamp: now + 1 },
+    { verificationTargets: [] }, { familyId: undefined }, { quizId: error.quizId }]) {
+    const [state] = diagnoseMisconceptions([error, { ...check, ...patch }], now)
+    assert.equal(state.counterevidenceCount, 0)
+    assert.equal(state.state, 'suspected')
+  }
+  const rows = [check, error, { ...check }, { ...error }]
+  assert.deepEqual(diagnoseMisconceptions(rows, now).map(r => [r.misconceptionId, r.state]),
+    [['other', 'suspected'], ['absent', 'improving']])
+  assert.deepEqual(diagnose(rows, now), [{ ...contrast, misconceptionId: 'other', lastAt: now - 2 }])
+  assert.deepEqual(diagnose(rows.toReversed(), now), diagnose(rows, now))
+})
+
+test('failed checks are inconclusive and cannot invent a supporting observation', () => {
+  const wrong = tagged('a', { timestamp: now - 2 })
+  const failed = tagged('b', { verificationTargets: ['absent'], misconceptionIds: [] })
+  assert.deepEqual(diagnoseMisconceptions([failed], now), [])
+  assert.deepEqual(diagnose([failed], now), [])
+  const [state] = diagnoseMisconceptions([wrong, failed], now)
+  assert.equal(state.state, 'needs_reassessment')
+  assert.equal(state.supportingEvidenceCount, 1)
+  assert.equal(state.inconclusiveCount, 1)
+  const [same] = diagnoseMisconceptions([{ ...wrong, verificationTargets: ['absent'] }], now)
+  assert.equal(same.inconclusiveCount, 1)
+  assert.equal(same.state, 'suspected')
+})
+
+test('question-level probes stay separate from selected distractors and do not duplicate advice', () => {
+  const legacy = miss('a', { timestamp: now - 2 })
+  const precise = tagged('b', { timestamp: now - 1 })
+  assert.deepEqual(diagnoseMisconceptions([legacy], now), [])
+  assert.deepEqual(diagnose([legacy, precise], now), [{ ...contrast, lastAt: now - 1 }])
+  assert.deepEqual(diagnose([tagged('c', { misconceptionIds: [], misconceptionId: 'absent' })], now), [])
+  for (const fields of [{ assisted: true }, { retry: true }, { timestamp: now - 30 * day - 1 },
+    { misconceptionIds: ['private text'] }, { topic: 'invalid topic' }, { hintLevel: 1 }]) {
+    assert.deepEqual(diagnoseMisconceptions([tagged('x', fields)], now), [])
+  }
+})
 
 test('distinct families in separate quizzes support a worked example, never a definitive diagnosis', () => {
   const first = miss('a', { answers: ['PRIVATE'], explanation: 'PRIVATE', prompt: 'PRIVATE' })

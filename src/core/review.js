@@ -1,7 +1,8 @@
 // Copyright (c) 2026 karliar (xiaobin118)
 // SPDX-License-Identifier: MIT
 
-import { checkStatus, independentAttempt } from './evidence.js'
+import { checkStatus, independentAttempt, retainedAttempts } from './evidence.js'
+import { observationsByTopic } from './student-model.js'
 
 const day = 86_400_000
 const intervals = [1, 3, 7, 14, 30]
@@ -60,11 +61,53 @@ function reviewTopic(events, now) {
 // The queue is a practice schedule, with no mastery or progression decisions.
 export function reviewQueue(events, now) {
   const groups = new Map()
-  for (const event of events) {
-    if (!Number.isSafeInteger(event.timestamp) || event.timestamp < 0 || event.timestamp > now) continue
+  for (const event of retainedAttempts(events, now)) {
     if (!groups.has(event.topic)) groups.set(event.topic, [])
     groups.get(event.topic).push(event)
   }
   return [...groups.values()].map(group => reviewTopic(group, now)).sort((a, b) =>
     priority[a.status] - priority[b.status] || a.dueAt - b.dueAt || compare(a.topic, b.topic))
+}
+
+// Reference schedule adapted from dsh-quiz-tutorial 3.5.0
+// client/src/review-scheduler.js. Keep the desktop queue above authoritative.
+export function dshReview(events, now) {
+  const queue = []
+  for (const [topic, group] of observationsByTopic(events, now)) {
+    let stage = 0
+    let nextReviewAt = null
+    let reviewReason = 'insufficient_evidence'
+    let targeted = false
+    for (const event of group) {
+      if (!independentAttempt(event)) continue
+      targeted = Array.isArray(event.verificationTargets) && event.verificationTargets.length > 0
+      if (!event.correct) {
+        stage = 0
+        nextReviewAt = null
+        reviewReason = 'independent_failure'
+      } else if (nextReviewAt === null || event.timestamp >= nextReviewAt) {
+        stage = Math.min(stage + 1, intervals.length)
+        nextReviewAt = event.timestamp + intervals[stage - 1] * day
+        reviewReason = 'scheduled'
+      }
+    }
+    let status = 'diagnostic'
+    let priority = reviewReason === 'independent_failure' ? 400 : 100
+    if (nextReviewAt !== null) {
+      if (now < nextReviewAt) {
+        status = 'upcoming'
+        priority = 0
+      } else if (now - nextReviewAt < day) {
+        status = 'due'
+        priority = 200
+      } else {
+        status = 'overdue'
+        priority = 300
+      }
+    }
+    if (targeted) priority++
+    queue.push({ topic, status, nextReviewAt, stage, priority, reviewReason, policyVersion: 'elapsed-v1' })
+  }
+  return queue.sort((a, b) => b.priority - a.priority
+    || a.nextReviewAt - b.nextReviewAt || compare(a.topic, b.topic))
 }
