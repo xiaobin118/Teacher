@@ -13,7 +13,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
   '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
-  '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js',
+  '/personal.js', '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js',
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
   '/debug.js', '/debug.css', '/src/core/debug.js',
@@ -46,7 +46,7 @@ const routes = new Map([
   'reasoning_topics', 'reasoning_list', 'reasoning_submit', 'reasoning_review',
   'learner_profile', 'curriculum_evaluation',
   'site_fetch', 'curriculum_suggest', 'curriculum_link', 'curriculum_map',
-  'curriculum_preview', 'curriculum_apply', 'curriculum_open', 'curriculum_unit', 'curriculum_update',
+  'curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'curriculum_open', 'curriculum_unit', 'curriculum_update',
   'material_preview', 'material_apply', 'transfer_plan', 'outcomes', 'topic_memory', 'daily_plan',
   'list', 'dashboard', 'review_queue', 'open', 'start', 'context', 'signal', 'graph_get', 'graph_save',
   'quiz_list', 'quiz_open', 'quiz_hint', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
@@ -54,7 +54,7 @@ const routes = new Map([
 const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 async function input(req, command) {
-  const limit = ['curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
+  const limit = ['curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
     : command === 'workspace_note' ? 256 * 1024
     : command.startsWith('material_') ? 2 * 1024 * 1024
     : ['experiment_save', 'graph_save'].includes(command) ? 1024 * 1024 : 65536

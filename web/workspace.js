@@ -339,6 +339,7 @@ export function mountWorkspace({ layout, outline, call, courseId, sessionId, uni
     if (!rows.length) due.append(el('small', '暂无到期知识点'))
   }).catch(() => due.append(el('small', '暂时无法读取复习计划')))
   return {
+    openFile,
     setDocument(doc) {
       navigation++
       current = doc

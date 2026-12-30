@@ -87,7 +87,7 @@ const guidance = new Map([
   ['每个单元仅保留前 30 个不同的链接。', 'Only the first 30 distinct links per unit were kept.'],
 ])
 
-export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, showExample, demo, onSwitch, onNavigate, onStudy, onSelect }) {
+export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, location = {}, newCourseId, onCreated, showExample, demo, onSwitch, onNavigate, onStudy, onSelect }) {
   const en = language === 'en'
   const t = (zh, english) => en ? english : zh
   const localize = text => en ? guidance.get(text) ?? text.replace(/^已将 (\d+) 个单元合并为 300 个，保留每组首个标题和完整行范围。$/,
@@ -135,7 +135,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
   function load() {
     return run(t('正在读取课程…', 'Opening course…'), async () => {
       let data
-      try { data = await request('open') } catch (error) {
+      try { if (courseId) data = await request('open') } catch (error) {
         if (issue(error) !== 'not_found') throw error
       }
       if (!mounted()) return
@@ -262,7 +262,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       if (input.content.length > limit) return report(errors.capacity)
       run(t('正在识别单元…', 'Identifying units…'), async () => {
         try {
-          const data = await request('preview', input)
+          const data = courseId ? await request('preview', input) : await call('curriculum_draft', input)
           if (mounted()) review(data, input, editor)
         } catch (error) {
           if (input.kind !== 'website' || issue(error) !== 'invalid') throw error
@@ -302,19 +302,27 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     })
     const reviewed = field('input', 'reviewed')
     reviewed.type = 'checkbox'
-    const check = label(t('我已核对目录和来源。导入后如需更换资料，须新建课程。',
+    const check = label(t(courseId ? '我已核对目录和来源。导入后如需更换资料，须新建课程。' : '我已核对目录和来源。确认后将以资料名称新建课程。',
       'I checked the outline and source. Changing the source later requires a new course.'), reviewed)
     check.prepend(reviewed)
     const apply = button('apply', t('确认导入', 'Confirm import'), () => {
       if (!reviewed.checked || !data.units.length) return
       run(t('正在导入…', 'Importing…'), async () => {
-        const saved = await request('apply', { ...input, token: data.token, reviewed: true })
+        if (!courseId) {
+          const created = await call('start', { goal: input.title, courseId: newCourseId() })
+          courseId = created.courseId
+          sessionId = created.sessionId
+          if (mounted()) onCreated(created)
+        }
+        // The persisted edition must use the token scoped to its real owner.
+        const token = data.token ?? (await request('preview', input)).token
+        const saved = await request('apply', { ...input, token, reviewed: true })
         if (!mounted()) return
         const result = saved?.track ? saved : await request('open')
         if (mounted()) workspace(result)
       }, load)
     }, 'cta')
-    reviewed.disabled = !data.units.length || !data.token
+    reviewed.disabled = !data.units.length || Boolean(courseId && !data.token)
     apply.disabled = true
     reviewed.onchange = () => { apply.disabled = !reviewed.checked }
     card.append(row(el('h2', data.title), back), el('p', [input.url, t('共 ' + data.units.length + ' 个单元', data.units.length + ' units')].filter(Boolean).join(' · ')),
@@ -718,7 +726,10 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       read(selected, excerpt, example, offset, headings => ws.setDocument({ unit: selected, headings }))
       extras()
     }
-    showUnit()
+    if (location.fileId) {
+      refresh()
+      ws.openFile(location.fileId).then(() => { if (mounted() && !activeFile) showUnit() })
+    } else showUnit(location.offset)
     // A host may mark a unit while the learner is in another window. Keep
     // the current page, draft and open BTW intact when refreshing bookmarks.
     releaseProgress?.()

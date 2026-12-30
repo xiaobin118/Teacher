@@ -1,6 +1,6 @@
 /* Compact reading workspace */
-#welcome h2,.lead h2,#title { font-size:20px }
-.welcome-input textarea,.lesson-card :is(p,blockquote) { font-size:14px }
+.lead h2,#title { font-size:20px }
+.lesson-card :is(p,blockquote) { font-size:14px }
 .mast:has(#campus-codex) #new { display:none }
 #campus-codex { margin-left:auto; padding:6px 12px; font-size:12px; border-radius:6px }
 #campus-ask-selection { position:fixed; z-index:8; padding:6px 12px; font-size:12px; border-radius:5px }

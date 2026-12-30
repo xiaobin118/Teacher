@@ -1,0 +1,21 @@
+{
+  "name": "teacher",
+  "version": "1.0.0",
+  "description": "Teach one step at a time in Codex using the local Teacher MCP and study workspace.",
+  "author": { "name": "xiaobin118" },
+  "homepage": "https://github.com/xiaobin118/Teacher",
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Teacher",
+    "shortDescription": "打开本机学习工作台，在当前会话中继续上课。",
+    "longDescription": "使用已注册的 Teacher MCP 查看课程、按讲义学习、生成测验和安排复习。在主会话中提问并等待学生作答。",
+    "developerName": "xiaobin118",
+    "category": "Education",
+    "defaultPrompt": [
+      "打开 Teacher 工作台，看看今天可以学什么。",
+      "继续上次的课程，每次只问我一个问题。",
+      "根据我最近的独立作答安排复习。"
+    ]
+  }
+}

@@ -59,7 +59,7 @@
   <main class="desk">
     <header class="mast">
       <button id="menu" aria-controls="sidebar" aria-label="切换导航"><svg class="ico"><use href="#i-panel"/></svg></button>
-      <button id="campus-back"><svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>返回课堂</button>
+      <button id="campus-back"><svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg><b id="back-label">返回课堂</b></button>
       <span>Teacher</span><span aria-hidden="true">/</span><b id="crumb">工作台</b>
       <div id="quiz-modes" role="group" aria-label="题型" hidden>
         <button aria-controls="quiz-decks" aria-pressed="true">课程题集</button>
@@ -69,27 +69,19 @@
     </header>
     <div class="content">
     <p id="error" role="alert" hidden></p>
-    <h1 id="title" tabindex="-1">学习工作台</h1>
+    <h1 id="title" tabindex="-1">个人学习空间</h1>
     <section id="home">
-      <form id="welcome" hidden>
-        <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 10C12 7 7 7 2 8v17c5-1 10-1 14 2 4-3 9-3 14-2V8c-5-1-10-1-14 2v17"/></svg>
-        <h2><label for="first-goal">你想学什么？</label></h2>
-        <p>先输入课程名或学习目标，然后选择怎样开始。</p>
-        <div class="welcome-input">
-          <textarea id="first-goal" maxlength="240" rows="2" required placeholder="课程名或学习目标"></textarea>
-          <div>
-            <button id="first-import" class="plain" type="submit"><svg class="ico" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>导入自己的资料</button>
-            <button id="first-start" class="cta" type="submit">创建课程 →</button>
-          </div>
-        </div>
-        <p role="alert" hidden></p>
-        <div class="welcome-guide">
-          <p><strong>有讲义</strong>选「导入自己的资料」，用 PDF、Markdown、文本或网页生成目录。</p>
-          <p><strong>跟助手学</strong>选「创建课程」，把续学指令粘贴到已连接 Teacher 的主会话。</p>
-        </div>
-        <button type="button" id="first-refresh">已有课程？刷新列表</button>
-      </form>
       <div id="library" hidden>
+      <section id="welcome" aria-label="个人学习空间">
+        <div>
+          <button id="first-import" class="cta">＋ 导入资料</button>
+          <button class="plain" data-page="map">知识图谱</button>
+          <button class="plain" data-page="review">复习计划</button>
+          <button id="codex-start" class="plain">复制 Codex 指令</button>
+        </div>
+        <p id="codex-info" role="status">导入讲义、整理知识点，或在 Codex 中使用 Teacher。无需关联会话。</p>
+      </section>
+      <div id="personal"></div>
       <div class="features">
         <article class="lead">
           <div class="lead-copy">

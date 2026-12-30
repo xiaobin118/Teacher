@@ -1,3 +1,4 @@
+import { mountPersonal } from './personal.js'
 import { initGraph } from './graph-library.js'
 import { openTransfer } from './transfer.js'
 import { mountReview } from './review.js'
@@ -17,7 +18,7 @@ const demo = document.body.hasAttribute('data-demo')
 byId('start-cs336').hidden = !demo
 document.querySelector('nav [data-page="debug"]').hidden = !demo
 if (demo) document.querySelector('.local-label').textContent = '临时演示 · 退出后清除'
-const pages = { home: '学习工作台', campus: '课程路线', map: '知识图谱', quiz: '测验练习', lab: '实验室',
+const pages = { home: '个人学习空间', campus: '课程路线', map: '知识图谱', quiz: '测验练习', lab: '实验室',
   lesson: '课程学习', review: '复习计划', debug: '读码调试', outcomes: '学习成效' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
 const labels = {
@@ -146,11 +147,8 @@ function select(page) {
   releaseCoach = null
   const previous = activePage
   activePage = page
-  if (previous === 'home' && firstVisit && page !== 'home') {
-    firstVisit = false
-    desktopRail = true
-    if (!compact.matches && page !== 'campus') toggleRail(true)
-  }
+  releasePersonal?.()
+  releasePersonal = null
   if (compact.matches || page === 'campus') toggleRail(false)
   else if (previous === 'campus') toggleRail(desktopRail)
   message('')
@@ -261,21 +259,24 @@ async function showPlan() {
   } catch { /* A review file error must not prevent opening a course. */ }
 }
 
-let firstVisit = false
-let initialized = false
+let releasePersonal
 function showCourses(courses) {
   library = courses.sort((a, b) => b.updatedAt - a.updatedAt)
   const first = !demo && !library.length
-  byId('welcome').hidden = !first
-  byId('library').hidden = first
-  if (!initialized && first) {
-    firstVisit = true
-    if (!compact.matches) toggleRail(false)
-  } else if (firstVisit && !first) {
-    firstVisit = false
-    if (!compact.matches) toggleRail(true)
-  }
-  initialized = true
+  byId('library').hidden = false
+  byId('welcome').hidden = demo
+  byId('personal').hidden = demo
+  document.querySelector('.features').hidden = first
+  search.parentElement.hidden = first
+  releasePersonal?.()
+  if (!demo) releasePersonal = mountPersonal(byId('personal'), {
+    courses: library, call: request,
+    onOpen(session, location) {
+      course = session
+      select('campus')
+      openCampus(session, location.unitId, false, location)
+    },
+  })
   const ongoing = library.filter(c => ['active', 'paused'].includes(c.status))
   const latest = ongoing[0]
   byId('kicker').textContent = latest ? '上次学到「' + labels[latest.step] + '」' : '开启新课程'
@@ -308,6 +309,10 @@ function renderLibrary() {
   const filters = byId('filters')
   if (!library.length) {
     filters.hidden = true
+    if (!demo) {
+      list.replaceChildren(element('p', '确认导入资料或新建课程后，课程会显示在这里。', 'personal-status'))
+      return
+    }
     const empty = element('div', '', 'empty')
     empty.append(element('strong', '还没有课程'), element('p', '新建课程，或从知识图谱选择一个起点。'),
       button('从图谱选课 →', () => navigate('map'), 'text-action'))
@@ -352,13 +357,21 @@ function renderLibrary() {
 }
 search.oninput = renderLibrary
 
-function openCampus(session, initialUnit, showExample = false) {
+function openCampus(session, initialUnit, showExample = false, location = {}) {
   releaseCampus?.()
-  const { courseId, sessionId } = session
+  let { courseId, sessionId } = session
   const root = element('div')
   byId('campus').replaceChildren(root)
-  byId('campus-back').onclick = () => openCourse(courseId)
+  byId('back-label').textContent = courseId ? '返回课堂' : '返回工作台'
+  byId('campus-back').onclick = () => courseId ? openCourse(courseId) : navigate('home')
   releaseCampus = mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, demo, language: 'zh',
+    location, newCourseId,
+    onCreated(created) {
+      course = created
+      courseId = created.courseId
+      sessionId = created.sessionId
+      byId('back-label').textContent = '返回课堂'
+    },
     onNavigate: navigate,
     onSwitch(id) {
       task('open', { courseId: id }, next => {
@@ -446,32 +459,17 @@ byId('start').oncancel = event => { if (pending) event.preventDefault() }
 byId('new').onclick = begin.onclick = () => start()
 byId('start-cs336').onclick = () => start(null, null, false, true)
 byId('refresh').onclick = () => navigate('home')
-byId('first-refresh').onclick = byId('refresh').onclick
 const newCourseId = () => 'course-' + crypto.randomUUID().slice(0, 8)
-const goalInput = byId('first-goal')
-goalInput.oninput = () => goalInput.setCustomValidity('')
-goalInput.onkeydown = event => {
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
-    event.preventDefault()
-    byId('welcome').requestSubmit(byId('first-start'))
-  }
+byId('first-import').onclick = () => {
+  select('campus')
+  openCampus({})
 }
-byId('welcome').onsubmit = event => {
-  event.preventDefault()
-  const form = event.currentTarget
-  const goal = goalInput.value.trim()
-  if (!goal) {
-    goalInput.setCustomValidity('请先写下一个学习目标。')
-    return goalInput.reportValidity()
-  }
-  const importing = event.submitter === byId('first-import')
-  task('start', { goal, courseId: newCourseId() }, session => {
-    form.reset()
-    if (!importing) return showLesson(session)
-    course = session
-    select('campus')
-    openCampus(session)
-  }, form)
+byId('codex-start').onclick = async () => {
+  const prompt = '请调用 teacher_home 打开我的个人学习空间，概览最近学习和待复习项。先不要创建课程或关联会话。'
+  try {
+    await navigator.clipboard.writeText(prompt)
+    byId('codex-info').textContent = '已复制。粘贴到接入 Teacher 的 Codex 对话即可。'
+  } catch { byId('codex-info').textContent = prompt }
 }
 byId('course-form').onsubmit = event => {
   event.preventDefault()

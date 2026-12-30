@@ -9,6 +9,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { createServer } from '../src/mcp.js'
 
 const script = name => fileURLToPath(new URL('../bin/' + name + '.js', import.meta.url))
 function workspace(t) {
@@ -21,6 +23,33 @@ function cli(env, command, input) {
     { input, encoding: 'utf8', env: { ...process.env, ...env } })
   return { status, result: JSON.parse(status ? stderr : stdout) }
 }
+test('home counts due topics separately and a failed refresh preserves the original workspace', async t => {
+  const calls = []
+  let broken = false
+  const server = createServer(async command => {
+    calls.push(command)
+    if (command === 'dashboard') return []
+    if (broken) throw Object.assign(new Error('PRIVATE'), { code: 'corrupt' })
+    return { items: ['due', 'scheduled', 'due', 'retry', 'unverified', 'assisted', 'refresh']
+      .map(status => ({ status, topic: 'PRIVATE' })) }
+  })
+  const client = new Client({ name: 'test', version: '1' })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await server.connect(a)
+  await client.connect(b)
+  t.after(() => client.close())
+  const home = () => client.callTool({ name: 'teacher_home', arguments: {} })
+  const { url, review } = JSON.parse((await home()).content[0].text)
+  assert.deepEqual(review, { due: 2, refresh: 1, pending: 3, scheduled: 1 })
+  broken = true
+  const failed = await home()
+  assert.ok(failed.isError)
+  assert.deepEqual(JSON.parse(failed.content[0].text), { error: 'corrupt' })
+  const original = await client.callTool({ name: 'teacher_workspace', arguments: {} })
+  assert.deepEqual(JSON.parse(original.content[0].text), { url })
+  assert.deepEqual(calls, ['dashboard', 'review_queue', 'dashboard', 'review_queue'])
+})
+
 test('MCP clients and a local CLI share one course across process restarts', async t => {
   const env = workspace(t)
   async function connect() {
@@ -39,7 +68,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   assert.deepEqual(tools.map(tool => tool.name).sort(),
     ['bridge_reply', 'bridge_wait', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
-      'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
+      'home', 'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
       'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
@@ -48,6 +77,11 @@ test('MCP clients and a local CLI share one course across process restarts', asy
     readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
   })
   assert.ok(!JSON.stringify(tools).includes(env.TEACHER_DATA_DIR))
+  const home = await call(first, 'home', {})
+  const review = { due: 0, refresh: 0, pending: 0, scheduled: 0 }
+  assert.deepEqual(home, { url: home.url, courses: [], review })
+  assert.deepEqual(await call(first, 'workspace', {}), { url: home.url })
+  assert.deepEqual(await call(first, 'list', {}), [])
   const path = await call(first, 'path', { nodes: [{ id: 'bits' }, { id: 'page', prerequisites: ['bits'] }],
     startId: 'bits', goalId: 'page' })
   assert.deepEqual(path.path, ['bits', 'page'])
@@ -61,6 +95,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const start = await call(first, 'start', { courseId, goal: 'TLB', topics: ['os.tlb'], language: 'zh' })
   assert.ok(start.prompt)
   const { url } = await call(first, 'workspace', {})
+  assert.equal(url, home.url)
   assert.equal((await call(first, 'workspace', {})).url, url)
   const { origin, hash } = new URL(url)
   const response = await fetch(origin + '/api/open', { method: 'POST',
@@ -107,6 +142,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   assert.equal(row.step, start.step)
   assert.equal(typeof row.updatedAt, 'number')
   assert.ok(!('sessionId' in row))
+  assert.deepEqual(await call(first, 'home', {}), { url, courses: [{ courseId, goal: 'TLB', status: 'active' }], review })
   assert.deepEqual(await call(first, 'list', {}), [{ courseId, revision: 1, status: 'active' }])
   await first.close()
   await assert.rejects(fetch(origin, { signal: AbortSignal.timeout(2000) }))
@@ -285,6 +321,13 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   assert.equal(agenda.remaining, 1)
   assert.doesNotMatch(JSON.stringify(agenda), /dueAt|PRIVATE|reason|labels|misconceptionId|quizId|timestamp|sessionId/)
   assert.equal((await other.post('daily_plan', { limit: 1 })).items[0].reason, 'refresh')
+  const home = await other.tool('home')
+  assert.deepEqual(home.review, { due: 0, refresh: 1, pending: 1, scheduled: 0 })
+  assert.deepEqual(home.courses, [
+    { courseId: clientCourse, goal: 'Memory', status: 'active' },
+    { courseId, goal: '梯度下降', status: 'active' },
+  ])
+  assert.doesNotMatch(JSON.stringify(home), /PRIVATE|sessionId|timestamp|quizId|gradient.direction/)
   assert.equal(localMemory.history[0].courseId, clientCourse)
   assert.deepEqual(await other.tool('topic_memory', { topic: 'memory' }), {
     model: { modelVersion: 'bkt-v1', calibrated: false, evidenceStatus: 'insufficient_evidence',

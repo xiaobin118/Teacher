@@ -93,7 +93,7 @@ node --test test/evidence.test.js test/diagnosis.test.js test/quiz-service.test.
 ## 工作区回归
 
 - 运行 `node --test test/workspace-service.test.js test/document.test.js test/web.test.js` 检查课程隔离、版本冲突、本机公式资源与导入内容安全。
-- 在首次启动脚本中验证导入主教材、保存侧问、刷新后找回笔记、添加注意力讲义和窄屏目录。确认续学提示不含问答，截图不含真实会话标识和地址。
+- 在首次启动脚本中验证空库首页、导入预览零写入、跨课检索、导入主教材、保存侧问、刷新后找回笔记、添加注意力讲义和窄屏目录。确认续学提示不含问答，截图不含真实会话标识和地址。
 - 桌面端检查 14 px 正文、12 px 侧栏和独立滚动。选段答疑不改变阅读栏宽度。验证外部 Codex 协议或临时分支时，单独记录真实宿主结果。
 
 ## 交付

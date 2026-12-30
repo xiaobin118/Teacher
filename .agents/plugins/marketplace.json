@@ -1,0 +1,12 @@
+{
+  "name": "teacher-local",
+  "interface": { "displayName": "Teacher 本机插件" },
+  "plugins": [
+    {
+      "name": "teacher",
+      "source": { "source": "local", "path": "./plugins/teacher" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Education"
+    }
+  ]
+}

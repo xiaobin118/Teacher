@@ -1,34 +1,18 @@
 // Opt-in smoke test: node scripts/verify-codex-bridge.mjs
 // Uses the installed Codex app-server as MCP host. No model turn or API key.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-
-function executable() {
-  // Windows npm installs command shims. Avoid passing arguments to a shell.
-  if (process.env.CODEX_BIN) {
-    assert.ok(isAbsolute(process.env.CODEX_BIN))
-    return process.env.CODEX_BIN
-  }
-  if (process.platform !== 'win32') return 'codex'
-  const target = process.arch === 'arm64' ? 'aarch64' : 'x86_64'
-  for (const dir of process.env.PATH.split(delimiter).filter(isAbsolute)) {
-    const npm = join(dir, 'node_modules/@openai/codex')
-    const vendor = join(npm, 'node_modules/@openai/codex-win32-' + process.arch, 'vendor', target + '-pc-windows-msvc')
-    for (const path of [join(dir, 'codex.exe'), join(vendor, 'bin/codex.exe'), join(vendor, 'codex/codex.exe')]) {
-      if (existsSync(path)) return path
-    }
-  }
-  throw Error()
-}
+import { executable } from '../plugins/codex-bin.mjs'
 
 const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-codex-'))
+const plugin = process.argv.includes('--plugin')
 let stage = 'starting Codex (set CODEX_BIN to the absolute executable path if needed)'
 let child, closed
 try {
@@ -44,6 +28,12 @@ try {
     'args = ' + JSON.stringify([mcp]),
     'env = { TEACHER_DATA_DIR = ' + JSON.stringify(data) + ' }',
   ].join('\n'))
+  if (plugin) {
+    stage = 'installing the plugin in a temporary Codex home'
+    const installer = fileURLToPath(new URL('../plugins/install.mjs', import.meta.url))
+    execFileSync(process.execPath, [installer], { cwd: root, windowsHide: true,
+      env: { ...process.env, CODEX_HOME: root, TEACHER_DATA_DIR: data }, stdio: 'pipe' })
+  }
   const { PATH, SystemRoot, WINDIR, COMSPEC, PATHEXT } = process.env
   child = spawn(executable(), ['app-server', '--listen', 'stdio://'], {
     cwd: root, windowsHide: true, timeout: 35000, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'ignore'],
@@ -74,6 +64,11 @@ try {
   send('initialize', { clientInfo: { name: 'teacher_smoke', version: '1.0' }, capabilities: { experimentalApi: true } }, 1)
   await receive(1)
   send('initialized', {})
+  if (plugin) {
+    stage = 'finding the Teacher skill'
+    send('skills/list', { cwds: [root], forceReload: true }, 101)
+    assert.ok((await receive(101)).data[0].skills.some(s => s.name === 'teacher:home' && s.enabled))
+  }
   stage = 'opening an ephemeral thread'
   send('thread/start', { ephemeral: true, cwd: root, sandbox: 'read-only', approvalPolicy: 'never' }, 2)
   const threadId = (await receive(2)).thread.id
@@ -85,6 +80,13 @@ try {
   }
   stage = 'opening the Teacher workspace'
   const url = new URL((await tool(3, 'workspace')).url)
+  if (plugin) {
+    stage = 'opening Teacher home'
+    const home = await tool(102, 'home')
+    assert.equal(home.url, url.href)
+    assert.deepEqual(home.courses, [])
+    console.log('Passed isolated teacher:home skill discovery and teacher_home smoke test')
+  }
   assert.ok(url.protocol === 'http:' && url.hostname === '127.0.0.1' && url.port && url.hash)
   async function api(route, body = {}) {
     const res = await fetch(url.origin + '/api/bridge_' + route, {

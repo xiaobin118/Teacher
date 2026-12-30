@@ -29,6 +29,7 @@ export const curriculumCommands = {
   curriculum_suggest: z.strictObject({ ...owner, label: sourceTitle }),
   curriculum_link: z.strictObject({ ...owner, revision: z.int().nonnegative(), ...supplement, action: z.enum(['add', 'remove']) }),
   site_fetch: z.strictObject({ url: publicUrl }),
+  curriculum_draft: z.strictObject(edition).omit({ courseId: true, sessionId: true }),
   curriculum_preview: z.strictObject(edition),
   curriculum_apply: z.strictObject({ ...edition, token: z.string().length(64), reviewed: z.literal(true) }),
   curriculum_open: z.strictObject({ ...reader, page: z.int().min(1).max(15).optional() }),
@@ -148,6 +149,11 @@ export function runCurriculum(store, command, input, now = Date.now) {
   if (!parsed.success) fail('invalid')
   const args = parsed.data
   if (command === 'site_fetch') return fetchPage(args.url)
+  if (command === 'curriculum_draft') {
+    const { outline } = build(args)
+    if (!outlineSchema.safeParse(outline).success) fail('invalid')
+    return { title: args.title, warnings: outline.warnings, units: numbered(outline.units) }
+  }
   const context = scope(store, args)
   const { owner, key } = context
   if (command === 'curriculum_preview' || command === 'curriculum_apply') {
