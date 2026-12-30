@@ -28,6 +28,8 @@
     "@jitl/quickjs-ffi-types": "0.32.0",
     "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
     "@modelcontextprotocol/sdk": "1.32.3",
+    "katex": "0.19.5",
+    "marked": "18.4.5",
     "ml-matrix": "6.15.1",
     "parse5": "8.1.1",
     "pdfjs-dist": "6.5.438",

@@ -110,7 +110,7 @@ export function mountQuiz(root, { request, course, onLearn }) {
         if (!decks.length) {
           const empty = el('section', '', 'qz-empty')
           empty.append(el('h3', '暂无课程题集'),
-            el('p', courses.length ? '请在已连接的助手对话中为课程生成题集，保存后刷新题库。' : '先新建一门课程，再让助手生成题集。也可以切换到「计算与编程」自主练习。'))
+            el('p', courses.length ? '请在已连接的助手对话中为课程生成题集，保存后刷新题库。' : '先在工作台创建课程，再请主会话为这门课出题。'))
           if (courses.length) {
             const prompt = '请用 Teacher 为课程 ' + (filter || courses[0].courseId) + ' 设计 3 道新练习，给每题配上由浅入深的提示，调用 teacher_quiz_save 保存题集。提示中不要透露答案和解析。'
             const help = el('details')

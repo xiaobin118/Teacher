@@ -1,8 +1,10 @@
+import { mountWorkspace } from './workspace.js'
+import { renderDocument } from './document.js'
 import { extractPdf } from './pdf.js'
 import { cs336 } from './cs336.js'
 import { mountChat, selectedText } from './reader-chat.js'
 
-const defaultSize = 15, minSize = 13, maxSize = 24
+const defaultSize = 14, minSize = 12, maxSize = 24
 let readingSize = defaultSize
 try {
   const saved = Number(localStorage.getItem('teacher.reader.font'))
@@ -85,7 +87,7 @@ const guidance = new Map([
   ['每个单元仅保留前 30 个不同的链接。', 'Only the first 30 distinct links per unit were kept.'],
 ])
 
-export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, showExample, demo, onStudy, onSelect }) {
+export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, showExample, demo, onSwitch, onNavigate, onStudy, onSelect }) {
   const en = language === 'en'
   const t = (zh, english) => en ? english : zh
   const localize = text => en ? guidance.get(text) ?? text.replace(/^已将 (\d+) 个单元合并为 300 个，保留每组首个标题和完整行范围。$/,
@@ -217,7 +219,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       help.textContent = source.hidden
         ? t('选取 PDF、UTF-8 文本或 Markdown，也可以直接粘贴正文。', 'Choose a PDF, UTF-8 text or Markdown file, or paste the text below.')
         : t('选取已保存的 HTML、粘贴网页源码，或从公开网址读取。', 'Choose a saved HTML file, paste its source or fetch a public page.')
-      content.placeholder = source.hidden ? t('# 第一章 标题\n正文…', '# Chapter 1\nChapter text…') : '<h2>Week 1</h2>…'
+      content.placeholder = source.hidden ? t('粘贴讲义正文，保留章节标题', 'Paste the text with its headings') : t('粘贴网页 HTML', 'Paste HTML')
     }
     kind.onchange()
     content.oninput = () => {
@@ -374,7 +376,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const navigator = field('div', 'navigator')
     const find = el('div', '', 'campus-find')
     find.append(icon('M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM16 16l5 5'), search)
-    const navHead = row(el('strong', t('课程目录', 'Course outline')), el('small', data.units.length + t(' 个单元', ' units')))
+    const navHead = row(el('strong', t('主教材', 'Textbook')), el('small', data.units.length + t(' 个单元', ' units')))
     toggle.setAttribute('aria-label', t('学习顺序，共享进度', 'Study order, shared progress'))
     navigator.append(navHead, toggle, find, list)
     outline.append(browse, head, progress, navigator)
@@ -412,6 +414,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     launch.prepend(icon('M4 4h16v16H4zM14 4v16M10 9l-3 3 3 3'))
     launch.setAttribute('aria-controls', companion.id)
     drawer.onclose = () => {
+      layout.classList.add('guide-folded')
       layout.append(companion)
       if (mounted() && narrow.matches) launch.focus()
     }
@@ -441,13 +444,16 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       const excerpt = selectedText(body)
       const chat = el('dialog', '', 'reader-chat')
       chat.setAttribute('aria-label', ask.textContent)
-      layout.append(chat)
+      bubble.hidden = true
+      const anchor = excerpt ? getSelection().getRangeAt(0).getBoundingClientRect() : null
+      panel.append(chat)
       ask.setAttribute('aria-expanded', 'true')
       if (narrow.matches || box.classList.contains('is-reading')) chat.showModal()
       else chat.show()
       chat.oncancel = event => { event.preventDefault(); dismiss() }
       const dispose = mountChat(chat, { call, icon, courseId, sessionId, unit: selected, units: data.units,
-        body, excerpt, close: dismiss })
+        body, excerpt, anchor, file: activeFile, onSave: note => ws.save(note),
+        onCodex: () => ws.continue(), close: dismiss })
       releaseChat = () => {
         releaseChat = null
         dispose()
@@ -468,6 +474,48 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     layout.append(outline, detail, companion)
     panel.replaceChildren(layout, drawer)
 
+    let activeFile = null
+    const ws = mountWorkspace({ layout, outline, call, courseId, sessionId, units: data.units,
+      onNavigate, onSwitch, choose, showFile })
+    const codex = button('codex', '在 Codex 继续学习 ↗', () => ws.continue(), 'cta')
+    document.querySelector('.mast').append(codex)
+    const bubble = button('ask-selection', '顺便问', () => ask.click(), 'cta')
+    bubble.hidden = true
+    bubble.onmousedown = event => event.preventDefault()
+    panel.append(bubble)
+    const listeners = new AbortController()
+    const hideBubble = () => { bubble.hidden = true }
+    document.addEventListener('selectionchange', () => {
+      const body = reader.querySelector('#campus-text')
+      if (releaseChat || !body || !selectedText(body)) return hideBubble()
+      const rect = getSelection().getRangeAt(0).getBoundingClientRect()
+      bubble.style.left = Math.max(8, Math.min(innerWidth - 88, rect.left + rect.width / 2 - 36)) + 'px'
+      bubble.style.top = (rect.top > 54 ? rect.top - 40 : rect.bottom + 5) + 'px'
+      bubble.hidden = false
+    }, { signal: listeners.signal })
+    document.addEventListener('scroll', hideBubble, { signal: listeners.signal, capture: true })
+
+    function showFile(file) {
+      if (!mounted()) return
+      releaseChat?.()
+      activeFile = file
+      browse.setAttribute('aria-expanded', 'false')
+      layout.classList.add('guide-folded')
+      launch.hidden = star.hidden = true
+      kicker.textContent = file.title
+      const text = field('div', 'text')
+      text.dataset.offset = '0'
+      text.tabIndex = 0
+      text.className = 'doc-reader'
+      const headings = renderDocument(text, file.content, { kind: file.kind })
+      reader.replaceChildren(...(headings.length ? [] : [el('h3', file.title)]), text)
+      ws.setDocument({ file, headings })
+      drawList()
+      detail.scrollTop = 0
+      reader.focus({ preventScroll: true })
+      reader.scrollIntoView({ block: 'nearest' })
+    }
+
     function drawList() {
       const query = search.value.trim().toLowerCase()
       const items = []
@@ -479,7 +527,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         item.dataset.unitId = unit.id
         if (data.track === 'official') item.dataset.level = unit.level
         item.onclick = () => choose(unit)
-        if (unit.id === selected.id) {
+        if (!activeFile && unit.id === selected.id) {
           item.setAttribute('aria-current', 'step')
           current = item
         }
@@ -503,12 +551,14 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         }
       }
     }
-    function choose(unit) {
+    function choose(unit, offset = 0) {
+      unit = data.units.find(row => row.id === unit?.id)
       if (!unit) return
       alert.replaceChildren()
       browse.setAttribute('aria-expanded', 'false')
       selected = unit
-      showUnit()
+      showUnit(offset)
+      detail.scrollTop = 0
       reader.focus({ preventScroll: true })
       const top = reader.getBoundingClientRect().top
       if (top < toolbar.offsetHeight || top > window.innerHeight / 2) reader.scrollIntoView({ block: 'start' })
@@ -532,7 +582,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     topic.maxLength = 80
     topic.spellcheck = false
     topic.autocomplete = 'off'
-    topic.placeholder = 'math.gradient'
+    topic.placeholder = '填写知识点 ID'
     const save = button('save', t('保存关联', 'Save topic'), () => {
       if (!topicId.test(topic.value.trim())) {
         report(t('知识点 ID 须以小写字母或数字开头，可包含点、下划线和连字符。',
@@ -614,7 +664,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       after.title = data.units[index() + 1]?.title ?? ''
       before.hidden = after.hidden = data.units.length === 1
       drawList()
-      kicker.replaceChildren(el('b', t('单元 ', 'Unit ') + String(index() + 1).padStart(2, '0')), el('span', lines(selected)))
+      if (!activeFile) kicker.replaceChildren(el('b', t('单元 ', 'Unit ') + String(index() + 1).padStart(2, '0')), el('span', lines(selected)))
       heading.textContent = selected.title
       clear.hidden = selected.id !== data.focus
       objective.textContent = localize(selected.objective)
@@ -655,14 +705,17 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       })
       if (mounted()) focus.focus({ preventScroll: true })
     }
-    function showUnit() {
+    function showUnit(offset = 0) {
+      activeFile = null
+      launch.hidden = star.hidden = false
       releaseChat?.()
       const excerpt = el('section', '', 'campus-excerpt')
       settings.open = drafts.has(selected.id)
       resources.replaceChildren(links(selected.links))
       reader.replaceChildren(tools, excerpt, resources, objective, actions, privacy, nav)
       refresh()
-      read(selected, excerpt, example)
+      ws.setDocument({ unit: selected, headings: [] })
+      read(selected, excerpt, example, offset, headings => ws.setDocument({ unit: selected, headings }))
       extras()
     }
     showUnit()
@@ -688,19 +741,21 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     }
     window.addEventListener('focus', syncProgress)
     releaseProgress = () => {
+      listeners.abort()
+      codex.remove()
+      ws.dispose()
       listening = false
       window.removeEventListener('focus', syncProgress)
     }
   }
 
-  function read({ id: unitId, title }, excerpt, example) {
+  function read({ id: unitId, title }, excerpt, example, start, onHeadings) {
     const text = field('div', 'text')
     text.tabIndex = 0
     const info = el('small')
     info.setAttribute('role', 'status')
-    const pages = [0]
-    let nextOffset
-    const prev = button('prev', t('← 上一页', '← Previous'), () => page(pages.at(-2), -1))
+    let previousOffset, nextOffset
+    const prev = button('prev', t('← 上一页', '← Previous'), () => page(previousOffset, -1))
     const next = button('next', t('下一页 →', 'Next →'), () => page(nextOffset, 1))
     const retry = button('retry', t('重试', 'Retry'))
     const pager = row(prev, info, retry, next)
@@ -712,8 +767,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         const result = await request('unit', { unitId, offset })
         if (!mounted() || !panel.contains(excerpt)) return
         if (step) releaseChat?.()
-        if (step > 0) pages.push(offset)
-        if (step < 0) pages.pop()
+        previousOffset = result.previousOffset
         nextOffset = result.nextOffset
         // Hide only a repeated Markdown heading. Preserve code, whitespace
         // and literal source characters without interpreting arbitrary HTML.
@@ -722,11 +776,15 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
           result.text.slice(first[0].length).trim() ? result.text.slice(first[0].length) : result.text
         if (example && !offset && body.trim() === cs336.lessons[Number(unitId.slice(1)) - 1].slice(1).join('\n\n')) {
           text.replaceChildren(...cs336.render(unitId, body.trim()))
-        } else text.textContent = body
+          onHeadings([])
+        } else {
+          text.className = 'doc-reader'
+          onHeadings(renderDocument(text, body))
+        }
         text.dataset.offset = offset
         pager.hidden = !offset && result.nextOffset == null
         text.scrollTop = 0
-        info.textContent = t('第 ' + pages.length + ' 页', 'Page ' + pages.length)
+        info.textContent = t('第 ' + result.pageNumber + ' 页', 'Page ' + result.pageNumber)
         if (step) {
           text.focus({ preventScroll: true })
           text.scrollIntoView({ block: box.classList.contains('is-reading') ? 'start' : 'nearest' })
@@ -737,11 +795,11 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
         retry.hidden = false
         retry.onclick = () => page(offset, step)
       } finally {
-        prev.disabled = pages.length === 1
+        prev.disabled = previousOffset == null
         next.disabled = nextOffset == null
       }
     }
-    page(0, 0)
+    page(start, 0)
   }
   load()
   return () => {

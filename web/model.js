@@ -29,7 +29,7 @@ export function mountModel(panel, requirement, apply, demo = false) {
     <div class="tm-builder">
       <div class="tm-fields">
         <label>实验名称<input data-model-title maxlength="64"></label>
-        <label>单位（可选）<input data-model-unit maxlength="16" placeholder="如 m/s"></label>
+        <label>单位（可选）<input data-model-unit maxlength="16" placeholder="留空表示无单位"></label>
         <label>初值 x₀<input data-model-initial type="number" step="any"></label>
         <label>迭代步数<input data-model-steps type="number" min="1" max="63"></label>
       </div>
@@ -41,7 +41,7 @@ export function mountModel(panel, requirement, apply, demo = false) {
       <label>迁移问题<input data-model-transfer maxlength="300"></label>
       <details data-model-json>
         <summary>导入或导出模型 JSON</summary>
-        <p>粘贴 JSON 后选择「填入表单」，再核对并应用参数。AI 提示包含实验需求（未填写时使用预测问题）和一个示例。</p>
+        <p>粘贴 JSON 后选择「填入表单」，再核对并应用参数。复制提示时会附上实验需求，未填写时使用预测问题。</p>
         <textarea data-model-editor maxlength="8192" aria-label="模型 JSON" spellcheck="false"></textarea>
         <div class="tm-actions">
           <button type="button" data-model-import>填入表单</button>
@@ -73,7 +73,7 @@ export function mountModel(panel, requirement, apply, demo = false) {
   }
   function parameter(name, value) {
     const row = document.createElement('div')
-    row.innerHTML = `<label>参数名<input data-model-name spellcheck="false" maxlength="16" placeholder="如 rate"></label>
+    row.innerHTML = `<label>参数名<input data-model-name spellcheck="false" maxlength="16" placeholder="以英文字母开头"></label>
       <label>数值<input data-model-value type="number" step="any"></label>
       <button type="button">移除</button>`
     const key = row.querySelector('[data-model-name]')

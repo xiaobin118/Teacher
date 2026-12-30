@@ -103,12 +103,15 @@ test('preview is read-only, accepted edition fixed, both tracks share progress a
   const current = await run('curriculum_open', owner)
   assert.equal(current.units[1].completed, true)
   assert.equal(current.units[1].title, 'Second')
-  let offset = 0, text = ''
+  let offset = 0, text = '', previous = null, number = 1
   do {
     const page = await run('curriculum_unit', { ...owner, unitId: 'u1', offset })
     assert.ok(page.text.isWellFormed())
     assert.equal(page.pageLine, offset ? 2 : 1)
     assert.equal(page.pageStart, offset)
+    assert.equal(page.previousOffset, previous)
+    assert.equal(page.pageNumber, number++)
+    previous = offset
     text += page.text
     offset = page.nextOffset
   } while (offset !== null)

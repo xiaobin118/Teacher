@@ -128,9 +128,18 @@ function excerpt(source, unit, offset = 0) {
   let pageStart = offset
   for (let i = 0; i < line - 1; i++) pageStart += lines[i].length + 1
   const pageLine = line + (body.slice(0, offset).match(/\n/g)?.length ?? 0)
-  let end = Math.min(body.length, offset + 2400)
-  if (/[\uDC00-\uDFFF]/.test(body.charAt(end))) end--
-  return { ...unit, digest: source.digest, offset, pageStart, pageLine,
+  // Restoring a saved note can jump directly into the middle of a unit.
+  function boundary(from) {
+    const end = Math.min(body.length, from + 2400)
+    return /[\uDC00-\uDFFF]/.test(body.charAt(end)) ? end - 1 : end
+  }
+  let previousOffset = null, pageNumber = 1
+  for (let pos = 0; pos < offset; pos = boundary(pos)) {
+    previousOffset = pos
+    pageNumber++
+  }
+  const end = boundary(offset)
+  return { ...unit, digest: source.digest, offset, pageStart, pageLine, previousOffset, pageNumber,
     text: body.slice(offset, end), nextOffset: end < body.length ? end : null }
 }
 

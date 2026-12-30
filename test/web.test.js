@@ -19,6 +19,8 @@ test('workspace serves only approved assets and authenticated same-origin comman
     '/coach.js', '/coach.css', '/quiz.js', '/quiz.css', '/graph-library.js', '/experiment.css', '/experiment.js',
     '/src/core/experiment-trace.js',
     '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
+    '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js',
+    '/katex.mjs', '/katex.min.css', '/marked.esm.js',
     '/recall.js', '/recall.css', '/transfer.js', '/review.js', '/review.css',
     '/materials.js', '/materials.css', '/pdf.js', '/pdfjs/pdf.mjs', '/pdfjs/pdf.worker.mjs',
     '/model.js', '/model.css', '/src/core/model.js',
@@ -39,7 +41,8 @@ test('workspace serves only approved assets and authenticated same-origin comman
     assert.ok(!(await res.text()).includes(hash.slice(1)))
   }
   for (const name of ['/agent-bridge.js', '/agent-bridge.css', '/src/local.js', '/.teacher/os.json', '/%2e%2e/package.json', '/api/list',
-    '/quickjs/core/index.mjs.map', '/quickjs/browser/package.json']) {
+    '/quickjs/core/index.mjs.map', '/quickjs/browser/package.json', '/marked.esm.js.map',
+    '/fonts/KaTeX_unknown.woff2', '/src/workspace-service.js']) {
     assert.equal((await fetch(origin + name)).status, 404)
   }
   for (const fields of [{origin:'https://example.org'}, {'x-teacher':'1'}, {'content-type':'text/plain'}]) {
@@ -61,4 +64,20 @@ test('workspace serves only approved assets and authenticated same-origin comman
   assert.equal(stale.status, 409)
   assert.deepEqual(await stale.json(), { error:'conflict' })
   assert.deepEqual(await (await post('list')).json(), {})
+})
+
+test('local formula fonts are served with their binary media type under the existing script policy', async t => {
+  const server = await startWorkspace(() => {})
+  t.after(() => server.close())
+  const css = await fetch(new URL('/katex.min.css', server.url))
+  assert.match(css.headers.get('content-security-policy'), /font-src 'self'/)
+  assert.doesNotMatch(css.headers.get('content-security-policy'), /unsafe-inline/)
+  const fonts = [...(await css.text()).matchAll(/url\((fonts\/[^)]+)\)/g)]
+  assert.ok(fonts.length)
+  for (const [, file] of fonts) {
+    const font = await fetch(new URL(file, server.url))
+    assert.equal(font.status, 200, file)
+    assert.equal(font.headers.get('content-type'), 'font/' + file.split('.').at(-1))
+    assert.ok((await font.arrayBuffer()).byteLength > 0)
+  }
 })

@@ -1,3 +1,5 @@
+import { indexText, retrieve } from '../src/core/retrieval.js'
+
 function el(tag, text, cls) {
   const item = document.createElement(tag)
   if (text) item.textContent = text
@@ -37,14 +39,58 @@ function references(sources, units) {
 export function selectedText(body) {
   const range = window.getSelection()
   if (!range || range.isCollapsed || !body.contains(range.anchorNode) || !body.contains(range.focusNode)) return ''
+  const common = range.getRangeAt(0).commonAncestorContainer
+  const tex = (common.nodeType === 1 ? common : common.parentElement)?.closest('.doc-math')?.dataset.tex
+  if (tex) return tex
   return range.toString().trim()
 }
 
+// Use the same lexical ranker as course retrieval, entirely in this tab.
+function fileLookup(file, text) {
+  const [hit] = retrieve(file.content, indexText(file.content), text.slice(0, 160).toWellFormed(),
+    { limit: 1, maxChars: 500 })
+  return { answer: hit ? file.title + ' · 第 ' + hit.line + ' 行起\n' + hit.text
+    : '未在当前文件中匹配到原文。可以试试选中原文，或换用文件里的关键词。' }
+}
+
+function position(root, body, anchor) {
+  if (root.matches(':modal')) return () => {}
+  const original = body.getBoundingClientRect()
+  const clamp = (x, min, max) => Math.max(min, Math.min(x, max))
+  function place() {
+    const { offsetWidth: width, offsetHeight: height } = root
+    const rect = body.getBoundingClientRect()
+    const center = anchor ? anchor.left + anchor.width / 2 + rect.left - original.left : rect.left + rect.width / 2
+    const left = clamp(center - width / 2, 12, innerWidth - width - 12)
+    const top = anchor ? anchor.top + rect.top - original.top : Math.max(70, rect.top)
+    const below = top + (anchor?.height ?? 0) + 12
+    const above = top - height - 12
+    const flip = below + height > innerHeight - 12 && above >= 12
+    const y = clamp(flip ? above : below, 12, innerHeight - height - 12)
+    root.style.left = left + 'px'
+    root.style.top = y + 'px'
+    root.style.setProperty('--pointer', clamp(center - left, 18, width - 18) + 'px')
+    root.dataset.pointer = anchor && (y === below || flip) ? (flip ? 'bottom' : 'top') : ''
+  }
+  const resize = new ResizeObserver(place)
+  resize.observe(root)
+  window.addEventListener('resize', place)
+  window.addEventListener('scroll', place, true)
+  place()
+  return () => {
+    resize.disconnect()
+    window.removeEventListener('resize', place)
+    window.removeEventListener('scroll', place, true)
+  }
+}
+
 // One question per panel. Closing it disposes even an in-flight lookup.
-export function mountChat(root, { call, icon, courseId, sessionId, unit, units, body, excerpt, close }) {
+export function mountChat(root, { call, icon, courseId, sessionId, unit, units = [], body, excerpt = '', close,
+  anchor, file, onSave, onCodex }) {
   const header = el('div', '', 'chat-head')
-  const heading = el('strong', '顺便问')
-  const dismiss = button('关闭', close)
+  const heading = el('strong', 'BTW  ·  顺便问')
+  const dismiss = button('', close)
+  dismiss.append(icon('M6 6l12 12M18 6 6 18'))
   dismiss.setAttribute('aria-label', '关闭顺便问')
   header.append(heading, el('small', '仅依据资料'), dismiss)
   const help = el('details', '', 'chat-help')
@@ -55,7 +101,7 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units, 
   thread.setAttribute('aria-live', 'polite')
   const box = el('div', '', 'tutor-composer')
   const question = el('textarea')
-  question.rows = 3
+  question.rows = 2
   question.maxLength = 1000
   question.autocomplete = 'off'
   question.setAttribute('aria-label', '向 Teacher 提问')
@@ -67,6 +113,7 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units, 
   const scope = el('select', '', 'chat-scope')
   scope.setAttribute('aria-label', '检索范围')
   scope.append(new Option('本页', 'page'), new Option('本课', 'course'))
+  scope.hidden = !!file
   const status = el('small')
   status.setAttribute('role', 'status')
   let ready = false, host, pending, disposed = false
@@ -90,7 +137,7 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units, 
   // In the mobile drawer, the text underneath is inert. Select before opening.
   pin.hidden = root.matches(':modal')
   const explain = button('解释概念', () => {
-    question.value = quote.hidden ? '请用例子解释「' + unit.title + '」的核心概念。' : '请用例子解释这段话。'
+    question.value = quote.hidden ? '请用例子解释「' + (file?.title ?? unit.title) + '」的核心概念。' : '请用例子解释这段话。'
     update()
     question.focus()
   })
@@ -100,7 +147,7 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units, 
     const busy = !!pending
     question.readOnly = busy
     for (const control of [scope, pin, unpin, explain]) control.disabled = busy
-    const label = busy ? '停止生成' : host ? '发送给 AI' : scope.value === 'course' ? '在本课查读' : '在本页查读'
+    const label = busy ? '停止生成' : file ? '在文件中查读' : host ? '发送给 AI' : scope.value === 'course' ? '在本课查读' : '在本页查读'
     send.setAttribute('aria-label', label)
     send.title = label
     send.replaceChildren(icon(busy ? 'M6 6h12v12H6z' : 'M12 20V4m-7 7 7-7 7 7'))
@@ -109,28 +156,32 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units, 
   async function submit() {
     const ask = question.value.trim()
     if (!ready || !ask || pending || disposed || box.hidden) return
-    if (body.dataset.offset === undefined) return status.textContent = '讲义未加载完成，请稍后再试。'
+    if (!file && body.dataset.offset === undefined) return status.textContent = '讲义未加载完成，请稍后再试。'
+    const offset = Number(body.dataset.offset ?? 0)
+    const selected = quote.textContent
     const controller = new AbortController()
     pending = controller
     status.textContent = host ? '正在思考…' : '正在查找讲义…'
     update()
     try {
-      const { answer, sources } = await call('reader_chat', {
-        courseId, sessionId, unitId: unit.id, offset: Number(body.dataset.offset), mode: host ? 'model' : 'local',
-        scope: scope.value, question: ask, quote: quote.textContent || undefined, history: [],
+      const { answer, sources } = file ? fileLookup(file, selected || ask) : await call('reader_chat', {
+        courseId, sessionId, unitId: unit.id, offset, mode: host ? 'model' : 'local',
+        scope: scope.value, question: ask, quote: selected || undefined, history: [],
       }, controller.signal)
       if (disposed || controller.signal.aborted) throw new Error()
       const message = el('div', ask, 'chat-user')
-      if (!quote.hidden) message.prepend(el('blockquote', quote.textContent))
+      if (selected) message.title = selected
       const response = el('div', answer, 'chat-reply')
-      response.prepend(el('strong', host ? 'Teacher AI' : '本机查读'))
       if (sources?.length) response.append(references(sources, units))
       thread.append(message, response)
+      result = { quote: selected, question: ask, answer, offset }
       question.value = ''
       attach('')
       box.hidden = true
-      again.hidden = false
-      again.focus({ preventScroll: true })
+      footer.hidden = false
+      help.open = false
+      help.hidden = true
+      thread.focus({ preventScroll: true })
     } catch (error) {
       if (disposed) return
       status.textContent = controller.signal.aborted ? '已停止，问题已保留。' : error.message === 'busy'
@@ -140,15 +191,50 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units, 
       if (!disposed) update()
     }
   }
+  let result
+  const footer = el('div', '', 'btw-footer')
+  const feedback = el('small')
+  feedback.setAttribute('role', 'status')
+  const save = button('保存为笔记', async () => {
+    if (!result || disposed || save.disabled) return
+    save.disabled = again.disabled = true
+    feedback.textContent = ''
+    try {
+      await onSave(result)
+      if (!disposed) save.textContent = '已保存'
+    } catch {
+      if (!disposed) {
+        save.disabled = false
+        feedback.textContent = '笔记保存失败，请重试。'
+      }
+    } finally {
+      if (!disposed) again.disabled = false
+    }
+  })
+  const bookmark = icon('M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z')
+  save.prepend(bookmark)
+  const codex = button('回到 Codex', () => {
+    close()
+    onCodex()
+  })
+  codex.append(icon('M5 19 19 5M6 5h13v13'))
   const again = button('另问一个问题', () => {
+    result = null
     thread.replaceChildren()
-    again.hidden = true
-    box.hidden = false
+    feedback.textContent = ''
+    save.replaceChildren(bookmark, '保存为笔记')
+    save.disabled = false
+    footer.hidden = true
+    box.hidden = help.hidden = false
     scope.value = 'page'
     update()
     question.focus()
   })
-  again.hidden = true
+  if (onSave) footer.append(save)
+  footer.append(again)
+  if (onCodex) footer.append(codex)
+  footer.hidden = true
+  thread.tabIndex = -1
   scope.onchange = question.oninput = update
   question.onkeydown = e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
@@ -158,12 +244,17 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units, 
   }
   actions.append(scope, pin, explain, send)
   box.append(quote, unpin, question, actions, status)
-  root.append(header, el('p', '每次只问一个问题，不带入主会话或上次问答。关闭即丢弃，不记录进度。', 'chat-notice'),
-    help, thread, box, again)
+  root.append(header, thread, box, help, footer, feedback)
+  const stopPositioning = position(root, body, anchor)
   update()
   question.focus({ preventScroll: true })
   const connection = new AbortController()
-  call('reader_chat_status', {}, connection.signal).then(info => {
+  if (file) {
+    ready = true
+    mode.textContent = '本机查读 · 仅当前文件'
+    note.textContent = '只在浏览器内检索，不发送给模型。关闭后丢弃未保存的问答。'
+    update()
+  } else call('reader_chat_status', {}, connection.signal).then(info => {
     if (disposed) return
     host = info.host
     ready = true
@@ -174,6 +265,8 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units, 
   }).catch(() => { if (!disposed) mode.textContent = '连接失败，暂时无法侧问。' })
   return () => {
     disposed = true
+    result = null
+    stopPositioning()
     connection.abort()
     pending?.abort()
     root.replaceChildren()

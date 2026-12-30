@@ -1,0 +1,36 @@
+/* The desktop question floats over the reader without changing its column widths. */
+.reader-chat[open]:not(:modal) {
+  position:fixed; z-index:9; margin:0; width:min(410px,calc(100vw - 24px)); height:auto;
+  max-height:calc(100dvh - 24px); overflow:visible; padding:0 13px; border:1px solid #bbb;
+  border-radius:7px; box-shadow:0 4px 14px #0002,0 1px 3px #0001; animation:none
+}
+.reader-chat[data-pointer=top]::before,.reader-chat[data-pointer=bottom]::before {
+  content:""; position:absolute; left:var(--pointer); width:12px; height:12px;
+  background:white; border:solid #bbb; border-width:1px 0 0 1px
+}
+.reader-chat[data-pointer=top]::before { top:-1px; transform:translate(-50%,-50%) rotate(45deg) }
+.reader-chat[data-pointer=bottom]::before { bottom:-1px; transform:translate(-50%,50%) rotate(225deg) }
+.reader-chat[open] { color:#161616; font-size:13px; line-height:1.5; background:white }
+.reader-chat .chat-head { padding:3px 0; margin:0; border-bottom:1px solid #ddd }
+.reader-chat .chat-head strong { font-size:12px; letter-spacing:.02em; white-space:pre }
+.reader-chat .chat-head small,.reader-chat small[role=status] { color:#666; font-size:12px }
+.reader-chat .chat-head button { padding-inline:4px; margin-right:-4px }
+.reader-chat .ico { width:16px; height:16px }
+.reader-chat .tutor-composer { border:0; border-radius:0; box-shadow:none; padding:8px 0 4px }
+.reader-chat .tutor-composer blockquote { max-height:60px; margin-left:0 }
+.reader-chat .tutor-composer blockquote + button { right:0 }
+#campus .reader-chat .tutor-composer textarea { font-size:13px; line-height:1.55; padding:4px; display:block }
+.reader-chat .chat-help { margin:3px 0 9px; font-size:12px }
+.reader-chat .chat-thread { font-size:13px; line-height:1.55; gap:3px; scrollbar-width:thin }
+.reader-chat .chat-thread:empty { display:none }
+.reader-chat .chat-thread:not(:empty) { margin:0; padding:8px 2px; outline:none!important }
+.reader-chat .chat-user { justify-self:start; max-width:100%; font-weight:650; background:none; padding:0 }
+.reader-chat .chat-reply { overflow-wrap:anywhere }
+.reader-chat .btw-footer { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between;
+  border-top:1px solid #ddd; padding:3px 0; gap:2px }
+.reader-chat .btw-footer button { font-size:12px; color:#171717; padding-inline:4px }
+.reader-chat .btw-footer button:nth-child(2):not(:last-child) { color:#666 }
+.reader-chat > [role=status]:not(:empty) { display:block; padding:0 4px 8px }
+@media(max-height:420px) {
+  .reader-chat[open]:not(:modal) { overflow:auto }
+}

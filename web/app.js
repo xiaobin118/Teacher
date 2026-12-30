@@ -15,6 +15,7 @@ import { unitGuide } from './unit-guide.js'
 const byId = id => document.getElementById(id)
 const demo = document.body.hasAttribute('data-demo')
 byId('start-cs336').hidden = !demo
+document.querySelector('nav [data-page="debug"]').hidden = !demo
 if (demo) document.querySelector('.local-label').textContent = '临时演示 · 退出后清除'
 const pages = { home: '学习工作台', campus: '课程路线', map: '知识图谱', quiz: '测验练习', lab: '实验室',
   lesson: '课程学习', review: '复习计划', debug: '读码调试', outcomes: '学习成效' }
@@ -145,12 +146,17 @@ function select(page) {
   releaseCoach = null
   const previous = activePage
   activePage = page
+  if (previous === 'home' && firstVisit && page !== 'home') {
+    firstVisit = false
+    desktopRail = true
+    if (!compact.matches && page !== 'campus') toggleRail(true)
+  }
   if (compact.matches || page === 'campus') toggleRail(false)
   else if (previous === 'campus') toggleRail(desktopRail)
   message('')
   for (const id of Object.keys(pages)) byId(id).hidden = id !== page
-  quizModes.hidden = page !== 'quiz'
-  if (page === 'quiz' || previous === 'quiz') showQuizMode('quiz-decks')
+  quizModes.hidden = !demo || page !== 'quiz'
+  if (demo && (page === 'quiz' || previous === 'quiz')) showQuizMode('quiz-decks')
   byId('title').textContent = pages[page]
   for (const item of document.querySelectorAll('.rail button')) {
     if (item.dataset.page === (['lesson', 'campus'].includes(page) ? 'home' : page)) item.setAttribute('aria-current', 'page')
@@ -179,7 +185,7 @@ function navigate(page) {
   })
   const props = { request, course, onLearn: openCourse, demo }
   // Keep the in-memory trace and draft across tab switches.
-  if (page === 'debug' && !byId('debug').childElementCount) mountDebug(byId('debug'), {
+  if (demo && page === 'debug' && !byId('debug').childElementCount) mountDebug(byId('debug'), {
     request, demo, get course() { return course },
     onTransfer: (id, topic, description) => transfer(topic, description, true, id, 'debug'),
   })
@@ -255,11 +261,21 @@ async function showPlan() {
   } catch { /* A review file error must not prevent opening a course. */ }
 }
 
+let firstVisit = false
+let initialized = false
 function showCourses(courses) {
   library = courses.sort((a, b) => b.updatedAt - a.updatedAt)
   const first = !demo && !library.length
   byId('welcome').hidden = !first
   byId('library').hidden = first
+  if (!initialized && first) {
+    firstVisit = true
+    if (!compact.matches) toggleRail(false)
+  } else if (firstVisit && !first) {
+    firstVisit = false
+    if (!compact.matches) toggleRail(true)
+  }
+  initialized = true
   const ongoing = library.filter(c => ['active', 'paused'].includes(c.status))
   const latest = ongoing[0]
   byId('kicker').textContent = latest ? '上次学到「' + labels[latest.step] + '」' : '开启新课程'
@@ -343,6 +359,13 @@ function openCampus(session, initialUnit, showExample = false) {
   byId('campus').replaceChildren(root)
   byId('campus-back').onclick = () => openCourse(courseId)
   releaseCampus = mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, demo, language: 'zh',
+    onNavigate: navigate,
+    onSwitch(id) {
+      task('open', { courseId: id }, next => {
+        course = next
+        openCampus(next)
+      })
+    },
     onStudy(unit) {
       task('open', { courseId }, lesson => {
         if (sessionId !== lesson.sessionId) return message(errors.conflict)
@@ -397,7 +420,7 @@ function showLesson(s, revisit) {
   const progress = element('div', '', 'host-progress')
   progress.setAttribute('role', 'status')
   progress.append(element('strong', '当前环节 · ' + labels[s.step]),
-    element('small', '在主会话中作答或继续学习。宿主更新进度后，这里会自动同步。'))
+    element('small', '复制下方指令，粘贴到已连接 Teacher 的主会话。请在那里作答，课程进度会自动同步。'))
   const copy = button('复制续学指令', async () => {
     const text = '请用 teacher_open 和 teacher_context 接续课程 ' + courseId +
       '，在本会话中教学。我作答后再用 teacher_step 更新进度。'

@@ -15,7 +15,7 @@ const desktops = [{ width: 1320, height: 850 }, { width: 1440, height: 900 },
 let server, browser
 try {
   const run = createTeacher(createDesktopStore(root))
-  server = await startWorkspace(run, { env: {} })
+  server = await startWorkspace(run, { demo: true, env: {} })
   const { origin } = new URL(server.url)
   browser = await chromium.launch({ channel, headless: true })
   const context = await browser.newContext({ viewport: desktops[0], serviceWorkers: 'block' })

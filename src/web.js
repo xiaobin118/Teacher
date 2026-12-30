@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { readdirSync } from 'node:fs'
 import { parseJson } from './parse-json.js'
 import { publicError } from './service.js'
 import { addPdfAssets } from './pdf-assets.js'
@@ -12,6 +13,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
   '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
+  '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js',
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
   '/debug.js', '/debug.css', '/src/core/debug.js',
@@ -24,12 +26,23 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/model.js', '/model.css', '/src/core/model.js',
   '/src/parse-json.js'].map(name => [name, new URL((name.startsWith('/src/') ? '..' : '../web') + name, import.meta.url)]))
 assets.set('/', assets.get('/index.html'))
+// Resolve only browser entry points and bundled fonts, never client-supplied paths.
+const katex = new URL(import.meta.resolve('katex'))
+assets.set('/marked.esm.js', new URL(import.meta.resolve('marked')))
+assets.set('/katex.mjs', katex)
+assets.set('/katex.min.css', new URL('katex.min.css', katex))
+for (const name of readdirSync(new URL('fonts/', katex))) {
+  if (/^KaTeX_[A-Za-z0-9-]+\.(?:woff2?|ttf)$/.test(name)) {
+    assets.set('/fonts/' + name, new URL('fonts/' + name, katex))
+  }
+}
 addPdfAssets(assets)
 addPracticeAssets(assets)
 const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
   'bridge_status', 'bridge_ask',
   'reader_chat', 'reader_chat_status',
+  'workspace_get', 'workspace_file', 'workspace_add', 'workspace_note', 'workspace_thread', 'workspace_remove',
   'reasoning_topics', 'reasoning_list', 'reasoning_submit', 'reasoning_review',
   'learner_profile', 'curriculum_evaluation',
   'site_fetch', 'curriculum_suggest', 'curriculum_link', 'curriculum_map',
@@ -38,10 +51,11 @@ const routes = new Map([
   'list', 'dashboard', 'review_queue', 'open', 'start', 'context', 'signal', 'graph_get', 'graph_save',
   'quiz_list', 'quiz_open', 'quiz_hint', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
 ].map(name => ['/api/' + name, name]))
-const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 async function input(req, command) {
-  const limit = ['curriculum_preview', 'curriculum_apply'].includes(command) ? 16 * 1024 * 1024
+  const limit = ['curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
+    : command === 'workspace_note' ? 256 * 1024
     : command.startsWith('material_') ? 2 * 1024 * 1024
     : ['experiment_save', 'graph_save'].includes(command) ? 1024 * 1024 : 65536
   const chunks = []
@@ -74,6 +88,11 @@ export async function startWorkspace(run, options) {
     try {
       const file = assets.get(req.url)
       if (req.method === 'GET' && file) {
+        if (req.url.startsWith('/fonts/')) {
+          const type = 'font/' + req.url.split('.').at(-1)
+          const data = await readFile(file)
+          return res.writeHead(200, { 'Content-Type': type }).end(data)
+        }
         const type = /\.m?js$/.test(file.pathname) ? 'text/javascript' :
           file.pathname.endsWith('.css') ? 'text/css' : 'text/html'
         const data = await readFile(file)

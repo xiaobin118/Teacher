@@ -99,7 +99,7 @@ export function unitGuide(root, { request, courseId, sessionId, unit, editLink, 
 
   const name = node('input'), url = node('input'), message = node('small')
   message.setAttribute('role', 'status')
-  name.placeholder = '资料名称，例如 Lecture 2 讲义'
+  name.placeholder = '资料名称'
   name.maxLength = 160
   url.placeholder = 'https://…'
   url.type = 'url'

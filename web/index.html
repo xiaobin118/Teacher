@@ -22,6 +22,10 @@
   <link rel="stylesheet" href="./practice.css">
   <link rel="stylesheet" href="./outcomes.css">
   <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./katex.min.css">
+  <link rel="stylesheet" href="./document.css">
+  <link rel="stylesheet" href="./workspace.css">
+  <link rel="stylesheet" href="./btw.css">
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -44,7 +48,7 @@
       <small>练习与复习</small>
       <button data-page="lab"><svg class="ico"><use href="#i-lab"/></svg>实验室</button>
       <button data-page="quiz"><svg class="ico"><use href="#i-quiz"/></svg>测验练习</button>
-      <button data-page="debug"><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>读码调试</button>
+      <button data-page="debug" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>读码调试</button>
       <button data-page="review"><svg class="ico" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l4 2"/></svg>复习计划</button>
       <button data-page="outcomes"><svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5m5 5V6m5 10V9"/></svg>学习成效</button>
     </nav>
@@ -70,16 +74,19 @@
       <form id="welcome" hidden>
         <svg class="ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 10C12 7 7 7 2 8v17c5-1 10-1 14 2 4-3 9-3 14-2V8c-5-1-10-1-14 2v17"/></svg>
         <h2><label for="first-goal">你想学什么？</label></h2>
-        <p>写下一个问题或课程名称，开始你的第一门课。</p>
+        <p>先输入课程名或学习目标，然后选择怎样开始。</p>
         <div class="welcome-input">
-          <textarea id="first-goal" maxlength="240" rows="2" required placeholder="输入学习目标"></textarea>
+          <textarea id="first-goal" maxlength="240" rows="2" required placeholder="课程名或学习目标"></textarea>
           <div>
-            <button id="first-import" class="plain" type="submit"><svg class="ico" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>创建并导入资料</button>
-            <button id="first-start" class="cta" type="submit">开始学习 →</button>
+            <button id="first-import" class="plain" type="submit"><svg class="ico" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>导入自己的资料</button>
+            <button id="first-start" class="cta" type="submit">创建课程 →</button>
           </div>
         </div>
         <p role="alert" hidden></p>
-        <small>课程保存在本机 · 可导入 PDF、Markdown、文本或课程网页</small>
+        <div class="welcome-guide">
+          <p><strong>有讲义</strong>选「导入自己的资料」，用 PDF、Markdown、文本或网页生成目录。</p>
+          <p><strong>跟助手学</strong>选「创建课程」，把续学指令粘贴到已连接 Teacher 的主会话。</p>
+        </div>
         <button type="button" id="first-refresh">已有课程？刷新列表</button>
       </form>
       <div id="library" hidden>

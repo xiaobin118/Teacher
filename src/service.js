@@ -4,6 +4,7 @@ import { materialCommands, runMaterial } from './material-service.js'
 import { sourceCommands, runSource } from './source-service.js'
 import { curriculumCommands, runCurriculum } from './curriculum-service.js'
 import { reasoningCommands, runReasoning } from './reasoning-service.js'
+import { workspaceCommands, runWorkspace } from './workspace-service.js'
 import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
 import { studentModel } from './core/student-model.js'
 import { diagnoseMisconceptions } from './core/diagnosis.js'
@@ -26,6 +27,7 @@ const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', '
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
 
 const resources = [
+  [workspaceCommands, runWorkspace],
   [reasoningCommands, runReasoning],
   [curriculumCommands, runCurriculum],
   [sourceCommands, runSource],
@@ -36,6 +38,7 @@ const resources = [
 ]
 
 export const commands = {
+  ...workspaceCommands,
   ...reasoningCommands,
   ...curriculumCommands,
   ...sourceCommands,
