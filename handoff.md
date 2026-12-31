@@ -8,13 +8,13 @@
 
 P0.4 跨会话续学见 `src/learning-resume.js`、`src/learning-service.js` 和 `web/learning.js`。检查点的 sources 和 questions 省略时保留，空数组清空。首次默认取当前课程的前 20 个关联版本，主讲义优先。最多保存 6 个公开学习问题。不要把资料正文、聊天记录或笔记发给网页生成器。
 
-先读 [NextStep.md](NextStep.md)。P1 [多来源路线](docs/route.md) 使用独立路线修订号。见 `src/route-context.js`、`src/route-service.js`、`src/route-jobs.js` 和 `web/route.js`。P2 选卷首版见 `src/core/adaptive-selection.js`。选择范围为当前课程全部未答卷，跨课仅用于核对题目是否已见。后续关注题目质量与策略回放。下文原版自适应选题、题目质量与策略回放归入 P2，保留既有 DSH 对照要求。
+先读 [NextStep.md](NextStep.md)。P1 [多来源路线](docs/route.md) 使用独立路线修订号。见 `src/route-context.js`、`src/route-service.js`、`src/route-jobs.js` 和 `web/route.js`。P2 选卷首版见 `src/core/adaptive-selection.js`。选择范围为当前课程全部未答卷，跨课仅用于核对题目是否已见。题目复核和策略回放见 `src/insights-service.js`、`src/core/item-quality.js` 与 `src/core/policy-replay.js`。下一步 P3 优先检查跨课程证据归属和用户纠错。下文原版自适应选题、题目质量与策略回放归入 P2，保留既有 DSH 对照要求。
 
 续学由 `src/core/orchestrator.js` 根据当前证据和每门课的有效检查点决定。浏览器只读取 `learning_flow` 返回的下一步，Codex 通过 `teacher_learning_plan` 读取同一结果。交卷后重新规划，复习生成检查目标和近期题族。
 
 已接入[个人教学风格与自动备课](docs/learning-workflow.md)。先通过 learning_plan 读取当前学习证据，再复用已有活动。主会话负责真实教学进度，浏览器按需请求独立的 Codex CLI 单步生成。尚未评估真实模型在不同学科上的生成质量和技能自动触发率。
 
-**已完成[作答证据差分](docs/dsh-evidence.md)、实际误选、显式反证、状态演进、BKT 和原版复习参考。** 下一步对照原版自适应选题、题目质量与策略回放。版本仍为 3.5.0，未发布。新出题字段与旧版回退见 [Quiz](docs/quiz.md#待验证的错因)。
+**已完成[作答证据差分](docs/dsh-evidence.md)、实际误选、显式反证、状态演进、BKT 和原版复习参考。** 已对照原版自适应选题、题目质量与策略回放。版本仍为 3.5.0，未发布。新出题字段与旧版回退见 [Quiz](docs/quiz.md#待验证的错因)。
 
 - 当前项目为 [xiaobin118/Teacher](https://github.com/xiaobin118/Teacher)，从原会话工作区进入 `outputs/Teacher`。不要在上级目录或相邻的 DSH 仓库提交。
 - 首批差分基于 main 的 5427018，package 版本 3.5.0。新会话先核对实际 HEAD。

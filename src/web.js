@@ -57,7 +57,7 @@ const routes = new Map([
   'learner_profile', 'curriculum_evaluation',
   'site_fetch', 'curriculum_suggest', 'curriculum_link', 'curriculum_map',
   'curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'curriculum_open', 'curriculum_unit', 'curriculum_update',
-  'material_preview', 'material_apply', 'transfer_plan', 'outcomes', 'topic_memory', 'daily_plan',
+  'material_preview', 'material_apply', 'transfer_plan', 'outcomes', 'teaching_insights', 'item_rate', 'topic_memory', 'daily_plan',
   'list', 'dashboard', 'review_queue', 'open', 'start', 'context', 'signal', 'graph_get', 'graph_save',
   'quiz_list', 'quiz_open', 'quiz_hint', 'quiz_submit', 'experiment_list', 'experiment_open', 'experiment_save', 'experiment_observe',
 ].map(name => ['/api/' + name, name]))

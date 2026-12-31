@@ -1,3 +1,4 @@
+import { insightsCommands, runInsights } from './insights-service.js'
 import { routeCommands, runRoute } from './route-service.js'
 import { routeContextCommands, runRouteContext } from './route-context.js'
 import { researchCommands, runResearch } from './research-service.js'
@@ -33,6 +34,7 @@ const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', '
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
 
 const resources = [
+  [insightsCommands, runInsights],
   [routeCommands, runRoute],
   [routeContextCommands, runRouteContext],
   [researchCommands, runResearch],
@@ -49,6 +51,7 @@ const resources = [
 ]
 
 export const commands = {
+  ...insightsCommands,
   ...routeCommands, ...routeContextCommands,
   ...researchCommands,
   ...learningCommands,

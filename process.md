@@ -2,6 +2,10 @@
 
 配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
+## 题目复核与策略回放
+
+运行 `node --test test/item-quality.test.js test/policy-replay.test.js test/insights-service.test.js test/mcp.test.js` 和 `node scripts/insights-ui.mjs`。核对真实标签与选项的差异、同一时刻分组、历史截断、辅助和独立反证、评价冲突、清除与课程隔离。确认查看回放和临时请求不会修改长期偏好。
+
 ## 自适应选卷回归
 
 运行 `node --test test/adaptive-selection.test.js test/learning-service.test.js test/dsh-replay.test.js` 和 `node scripts/learning-ui.mjs`。验证六级顺序、跨课曝光、题族、误区反证、显示上限以外的题集、检查点优先和推荐理由。

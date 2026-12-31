@@ -219,6 +219,15 @@ export function readEvidence(store, onlyCourse) {
   return collectEvidence(exposureIndex(store, load(store).value), onlyCourse)
 }
 
+// Keep review labels and retained attempts on one immutable bank snapshot.
+export function reviewSnapshot(store, owner) {
+  const { revision, value } = load(store)
+  const index = exposureIndex(store, value)
+  const titles = new Map(index.decks.filter(q => q.courseId === owner.courseId && q.sessionId === owner.sessionId)
+    .map(q => [q.quizId, q.title]))
+  return { revision, titles, events: collectEvidence(index, owner.courseId) }
+}
+
 function collectEvidence({ decks, familiar }, onlyCourse) {
   const events = []
   for (const { courseId, sessionId, quizId, questions, history } of decks) {

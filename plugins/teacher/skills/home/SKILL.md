@@ -24,6 +24,10 @@ For explicit requests to save a teaching preference, read `teacher_style({})`, m
 - Explain one idea, ask one question, then wait. Record a step only after the learner's actual action using fresh session and revision values. Reopen on conflict. Confirm completion before `teacher_curriculum_progress`. Never treat a bookmark, hint, side question or model estimate as evidence of mastery.
 - For a requested quiz, use `teacher_quiz_save`, keep solutions private until submission and never answer on the learner's behalf. Keep family IDs stable across cosmetic variants. Use `teacher_daily_plan` on review requests. Do not send a side question to the main thread via Agent Bridge.
 
+## Review practice and teaching
+
+For questions about an ambiguous exercise, suspected answer-key error or historical recommendation, read `teacher_teaching_insights({courseId})`. Only the learner can mark or clear a rating in 学习成效 after selecting a course. Distinguish repeated misses from repeated tags. Explain the comparison as simulated decisions based on retained attempts, never as a record of actual instruction. Do not submit answers or rewrite preferences from this feedback.
+
 ## Manage the study library
 
 For “收藏这篇资料” or “放进资料库”, call `teacher_library_save` with the selected work's title and extracted plain text. Follow the extraction safeguards below. Optional fields are kind (text, paper, code, slides or book), author and a non-sensitive origin. Omit empty fields. Never include private notes, secrets, paths with personal details, access tokens or previous messages. If only collecting or searching, stop after reporting the result. Skip teaching, plans, checkpoints, course creation and `teacher_import`.

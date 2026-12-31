@@ -95,6 +95,179 @@ function contextPanel({ measuredCourses, fullBytes, briefBytes, courseId }) {
   return panel
 }
 
+const flags = {
+  'repeated-miss': '同题多次答错', 'repeated-tag': '重复命中同一误选标签', 'cross-family': '跨题族命中同一标签',
+}
+const ratings = { clear: '表述清楚', unclear: '措辞不清', key: '答案可能有误', ambiguous: '有歧义' }
+const actions = {
+  contrast: '出辨析题', counterexample: '讲解反例', independent: '安排独立练习', recheck: '换题验证',
+  apply: '对比实验', retention: '延迟复测', transfer: '迁移验证',
+}
+const states = {
+  suspected: '初步怀疑', repeated: '重复出现', needs_verification: '需要验证',
+  improving: '已有改善迹象', needs_reassessment: '需要重新评估',
+}
+const date = new Intl.DateTimeFormat('zh-CN', {
+  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+})
+
+function questionPreview(row, courseId, request) {
+  const details = el('details', '', 'insight-preview')
+  const summary = el('summary', '查看题目')
+  const body = el('div')
+  body.setAttribute('role', 'status')
+  details.append(summary, body)
+  let read
+  details.ontoggle = async () => {
+    read?.abort()
+    body.replaceChildren()
+    if (!details.open) return
+    read = new AbortController()
+    const { signal } = read
+    body.textContent = '正在读取…'
+    try {
+      const deck = await request('quiz_open', { quizId: row.quizId }, signal)
+      if (signal.aborted || !details.isConnected) return
+      const question = deck.questions[row.number - 1]
+      if (deck.courseId !== courseId || deck.quizId !== row.quizId ||
+        question?.index !== row.number - 1 || question.knowledgeId !== row.topic) throw Error('conflict')
+      const choices = el('ol')
+      choices.type = 'A'
+      for (const text of question.options) choices.append(el('li', text))
+      body.replaceChildren(el('div', question.prompt), choices)
+    } catch {
+      if (!signal.aborted) body.textContent = '无法核对题目，请刷新后重试。'
+    }
+  }
+  return details
+}
+
+function qualityPanel({ quality, ratingRevision, sessionId }, courseId, request) {
+  const section = el('section', '', 'insight-quality')
+  const heading = el('h2', '题目质量复核')
+  const count = el('small')
+  heading.append(count)
+  section.append(heading, el('p', '个人反馈只用于复核，不改变成绩或教学偏好。重复答错包含重做，无法单独证明题目有误。'))
+  const { rows } = quality
+  if (!rows.length) {
+    section.append(el('p', '交卷后可在这里评价题目。'))
+    return section
+  }
+  const titles = new Map()
+  for (const { title, quizId } of rows) {
+    if (!titles.has(title)) titles.set(title, new Set())
+    titles.get(title).add(quizId)
+  }
+  const status = el('div', '', 'insight-status')
+  status.setAttribute('role', 'status')
+  const controls = el('fieldset')
+  controls.setAttribute('aria-label', '逐题反馈')
+  section.append(status, controls)
+  const pageSize = 5
+  let offset = 0
+  function draw() {
+    count.textContent = quality.flaggedCount + ' / ' + rows.length + ' 题待复核'
+    controls.replaceChildren()
+    for (const row of rows.slice(offset, offset + pageSize)) {
+      const title = (row.title || row.quizId) + ' · 第 ' + row.number + ' 题'
+      const extra = row.title && titles.get(row.title).size > 1 ? row.quizId : ''
+      const card = el('div', '', 'insight-item')
+      card.dataset.itemQuiz = row.quizId
+      card.dataset.itemNumber = row.number
+      const info = el('div')
+      info.append(el('strong', title), el('small', [...new Set([extra, row.topic, row.familyId].filter(Boolean))].join(' · ')))
+      const select = el('select')
+      select.setAttribute('aria-label', title + ' ' + extra + ' · 题目评价')
+      select.dataset.itemRate = ''
+      select.add(new Option(row.rating ? '清除评价' : '未评价', ''))
+      for (const [key, label] of Object.entries(ratings)) select.add(new Option(label, key))
+      select.value = row.rating ?? ''
+      select.onchange = async () => {
+        const rating = select.value || null
+        controls.disabled = true
+        status.textContent = '正在保存…'
+        try {
+          const result = await request('item_rate', { courseId, sessionId, revision: ratingRevision,
+            quizId: row.quizId, number: row.number, rating })
+          ratingRevision = result.revision
+          row.rating = rating
+          const flagged = item => item.flags.length ? 2 : Number(!!item.rating && item.rating !== 'clear')
+          quality.flaggedCount = rows.filter(flagged).length
+          rows.sort((a, b) => flagged(b) - flagged(a) ||
+            (a.quizId < b.quizId ? -1 : a.quizId > b.quizId ? 1 : 0) || a.number - b.number)
+          const index = rows.indexOf(row)
+          offset = Math.floor(index / pageSize) * pageSize
+          status.textContent = rating ? '题目评价已保存。' : '已清除评价。'
+          draw()
+          controls.disabled = false
+          controls.querySelectorAll('select')[index - offset].focus({ preventScroll: true })
+        } catch (error) {
+          select.value = row.rating ?? ''
+          controls.disabled = ['conflict', 'not_found', 'stale'].includes(error.message)
+          status.textContent = controls.disabled ? '评价或课程已更新，请刷新后再试。' : '未能保存评价，请刷新确认。'
+        }
+      }
+      const summary = el('div', '', 'insight-item-summary')
+      summary.append(el('small', '作答 ' + row.attemptCount + ' 次 · 答错 ' + row.missCount +
+        ' 次 · 独立首答' + (row.independentCount ? row.correctCount ? '正确' : '错误' : '暂无记录')))
+      for (const flag of row.flags) summary.append(el('span', flags[flag]))
+      card.append(info, select, summary, questionPreview(row, courseId, request))
+      controls.append(card)
+    }
+    if (rows.length <= pageSize) return
+    const pages = el('div', '', 'insight-pages')
+    for (const delta of [-pageSize, pageSize]) {
+      const button = el('button', delta < 0 ? '上一页' : '下一页', 'plain')
+      button.type = 'button'
+      button.disabled = offset + delta < 0 || offset + delta >= rows.length
+      button.onclick = () => { offset += delta; draw() }
+      pages.append(button)
+    }
+    pages.firstChild.after(el('small', (1 + offset / pageSize) + ' / ' + Math.ceil(rows.length / pageSize)))
+    controls.append(pages)
+  }
+  draw()
+  return section
+}
+
+function policyPanel({ total, rows }) {
+  const section = el('section', '', 'insight-replay')
+  const heading = el('h2', '教学策略回放')
+  heading.append(el('small', '模拟 · 最近 ' + rows.length + ' / ' + total + ' 组'))
+  section.append(heading, el('p', '按作答时间逐步重算，比较使用和忽略误区诊断时的建议。模拟结果无法证明实际教学效果。'))
+  if (!rows.length) section.append(el('p', '暂无可回放的作答记录。'))
+  const suggestion = action => action ? (actions[action.reason] || '继续学习') +
+    (action.goalId ? ' · ' + action.goalId : '') : '暂无建议'
+  const list = el('div', '', 'insight-timeline')
+  for (const row of rows.toReversed()) {
+    const entry = el('article')
+    entry.dataset.policyChanged = String(row.changed)
+    const top = el('div')
+    const counts = [
+      row.independent && '独立答对 ' + row.correct + ' / ' + row.independent,
+      row.assisted && '辅助 ' + row.assisted, row.excluded && '排除 ' + row.excluded,
+    ].filter(Boolean)
+    top.append(el('strong', date.format(row.timestamp)), el('small', counts.join(' · ')))
+    entry.append(top, el('div', '建议 · ' + suggestion(row.suggestion)))
+    if (row.changed) entry.append(el('small', '忽略诊断时 · ' + suggestion(row.baseline)))
+    else entry.append(el('small', '两种建议一致'))
+    if (row.diagnosis.length) {
+      const details = el('details')
+      const first = row.diagnosis[0]
+      details.append(el('summary', first.topic + ' · ' + states[first.state] +
+        (row.diagnosis.length > 1 ? ' 等 ' + row.diagnosis.length + ' 项' : '')))
+      for (const d of row.diagnosis) {
+        const label = d.topic + ' · ' + states[d.state]
+        details.append(el('small', label + ' · 支持 ' + d.supportingEvidenceCount + ' · 反证 ' + d.counterevidenceCount))
+      }
+      entry.append(details)
+    }
+    list.append(entry)
+  }
+  section.append(list)
+  return section
+}
+
 export function mountOutcomes(root, { request }) {
   const box = el('div', '', 'outcomes')
   const tools = el('div', '', 'outcome-tools')
@@ -114,8 +287,10 @@ export function mountOutcomes(root, { request }) {
   box.append(tools, error, body)
   root.replaceChildren(box)
 
-  let sequence = 0
+  let sequence = 0, pending
   async function load() {
+    pending?.abort()
+    pending = new AbortController()
     const current = ++sequence
     const courseId = filter.value
     refresh.disabled = true
@@ -123,7 +298,7 @@ export function mountOutcomes(root, { request }) {
     status.textContent = '正在读取作答记录…'
     body.replaceChildren()
     try {
-      const data = await request('outcomes', courseId ? { courseId } : {})
+      const data = await request('outcomes', courseId ? { courseId } : {}, pending.signal)
       if (current !== sequence) return
       filter.replaceChildren(new Option('全部课程', ''), ...data.courses.map(id => new Option(id, id)))
       if (courseId && !data.courses.includes(courseId)) return load()
@@ -140,8 +315,23 @@ export function mountOutcomes(root, { request }) {
             : '先在工作台新建课程，再到「测验练习」中完成课程题集。'))
         body.append(empty)
       }
+      const insights = el('div')
+      if (data.courses.length) {
+        insights.className = 'teaching-insights'
+        insights.append(el('p', courseId ? '正在读取题目评价和策略回放…' : '选择一门课程，查看题目质量复核和教学策略回放。'))
+        body.append(insights)
+      }
       body.append(grid, el('p', '这里只汇总符合条件的作答。题目难度和参与复测的情况会影响结果，无法据此判断某种教学方式是否有效。'))
       status.textContent = '计入 ' + number.format(count) + ' 次独立首答'
+      if (courseId) {
+        try {
+          const data = await request('teaching_insights', { courseId }, pending.signal)
+          if (current !== sequence) return
+          insights.replaceChildren(qualityPanel(data, courseId, request), policyPanel(data.replay))
+        } catch {
+          if (current === sequence) insights.replaceChildren(el('p', '暂时无法读取题目评价和策略回放，请刷新重试。'))
+        }
+      }
     } catch (err) {
       if (current !== sequence) return
       status.textContent = ''
@@ -154,5 +344,5 @@ export function mountOutcomes(root, { request }) {
   }
   filter.onchange = refresh.onclick = load
   load()
-  return () => { sequence++; box.remove() }
+  return () => { sequence++; pending?.abort(); box.remove() }
 }

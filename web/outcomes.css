@@ -46,6 +46,47 @@
 .outcome-context h2 + p { margin-top:10px }
 .outcome-context div { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; margin:20px 0 }
 .outcome-context div:first-of-type progress { color:#666 }
+.teaching-insights {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-bottom:16px
+}
+.teaching-insights > p { grid-column:1/-1 }
+.teaching-insights section {
+  min-width:0; border:1px solid var(--line); padding:clamp(14px,2cqw,22px); border-radius:12px
+}
+.teaching-insights h2,.insight-timeline article > div:first-child,.insight-pages {
+  display:flex; gap:4px 10px; flex-wrap:wrap; align-items:baseline; justify-content:space-between
+}
+.teaching-insights small,.insight-status { font-size:12px; color:var(--muted); font-weight:400 }
+.teaching-insights p { margin:6px 0; font-size:12px }
+.teaching-insights fieldset { margin:0; border:0; padding:0; min-width:0 }
+.insight-item {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 10px; align-items:center;
+  padding:10px 0; border-top:1px solid var(--line)
+}
+.insight-item small,.insight-timeline details small { display:block }
+.insight-item-summary { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; grid-column:1/-1 }
+.insight-item-summary span { border-radius:4px; background:#ededed; padding:2px 6px; font-size:12px }
+.insight-item select { padding:6px; max-width:100%; font-size:12px; background:white; border:1px solid #ddd; border-radius:6px }
+.insight-preview { grid-column:1/-1 }
+.insight-preview summary { cursor:pointer; font-size:12px; color:#424242 }
+.insight-preview > div { margin-top:6px; padding:8px 12px; border-radius:7px; background:var(--base); white-space:pre-wrap }
+.insight-preview ol { margin:6px 0 0; padding-left:20px }
+.insight-pages { align-items:center }
+.insight-pages button { padding:4px 10px; font-size:12px }
+.insight-status:not(:empty) { margin:5px 0 }
+.insight-replay { background:#fafafa }
+.insight-timeline { max-height:450px; overflow:auto; scrollbar-width:thin }
+.insight-timeline article { padding:10px 10px 10px 16px; position:relative; border-top:1px solid var(--line) }
+.insight-timeline article::before {
+  content:''; width:6px; height:6px; border:1px solid #858585; border-radius:50%; position:absolute; top:16px; left:0
+}
+.insight-timeline article[data-policy-changed=true]::before { background:#222; border-color:#222 }
+.insight-timeline summary { cursor:pointer; font-size:12px; margin-top:4px }
+@container (max-width:760px) { .teaching-insights { grid-template-columns:minmax(0,1fr) } }
+@container (max-width:380px) {
+  .insight-item { grid-template-columns:minmax(0,1fr) }
+  .insight-item select { justify-self:start }
+}
 @container (max-width:830px) {
   .outcome-grid { grid-template-columns:minmax(0,1fr); gap:12px }
   .outcome-grid .outcome-coverage { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px 20px }

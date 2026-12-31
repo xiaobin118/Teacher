@@ -297,6 +297,17 @@ claude mcp add --scope local --transport stdio teacher -- "$(command -v node)" "
 
 保存的图谱、实验和题集会跨重启保留。编辑草稿和未提交选项仅在页面内。工作台链接含临时访问凭据，不要分享。终端启动时用 Ctrl+C 停止，MCP 启动时随该服务进程退出。参见 [Mermaid 架构图与权限边界](docs/rfc-002.md)。
 
+### 为什么建议我换一道题？
+
+在「学习成效」顶部选择一门课程，查看 **题目质量复核** 和 **教学策略回放**。也可以在 Codex 中问「这门课为什么从辨析题换成讲反例？」。
+
+- 复核时可以展开题目，标记措辞不清、答案可能有误或有歧义，也能清除评价。个人反馈不改分。
+- 回放会在每次交卷的时间点，比较考虑和忽略误区诊断时的建议。看过提示后答对与换一道新题独立答对，提供的证据不同。
+
+![题目复核和教学建议对照，使用模拟作答记录](docs/images/insights.png)
+
+回放使用当前策略重新计算，无法还原当时的全部课堂情况。[了解证据范围和回放限制](docs/1.5.md#题目复核与教学策略回放)
+
 ### 在对话和工作台之间继续学习
 
 换一个 Codex 会话，说「继续学习」。也可以直接从工作台顶部的「下一步」接着学。
@@ -354,6 +365,7 @@ $s.prompt
 | `teacher_start` | start | 提供 courseId、goal，可选最多 3 个 topics |
 | `teacher_open` | open | 读取当前 step、prompt、允许的 actions 和建议的 next |
 | `teacher_curriculum_open` / `teacher_curriculum_progress` | curriculum_open / curriculum_update | 按课程目录的 revision、sessionId、unitId 和 completed 更新单元书签 |
+| `teacher_teaching_insights` | teaching_insights | 按课程只读查看题目复核标记和教学建议回放 |
 | `teacher_topic_memory` | topic_memory | 查看独立观测、待验证误区、未校准的 BKT 与原版复习参考 |
 | `teacher_step` | step | 提供 courseId、sessionId、revision、action。仅 prerequisite 需要额外的 knowledgeId |
 | `teacher_path` | path | 给定 nodes、goalId 和可选 startId，计算先修顺序和最短路径，不写文件 |
