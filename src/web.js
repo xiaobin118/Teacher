@@ -14,7 +14,7 @@ import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
 const assets = new Map(['/index.html', '/app.js', '/route.js', '/research.js', '/library.js', '/library-compare.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
-  '/worksheet.js', '/learning.js', '/learning-style.js', '/learning-launch.js', '/learning.css', '/src/core/parse-json.js',
+  '/worksheet.js', '/learning.js', '/learning-style.js', '/learning-launch.js', '/learning.css', '/src/core/parse-json.js', '/src/core/course-match.js',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js', '/src/core/experiment-trial.js', '/experiment-view.js', '/experiment-api.js',
@@ -141,7 +141,7 @@ export async function startWorkspace(run, options) {
         return json(200, research.handle(command, body))
       }
       if (command.startsWith('library_')) return json(200, await readerLibrary(run, command, body))
-      if (command === 'learning_sync') return json(200, { revision: options?.hostRevision?.() ?? null })
+      if (command === 'learning_sync') return json(200, { revision: options?.hostRevision?.() ?? null, installation: options?.installation?.() })
       if (command === 'learning_flow') {
         if (options?.demo) return denied()
         const { courseId, goal, workflow, resume, memory, guide, route: saved, recommendation } = await run('learning_plan', body)

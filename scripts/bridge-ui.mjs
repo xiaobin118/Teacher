@@ -122,8 +122,55 @@ try {
   assert.deepEqual(reviewed.guide.teaching.diagnosis.retest, ['字节与块号'])
   assert.equal(reviewed.evidence.independent.total, 0)
   assert.doesNotMatch(JSON.stringify(reviewed), /73、74|还剩 3 B/)
+
+  // Exercise both progress transports without issuing a download or a model job.
+  const snapshot = (phase, installed, processed = 22) => ({
+    courseId: 'fixture', installed, processed, total: 22, phase, units: 19, completed: 3,
+  })
+  let hostInstall = snapshot('installing', 5, 6)
+  let browserInstall = snapshot('installing', 10, 12)
+  let starts = 0
+  await page.route('**/api/learning_sync', route => route.fulfill({ json: { revision: 0, installation: hostInstall } }))
+  await page.route('**/api/learning_generate', route => {
+    starts++
+    return route.fulfill({ json: { id: 'fixture' } })
+  })
+  await page.route('**/api/learning_status', route => route.fulfill({ json: {
+    status: browserInstall.phase === 'installing' ? 'running' : 'completed',
+    installation: browserInstall, courseId: 'fs', lesson: '模拟安装',
+  } }))
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.reload()
+  const goal = page.locator('#learning-home [data-launch-goal]')
+  const host = page.locator('.content > .course-installation')
+  const submit = page.locator('#learning-home [data-launch-submit]')
+  await goal.fill('比较 CS336 和另一门课程')
+  assert.equal(await submit.innerText(), '使用 Codex 开始学习')
+  await goal.fill('CS336')
+  assert.equal(await submit.innerText(), '安装 CS336 资料')
+  await host.getByRole('status').filter({ hasText: '已安装 5/22 份官方资料' }).waitFor()
+  assert.match(await host.innerText(), /已学 3\/19 讲.*已检查 6\/22 份/)
+  assert.equal(await host.getByRole('progressbar').getAttribute('value'), '5')
+  hostInstall = snapshot('partial', 18)
+  await host.getByText(/补齐 CS336 资料/).waitFor()
+  assert.ok(await goal.evaluate(node => document.activeElement === node))
+  assert.equal(await goal.inputValue(), 'CS336')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
+  hostInstall = snapshot('ready', 22)
+  await host.getByText(/已安装 22\/22/).waitFor()
+  await host.locator('summary').click()
+  const launch = page.locator('#learning-home .course-installation')
+  await submit.click()
+  await launch.getByText(/已安装 10\/22/).waitFor()
+  browserInstall = snapshot('offline', 10)
+  await launch.getByText(/补齐 CS336 资料/).waitFor()
+  assert.match(await launch.innerText(), /离线模式/)
+  assert.ok(await submit.isEnabled())
+  assert.equal(await submit.innerText(), '使用 Codex 开始学习')
+  assert.equal(starts, 1)
+  assert.ok(await host.getByRole('status').isHidden())
   assert.deepEqual(errors, [])
-  console.log('Passed host-driven progress via stdio MCP and read-only lesson UI')
+  console.log('Passed host-driven progress via stdio MCP, lesson UI and simulated installation progress')
 } finally {
   await browser?.close()
   local?.close()

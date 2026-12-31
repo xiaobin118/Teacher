@@ -29,7 +29,7 @@ test('the SDK publishes explicit local permissions and strict input boundaries',
     const destructiveHint = destructive.has(key)
     const readOnlyHint = !writes.has(key) && !destructiveHint && !launches.has(key)
     assert.deepEqual(annotations, { readOnlyHint, destructiveHint,
-      idempotentHint: readOnlyHint || launches.has(key), openWorldHint: false }, name)
+      idempotentHint: readOnlyHint || launches.has(key), openWorldHint: key === 'start' }, name)
     assert.ok(description.trim(), name)
     assert.equal(inputSchema.additionalProperties, false, name)
   }

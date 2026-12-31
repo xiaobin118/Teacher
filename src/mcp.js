@@ -8,14 +8,21 @@ function content(value) {
   return [{ type: 'text', text: JSON.stringify(value) }]
 }
 
-export function createServer(run, { launch } = {}) {
+export function createServer(run, { launch, readMaterial } = {}) {
   const server = new McpServer({ name: 'teacher', version: '3.5.0' }, { instructions })
   const workspace = createWorkspace(run, () => server.server.getClientVersion()?.name ?? '', launch)
-  const invoke = createHandler(run, workspace)
+  const invoke = createHandler(run, workspace, readMaterial)
   for (const tool of tools) {
     server.registerTool('teacher_' + tool.name, tool.config, async (args, extra) => {
       try {
-        const result = await invoke(tool, args, extra.signal)
+        const token = extra._meta?.progressToken
+        const result = await invoke(tool, args, extra.signal, state => {
+          if (token === undefined || state.phase !== 'installing') return
+          extra.sendNotification({ method: 'notifications/progress', params: {
+            progressToken: token, progress: state.processed, total: state.total,
+            message: 'CS336 · 已安装 ' + state.installed + '/' + state.total,
+          } }).catch(() => {})
+        })
         if (!tool.config.annotations.readOnlyHint && !['home', 'workspace', 'bridge_reply'].includes(tool.name)) {
           workspace.changed()
         }

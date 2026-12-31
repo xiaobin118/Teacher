@@ -66,6 +66,14 @@ body[aria-busy] :is(button,.lesson-card) { pointer-events:none }
 .plain { background:#fff; border:1px solid #ddd }
 .plain:hover { background:var(--base) }
 .content { padding:22px clamp(18px,3vw,48px) 40px; margin:auto; max-width:1376px }
+.content:not(:has(#home:not([hidden]), #lesson:not([hidden]))) > .course-installation { display:none }
+.course-installation {
+  background:var(--base); border:1px solid var(--line); border-radius:8px; padding:9px 12px;
+  font-size:13px; line-height:1.6; font-variant-numeric:tabular-nums; margin:0 0 14px
+}
+.course-installation summary { cursor:pointer; font-weight:600 }
+.course-installation [role=status] { margin-top:4px; color:#444 }
+.course-installation progress { display:block; width:100%; height:9px; margin-top:5px }
 h1,h2,p { margin:0 }
 #title { font-size:21px; line-height:1.35; letter-spacing:-.4px; margin-bottom:18px }
 .content>section,dialog[open] { animation:appear .22s ease-out }

@@ -1,15 +1,27 @@
+import { installCourse } from '../course-install.js'
 import { previewUI } from '../interactive-preview.js'
 import { compileTextbook } from '../core/textbook.js'
 import { hash } from '../shared/contracts.js'
 import { toolView } from './views.js'
 
-export function createHandler(run, workspace) {
-  return async function invoke({ name, command }, args, signal) {
+export function createHandler(run, workspace, readMaterial) {
+  return async function invoke({ name, command }, args, signal, report) {
     if (command) {
       const result = await run(command, name === 'curriculum_open' ? { page: 1, ...args } : args)
       return toolView(name, result, args)
     }
     switch (name) {
+      case 'start': {
+        try {
+          return await installCourse(run, args, { signal, read: readMaterial, progress(state) {
+            workspace.installation(state)
+            report?.(state)
+          } })
+        } catch (error) {
+          workspace.installation(undefined)
+          throw error
+        }
+      }
       case 'import': return importMaterial(run, args)
       case 'bridge_wait': return workspace.currentBridge().wait(args, signal)
       case 'bridge_reply': return workspace.currentBridge().reply(args)

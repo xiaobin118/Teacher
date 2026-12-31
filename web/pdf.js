@@ -1,16 +1,19 @@
-async function readPages(document, book) {
+export async function readPages(document, book, markPages = false) {
   const maxPages = book ? 1200 : 200
   const maxChars = book ? 3000000 : 250000
   if (document.numPages > maxPages) throw new Error('capacity')
   let text = ''
+  let hasText = false
   for (let i = 1; i <= document.numPages; i++) {
     const page = await document.getPage(i)
+    if (markPages) text += '[第 ' + i + ' 页]\n'
     const reader = page.streamTextContent().getReader()
     while (true) {
       const { value, done } = await reader.read()
       if (done) break
       for (const item of value.items) {
         if (typeof item.str !== 'string') continue
+        if (!hasText && item.str.trim()) hasText = true
         text += item.str
         if (item.hasEOL) text += '\n'
         if (text.length > maxChars) throw new Error('capacity')
@@ -20,7 +23,7 @@ async function readPages(document, book) {
     if (i < document.numPages) text += '\n'
   }
   if (text.length > maxChars) throw new Error('capacity')
-  if (!text.trim()) throw new Error('empty')
+  if (!hasText) throw new Error('empty')
   return text.trim()
 }
 

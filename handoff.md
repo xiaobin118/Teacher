@@ -23,6 +23,7 @@ Teacher 的目标是做一个人的长期知识老师。**用户最近最关心�
 | Codex 主会话 | [学习技能](plugins/teacher/skills/学习-learn-and-practice/SKILL.md) 和 [首页技能](plugins/teacher/skills/home/SKILL.md) 引导宿主选工具。[工具契约](src/mcp/contracts.js) 定义实际接口。本地注册 50 个工具，运行中的宿主可能仍持有旧清单。 |
 | 计划与续学 | [学习服务](src/learning-service.js) 生成完整计划和简短续学视图。[流程](src/core/orchestrator.js) 复用有效的讲解、题组及活动。[检查清单](src/core/study-guide.js) 与 [综合题策略](src/core/diagnostic.js) 生成 `guide.teaching`。只查学过什么时用 `compact:true, includeLesson:false`。 |
 | 个人题库 | [本机题库](src/exam-bank.js) 保存用户题面和公开定位。对话自动入库依赖学习技能，工作台输入只保存题面框。worksheet 用 paperId 引用，workflow.papers 按顺序解析，条目移除时为 null。最近布置 ID 在课程检查点中，不写入正式成绩。 |
+| CS336 开课 | 主会话 teacher_start 与首页明确课程目标复用[安装器](src/course-install.js)。[官方资料](src/cs336-materials.js)按固定版本下载，讲义、作业进工作区，导读进课程目录。完整回归见[安装说明](docs/course-guide.md#安装-cs336-资料)。不在只读学习计划中安装。 |
 | 真题优先 | [找考试题](docs/research.md#找考试题) 复用 research_plan、record、collect，传 purpose 为 exam。先核对已选试卷、[本地索引](src/core/exam-papers.js)和缓存，按授权补缺。外链只在读过题面的主会话讲评。 |
 | 主会话出题 | 宿主读完整计划，按 `guide.teaching.outline` 组织综合题，通过 `teacher_checkpoint` 保存 `lesson` 和 `worksheet`。工具接收 1–10 题。主会话仍需模型遵循教学要求，不能从数量推断难度。 |
 | 工作台出题 | [网页生成器](src/learning-generator.js) 通过独立 Codex CLI 生成。它按题位校验数量、角色、复测标签和技能重复。检查旧题复用、课程标题与本次请求是否识别为备考。当前有效题组可优先于新生成。 |

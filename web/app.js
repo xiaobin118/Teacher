@@ -1,5 +1,6 @@
 import { mountLibrary } from './library.js'
 import { mountFlow, mountStyle } from './learning.js'
+import { installationProgress } from './learning-launch.js'
 import { mountStudio } from './studio.js'
 import { mountPersonal } from './personal.js'
 import { initGraph } from './graph-library.js'
@@ -576,13 +577,17 @@ compact.onchange = () => {
 // current without polling student data or replacing drafts or quiz answers.
 if (!demo) {
   let revision = 0
+  const installation = installationProgress()
+  byId('title').after(installation.panel)
   async function watchHost() {
     try {
-      if (!document.hidden && ['home', 'lesson'].includes(activePage) && !pending &&
-          !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
+      if (!document.hidden && ['home', 'lesson'].includes(activePage) && !pending && !document.querySelector('dialog[open]')) {
         const change = await request('learning_sync')
-        if (change.revision == null) return
-        if (revision !== change.revision && !pending && !document.querySelector('dialog[open]')) {
+        installation.update(change.installation)
+        if (change.revision == null && !change.installation) return
+        // Progress can update during typing, but replacing the lesson must wait.
+        if (change.revision != null && revision !== change.revision && !pending &&
+            !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
           if (activePage === 'home') {
             homeFlow?.refresh()
             refreshHome()

@@ -1,3 +1,5 @@
+import { installCourse } from './course-install.js'
+import { cs336Goal } from './core/course-match.js'
 import { examGoal, examOutline } from './core/diagnostic.js'
 import { sourceRange } from './core/source-range.js'
 import { readFile } from 'node:fs/promises'
@@ -89,13 +91,27 @@ async function lessonMaterial(run, unit, route) {
   return { title, objective, check, required, excerpts }
 }
 
-async function build(run, args, generate, job) {
+async function build(run, args, generate, job, readMaterial) {
   const { mode, routeUnit, ...target } = args
   const lookup = target.courseId ? { courseId: target.courseId } : target
   const plan = await run('learning_plan', lookup)
   const flow = plan.workflow
   if (flow.stage === 'clarify' || !plan.goal) throw Error('clarify')
   if (flow.stage === 'resume') throw Error('paused')
+  if (!target.courseId && mode === 'lesson' && cs336Goal(target.goal)) {
+    const { courseId, installation, sessionId, revision } = await installCourse(run,
+      { courseId: plan.courseId ?? 'stanford-cs336', goal: plan.goal },
+      { signal: job.controller.signal, read: readMaterial, progress(state) { job.result.installation = state } })
+    job.controller.signal.throwIfAborted()
+    const current = await run('learning_plan', { courseId })
+    let lesson = current.workflow.lesson
+    if (!plan.courseId && !current.guide.checkpointRevision && current.route?.units.length) {
+      lesson = '第 1 讲 · 分词与字节对编码。先看第一讲资料，比较按字节和按词切分对新词、词表大小与序列长度的影响。请举一个两种切分结果不同的例子。'
+      await run('learning_checkpoint', { courseId, sessionId, revision, point: '分词与字节对编码', lesson,
+        routeUnit: { id: 'u1', revision: current.route.revision } })
+    }
+    return { courseId, installation, lesson }
+  }
   const unit = routeUnit && plan.route?.units.find(row => row.id === routeUnit.id)
   if (routeUnit && (!unit || plan.route.sessionId !== routeUnit.sessionId ||
     plan.route.revision !== routeUnit.revision || unit.sources.some(s => !s.available))) throw Error('conflict')
@@ -180,10 +196,10 @@ async function build(run, args, generate, job) {
   return result
 }
 
-export function createLearningJobs(run, generate = codexGenerate) {
+export function createLearningJobs(run, generate = codexGenerate, readMaterial) {
   return generationJobs({
     start: 'learning_generate', cancel: 'learning_cancel', input,
-    execute: (args, job) => build(run, args, generate, job),
+    execute: (args, job) => build(run, args, generate, job, readMaterial),
     failure: (error, job) => job.saving ? '保存未完成，请先检查课程、题库和互动课。' :
       error.message === 'paused' ? '课程已暂停，请先在主会话恢复课程。' :
       error.message === 'clarify' ? '请输入学习目标或选择一门课程。' :

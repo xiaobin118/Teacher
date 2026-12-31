@@ -1,3 +1,4 @@
+import { cs336Goal } from './core/course-match.js'
 import { openBank, resolvePapers, paperId } from './exam-bank.js'
 import { studyGuide } from './core/study-guide.js'
 import { shortMemory, validPoint } from './core/learning-memory.js'
@@ -45,7 +46,7 @@ function resolveCourse(rows, { courseId, goal }, store) {
     if (goal && row.goal !== goal) fail('conflict')
     return [row]
   }
-  if (goal) return rows.filter(row => row.goal === goal)
+  if (goal) return rows.filter(row => row.goal === goal || (cs336Goal(goal) && cs336Goal(row.goal)))
   const active = rows.filter(row => row.status === 'active')
   if (active.length < 2) return active
   // A quiz submission or checkpoint does not advance the tutorial clock.
@@ -100,6 +101,8 @@ export async function runLearning(store, command, args, run, now) {
     const plan = { style, goal: args.goal ?? '', candidates: matches.map(({ courseId, goal }) => ({ courseId, goal })),
       recommendation: { action: fresh ? 'start' : 'clarify', reason: fresh ? 'new' : matches.length ? 'ambiguous' : 'missing' } }
     if (args.compact) return { goal: plan.goal, candidates: plan.candidates, workflow: workflowFor(plan) }
+    if (fresh && cs336Goal(args.goal)) plan.install = { tool: 'teacher_start', courseId: 'stanford-cs336',
+      goal: 'CS336', lectures: 17, assignments: 5, units: 19 }
     return { ...plan, workflow: workflowFor(plan), reviewFamilies: [] }
   }
   const [{ courseId, goal, revision }] = matches

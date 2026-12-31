@@ -5,7 +5,7 @@ import { startWorkspace } from '../web.js'
 // One workspace and question bridge per connection, even when the clients
 // operate on the same data directory. Resolve client identity after handshake.
 export function createWorkspace(run, clientName, launch = launchBrowser) {
-  let workspace, bridge
+  let workspace, bridge, installation
   let revision = 0
   function open() {
     if (!workspace) {
@@ -13,7 +13,7 @@ export function createWorkspace(run, clientName, launch = launchBrowser) {
       // Client names are self-reported and may include paths. Never echo them verbatim.
       const host = /chatgpt/i.test(client) ? 'ChatGPT' : /codex/i.test(client) ? 'Codex' : 'MCP'
       bridge = createAgentBridge(host)
-      workspace = startWorkspace(run, { bridge, hostRevision: () => revision }).catch(error => {
+      workspace = startWorkspace(run, { bridge, hostRevision: () => revision, installation: () => installation }).catch(error => {
         bridge.close()
         bridge = workspace = undefined
         throw error
@@ -36,5 +36,5 @@ export function createWorkspace(run, clientName, launch = launchBrowser) {
     bridge?.close()
     workspace?.then(w => w.close(), () => {})
   }
-  return { open, show, currentBridge, close, changed() { revision++ } }
+  return { open, show, currentBridge, close, installation(state) { installation = state }, changed() { revision++ } }
 }
