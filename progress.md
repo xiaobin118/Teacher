@@ -1,6 +1,12 @@
 # Teacher 开发进度
 
-最近核对的功能基线为 [6ccc060](https://github.com/xiaobin118/Teacher/commit/6ccc060d48e5c64a3a4ca2d7e320ac456d46354b)，包版本仍为 `3.5.0`。更新已进入 `main`，没有发布新的 npm 包。后续文档提交不改变这个功能基线。接手时用 `git log 6ccc060..HEAD --oneline` 核对增量。
+本地功能增量为 `9811dd5`。首页、课程和资料查缺新增[找考试题](docs/research.md#找考试题)，支持 11 组原卷定位、免模型网页搜索及独立缓存的授权检索。工作台原生成按钮保持原有行为。尚未推送或更新已安装插件。
+
+Windows / Node 24.15.0 下 npm run quality 通过 525 项，零失败、零跳过，行、分支、函数覆盖率分别为 98.22%、95.67%、97.37%。npm run bench 通过。13 个浏览器脚本分批通过，修正窄屏导航与互动课深链接返回首页的测试操作后单独复跑了相关脚本。原卷来自真实公开资料，浏览器搜索响应和 CLI 使用模拟结果，未测实际模型选题质量。未使用私人课程。
+
+单考点、空选区、无缓存时，用 o200k_base 计算 research_plan 的 toolView 紧凑 JSON。写时复制 1 组 125 token，虚拟内存 3 组 325 token，最小二乘 1 组 144 token，操作系统死锁 0 组 33 token。只计结果字段，不包含工具定义、联网、讲评或整轮对话。工作台本机找题无需模型。
+
+此前远端功能基线为 [6ccc060](https://github.com/xiaobin118/Teacher/commit/6ccc060d48e5c64a3a4ca2d7e320ac456d46354b)，包版本仍为 `3.5.0`。更新已进入 `main`，没有发布新的 npm 包。后续文档提交不改变这个功能基线。接手时用 `git log 6ccc060..HEAD --oneline` 核对增量。
 
 ## 下一个建议任务
 
