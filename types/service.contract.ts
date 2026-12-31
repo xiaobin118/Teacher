@@ -9,6 +9,10 @@ type Rejects<T, Wrong> = Wrong extends T ? false : true
 
 const snapshot = z.strictObject({ revision: z.int().positive(), value: z.array(z.string()) })
 const bank = openRepository({ readResource: () => null }, 'sample', snapshot, [])
+const optional = openRepository({ readResource: () => null }, 'optional', snapshot)
+type OptionalRead = Assert<undefined extends typeof optional.value ? true : false>
+type RequiredRead = Assert<Rejects<typeof bank.value, undefined>>
+type RequiredWrite = Assert<Rejects<Parameters<typeof optional.save>[0], undefined>>
 const revision: number = bank.save(['topic'], { courseId: 'math', sessionId: 'one' }, { graph: 1 })
 type Save = Parameters<typeof bank.save>
 type Payload = Assert<Rejects<Save[0], number[]>>

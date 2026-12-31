@@ -20,7 +20,7 @@ function leaves(text) {
       parent = { start: index, title }
     }
     parent.end = index + line.trimEnd().length
-    if (title || marker || fence || /^(?:    |\t)/.test(line)) {
+    if (title || marker || fence || /^(?: {4}|\t)/.test(line)) {
       rows.push({ start: index, end: parent.end, parent })
     } else {
       for (const part of sentences.segment(line)) {

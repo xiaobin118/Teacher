@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { courseId, sessionId, fail, scope, sourceText, sourceTitle, hash } from './shared/contracts.js'
+import { openRepository } from './shared/repository.js'
 import { readSource } from './source-service.js'
 import { runWorkspace } from './workspace-service.js'
 
@@ -28,27 +29,36 @@ const entry = strict({ ...fields, id: digest,
 }).refine(({ versions, links }) => unique(versions.map(v => v.digest)) && unique(links.map(l => l.courseId))
   && links.every(l => versions.some(v => v.digest === l.digest)))
 const catalog = z.array(entry).max(512).refine(items => unique(items.map(item => item.id)))
+const revision = z.int().positive()
+const catalogRecord = strict({ revision, value: catalog })
+const bodyRecord = strict({ revision, value: sourceText })
 const selection = z.array(strict(reference)).min(1).max(20)
 
-function snapshot(store) {
-  const saved = store.readResource('library')
-  if (!saved) return { revision: 0, items: [] }
-  const parsed = catalog.safeParse(saved.value)
-  if (!parsed.success) fail('corrupt')
+function snapshot(store, content) {
+  // The desktop adapter must publish a new body and its catalog entry under
+  // one lock. Never fall back to separate writes, even on a custom store.
+  const digest = content === undefined ? undefined : hash(content)
+  const target = content === undefined ? store : {
+    readResource: store.readResource?.bind(store),
+    writeResource(_key, revision, items) {
+      if (!store.writeLibrary) fail('unsupported')
+      return store.writeLibrary(revision, items, digest, content)
+    },
+  }
+  const { value: items, save: commit } = openRepository(target, 'library', catalogRecord, [])
   // Course IDs can be reused after archive. Never carry pins to a new session.
   const live = new Map()
-  for (const item of parsed.data) item.links = item.links.filter(({ courseId, sessionId }) => {
+  for (const item of items) item.links = item.links.filter(({ courseId, sessionId }) => {
     if (!live.has(courseId)) live.set(courseId, store.read(courseId)?.session.sessionId)
     return live.get(courseId) === sessionId
   })
-  return { revision: saved.revision, items: parsed.data }
+  return { items, commit, digest }
 }
 
 function body(store, digest) {
-  const key = 'body-' + digest
-  const saved = store.readResource(key)
-  if (!saved || !sourceText.safeParse(saved.value).success || hash(saved.value) !== digest) fail('corrupt')
-  return saved.value
+  const { value } = openRepository(store, 'body-' + digest, bodyRecord)
+  if (value === undefined || hash(value) !== digest) fail('corrupt')
+  return value
 }
 
 // Legacy data stays in its original resource. A session prefix lets a selected
@@ -125,9 +135,8 @@ export function libraryEntries(store, sources) {
   })()
 }
 
-function save(store, { items, revision }, args, now) {
-  const { title, content, baseDigest } = args
-  const digest = hash(content)
+function save(store, { items, commit, digest }, args, now) {
+  const { title, baseDigest } = args
   const kind = args.kind ?? 'text'
   const id = args.id ?? hash(JSON.stringify([title, kind, args.author, args.origin, digest]))
   let item = items.find(row => row.id === id)
@@ -156,10 +165,7 @@ function save(store, { items, revision }, args, now) {
     items.unshift(item)
   }
   item.versions.unshift({ digest, savedAt: now() })
-  if (!entry.safeParse(item).success) fail('invalid')
-  // Publish the catalog only after the immutable body exists.
-  if (!store.writeLibrary) fail('unsupported')
-  store.writeLibrary(revision, items, digest, content)
+  commit(items)
   return { item: { ...item, legacy: false }, added: true }
 }
 
@@ -168,7 +174,7 @@ export function runLibrary(store, command, input, now = Date.now) {
   const parsed = libraryCommands[command].safeParse(input)
   if (!parsed.success) fail('invalid')
   const args = parsed.data
-  const state = snapshot(store)
+  const state = snapshot(store, command === 'library_save' ? args.content : undefined)
   if (command === 'library_list') {
     if (args.courseId) scope(store, args)
     const items = state.items.filter(item => !args.courseId || item.links.some(l => l.courseId === args.courseId))
@@ -199,6 +205,6 @@ export function runLibrary(store, command, input, now = Date.now) {
     if (!current || current.digest !== args.digest) fail('conflict')
     item.links.splice(item.links.indexOf(current), 1)
   }
-  store.writeResource('library', state.revision, state.items, owner)
+  state.commit(state.items, owner)
   return { item: edition(item, args.digest) }
 }

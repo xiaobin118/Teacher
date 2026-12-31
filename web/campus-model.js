@@ -1,5 +1,9 @@
+// @ts-check
+/** @import { Curriculum } from './api-contracts.js' */
+
 export const topicId = /^[a-z0-9][a-z0-9._-]{0,79}$/
 
+/** @param {string} raw */
 export function safeLink(raw) {
   if (!URL.canParse(raw)) return
   const url = new URL(raw)
@@ -32,26 +36,33 @@ const guidance = new Map([
   ['每个单元仅保留前 30 个不同的链接。', 'Only the first 30 distinct links per unit were kept.'],
 ])
 
+/** @param {string} [language] */
 export function campusLabels(language) {
   const en = language === 'en'
+  /** @param {string} zh @param {string} english */
   const t = (zh, english) => en ? english : zh
+  /** @param {string} text */
   const localize = text => en ? guidance.get(text) ?? text.replace(/^已将 (\d+) 个单元合并为 300 个，保留每组首个标题和完整行范围。$/,
     '$1 units were grouped into 300, keeping the first title and full line range of each group.') : text
+  /** @param {{ line: number, endLine: number }} range */
   const lines = ({ line, endLine }) => t('原文行 ', 'Source lines ') + line + (line === endLine ? '' : '–' + endLine)
   return { t, lines, localize }
 }
 
+/** @param {Curriculum} data @param {string} [initialUnit] */
 export function initialSelection(data, initialUnit) {
   return data.units.find(unit => unit.id === (initialUnit ?? data.focus)) ??
     data.units.find(unit => unit.reason === 'review' || !unit.completed) ?? data.units[0]
 }
 
+/** @param {Curriculum} view */
 function metadata(view) {
   return JSON.stringify([view.track, view.focus, view.units.map(
     ({ id, topic, starred, links }) => [id, topic, starred, links])])
 }
 
 // Never acknowledge a concurrent metadata edit behind an open editor.
+/** @param {Curriculum} data @param {Curriculum} next @param {string} id */
 export function progressSelection(data, next, id) {
   if (next.revision <= data.revision) return
   const unit = next.units.find(u => u.id === id)
@@ -59,8 +70,9 @@ export function progressSelection(data, next, id) {
 }
 
 // Hide only a repeated Markdown heading on the first page.
+/** @param {string} text @param {string} title @param {number} offset */
 export function pageBody(text, title, offset) {
   const first = !offset && /^ {0,3}#{1,6}[ \t]+([^\n]+)\n+/.exec(text)
-  return first && first[1].replace(/\s+#+\s*$/, '').trim() === title &&
+  return first && first[1]?.replace(/\s+#+\s*$/, '').trim() === title &&
     text.slice(first[0].length).trim() ? text.slice(first[0].length) : text
 }

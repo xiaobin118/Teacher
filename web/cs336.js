@@ -113,7 +113,7 @@ function merges(source) {
 
 function render(unitId, body) {
   return body.split('\n\n').map((block, i) => {
-    if (unitId === 'u1' && block.startsWith('    ')) return merges(block.trim().replace(/\n    /g, '\n'))
+    if (unitId === 'u1' && block.startsWith('    ')) return merges(block.trim().replace(/\n {4}/g, '\n'))
     return part(i === 0 || (unitId === 'u1' && i === 2) ? 'h4' : 'p', block)
   })
 }

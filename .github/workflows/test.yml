@@ -24,14 +24,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Strict types, module boundaries and regressions
+      - name: Lint, strict types, module boundaries and test coverage
         run: npm run quality
-      - name: Check reader evidence and token budget
+      - name: Check resume I/O, retrieval evidence and token budgets
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24
-        run: npm run bench:reader
-      - name: Check cross-unit evidence and retrieval budget
-        if: matrix.os == 'ubuntu-latest' && matrix.node == 24
-        run: npm run bench:topk
+        run: npm run bench
       - name: Desktop and mobile workspace in Chrome
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         run: npm run test:ui

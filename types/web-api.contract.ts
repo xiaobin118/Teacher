@@ -1,4 +1,5 @@
 import type { campusApi } from '../web/campus-api.js'
+import type { initialSelection, progressSelection } from '../web/campus-model.js'
 import type { experimentApi } from '../web/experiment-api.js'
 
 type Assert<T extends true> = T
@@ -42,6 +43,10 @@ type Import = Parameters<Campus['apply']>[0]
 type Website = { kind: 'website', title: string, content: string }
 
 type CampusChecks = [
+  Assert<Accepts<Parameters<typeof initialSelection>, [View]>>,
+  Assert<Accepts<Parameters<typeof progressSelection>, [View, View, string]>>,
+  Assert<Equal<ReturnType<typeof progressSelection>, View['units'][number] | undefined>>,
+  Assert<Rejects<Parameters<typeof progressSelection>, [View, Omit<View, 'revision'>, string]>>,
   Assert<Accepts<Options, Handlers>>,
   Assert<Accepts<Options, Handlers & { courseId: string, sessionId: string }>>,
   Assert<Rejects<Options, Handlers & { courseId: number, sessionId: string }>>,

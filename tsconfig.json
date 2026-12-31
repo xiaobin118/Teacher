@@ -4,7 +4,8 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "lib": [
-      "ES2023"
+      "ES2023",
+      "ES2024.String"
     ],
     "types": [
       "node"
@@ -19,9 +20,13 @@
   },
   "files": [
     "src/command-registry.js",
+    "src/core/learning-memory.js",
+    "src/core/query-parts.js",
+    "src/core/source-range.js",
     "src/shared/errors.js",
     "src/shared/repository.js",
     "web/campus-api.js",
+    "web/campus-model.js",
     "web/experiment-api.js"
   ],
   "include": [

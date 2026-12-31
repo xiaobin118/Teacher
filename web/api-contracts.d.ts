@@ -47,7 +47,7 @@ type OutlineUnit = {
 }
 type Outline = { title: string, warnings: string[], units: OutlineUnit[] }
 type Unit = OutlineUnit & { completed: boolean, starred: boolean, topic: string, reason?: string }
-type Curriculum = Owner & {
+export type Curriculum = Owner & {
   title: string, digest: string, kind: Edition['kind'], url?: string, track: Track,
   focus: string | null, revision: number, warnings: string[], units: Unit[]
 }

@@ -30,7 +30,7 @@ function pageBlocks(text, pageLine) {
     let start = match.index
     // PDF and web imports often join all prose with single newlines. Group
     // complete sentences without normalizing whitespace or changing offsets.
-    if (paragraph.length > 700 && !/^(?:    |\t)/m.test(paragraph)) {
+    if (paragraph.length > 700 && !/^(?: {4}|\t)/m.test(paragraph)) {
       for (const { index } of sentences.segment(paragraph)) {
         const boundary = match.index + index
         if (boundary - start < 220) continue
@@ -63,7 +63,7 @@ export function pageContext(unit, question, quote, move, keepPage = false) {
     const next = text.slice(extra.start, extra.end)
     const example = move === 'example' && /例如|举例|例题|反例|示例|\bexample\b/i.test(next)
     const transfer = move === 'transfer' && /换个情境|迁移|应用题|\bapply\b/i.test(next)
-    if (/^(?:    |\t)/.test(text.slice(last.start)) ||
+    if (/^(?: {4}|\t)/.test(text.slice(last.start)) ||
       (next.length <= 450 && !/^#/.test(next) && (example || transfer))) last = extra
   }
   const window = text.slice(first.start, last.end).trimEnd()

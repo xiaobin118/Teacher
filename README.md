@@ -392,6 +392,6 @@ echo '{"nodes":[{"id":"csapp.address"},{"id":"os.paging","prerequisites":["csapp
 
 界面变更遵循 [交互设计与验收标准](docs/workspace-design.md)，使用已安装的 Chrome 或 Edge 执行 `npm run test:ui`。
 
-开发和回归请运行 `npm ci --ignore-scripts` 与 `npm run quality`。后者先做严格类型检查，再执行单元、集成和架构测试。只检查类型可运行 `npm run typecheck`。运行 Teacher 无需编译。开发依赖固定 `dsh-quiz-tutorial@3.5.0`，供真实包的状态、双语教学、图谱和双向重放对照测试使用。CI 配置覆盖 Windows、Ubuntu 和 Node 22、24。
+开发请用 Node 22.13+（22 系列）或 Node 24，运行 `npm ci --ignore-scripts` 与 `npm run quality`。后者依次执行 ESLint、严格类型检查、单元与集成测试，以及服务端覆盖率检查。运行 `npm run bench` 检查续学读取次数、响应大小和检索预算。详见[开发流程](process.md#本地与-ci-质量检查)。运行 Teacher 无需编译。开发依赖固定 `dsh-quiz-tutorial@3.5.0`，供真实包的状态、双语教学、图谱和双向重放对照测试使用。CI 配置覆盖 Windows、Ubuntu 和 Node 22、24。
 
 排查命令失败时，可在启动 Teacher 的终端设置 `TEACHER_LOG=error`。默认关闭。启用后，命令失败会向标准错误流追加一行 JSON。它只包含级别、事件名、已注册的命令名和公开错误码，未知命令显示为 `unknown`。详见[接口与诊断约定](docs/architecture.md#错误和诊断)。

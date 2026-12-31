@@ -4,9 +4,21 @@
 
 ## 本地与 CI 质量检查
 
-完整开发安装运行 `npm ci --ignore-scripts`。提交前运行 `npm run quality`，它依次执行 `npm run typecheck` 和 `npm test`，任一步失败都返回非零。类型检查覆盖范围见 [架构文档](docs/architecture.md#渐进类型检查)。排查仓储与日志可运行 `node --test test/repository.test.js test/errors.test.js`。
+开发使用 Node 22.13 以上的 22 系列版本或 Node 24。安装运行 `npm ci --ignore-scripts`。提交前运行 `npm run quality`，下列任一步失败都会返回非零。
 
-GitHub Actions 在 Windows、Ubuntu 上分别用 Node 22 和 24 执行同一命令。Ubuntu 的 Node 24 组合还检查阅读证据、检索预算与浏览器操作。每组最后验证省略开发依赖后 CLI 可运行。
+| 命令 | 检查范围 |
+| --- | --- |
+| `npm run lint` | 业务代码、前端、插件、命令行、脚本及测试的 JavaScript，警告上限为零 |
+| `npm run typecheck` | [严格检查模块](docs/architecture.md#渐进类型检查)和静态接口断言 |
+| `npm run coverage` | 运行完整 Node 测试，统计测试加载的 `src/**/*.js`。行、分支、函数整体下限分别为 93%、91%、93% |
+
+这三个下限根据 Node 24 的本地基线 95.92%、94.30%、95.65% 留出约 3 个百分点。未加载文件和浏览器代码不计入这组覆盖率。快速回归可单独运行 `npm test`。排查仓储与日志可运行 `node --test test/repository.test.js test/errors.test.js test/study-repository.test.js test/library-repository.test.js`。
+
+GitHub Actions 在 Windows、Ubuntu 上分别用 Node 22 和 24 执行质量检查。Ubuntu 的 Node 24 组合还运行 `npm run bench` 与 `npm run test:ui`。每组最后验证省略开发依赖后 CLI 可运行。
+
+### 性能回归
+
+`npm run bench` 依次检查续学、上下文、阅读证据和跨单元检索。续学基准在临时目录创建同一门课，分别关联 1 和 24 份资料。列目录只读取一次目录记录。固定样本的简短回顾不能加载正文，资源读取调用次数不得随资料数量增加，且不超过 16 次，返回 JSON 不超过 256 字节。这里统计的是存储接口调用和响应大小，不能用来推断磁盘耗时或所有课程的响应上限。
 
 ## 模块边界
 

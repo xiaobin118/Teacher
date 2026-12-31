@@ -1,6 +1,6 @@
 import { shortMemory } from './core/learning-memory.js'
 import { z } from 'zod'
-import { courseId, sessionId, fail, scope } from './shared/contracts.js'
+import { courseId, fail, scope } from './shared/contracts.js'
 import { resumeContext } from './learning-resume.js'
 import { workflowFor } from './core/orchestrator.js'
 import { readEvidence, selectPendingQuiz } from './quiz-service.js'

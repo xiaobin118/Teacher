@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { courseId, sessionId, fail, hash, scope, sourceTitle, sourceText } from './shared/contracts.js'
+import { openRepository } from './shared/repository.js'
 import { readSource, saveSource, publicUrl, outlineSchema } from './source-service.js'
 import { compileTextbook } from './core/textbook.js'
 import { extractSite, safeSiteUrl } from './site.js'
@@ -58,30 +59,41 @@ function build(args) {
 const classify = link => ({ ...link, kind: classifyMaterial(link.label, link.url) })
 const numbered = units => units.map((unit, i) => ({ ...unit, id: 'u' + (i + 1), links: unit.links.map(classify) }))
 
+// Context and cross-course mappings only need progress. When the immutable
+// outline is already available, validate every referenced unit against it.
+function openStudy(store, { owner, key }, unitCount) {
+  const resource = 'study-' + key
+  const schema = z.object({ revision: z.int().positive(), value: state }).refine(({ value }) => {
+    if (value.courseId !== owner.courseId || value.sessionId !== owner.sessionId) return false
+    if (unitCount === undefined) return true
+    const ids = [value.focus, ...Object.keys(value.changes), ...value.supplements.map(link => link.unitId)]
+    return ids.every(id => !id || Number(id.slice(1)) <= unitCount)
+  })
+  const initial = { ...owner, track: 'official', changes: {}, supplements: [] }
+  const { revision, value, save } = openRepository(store, resource, schema, initial)
+  return { resource, revision, progress: value, save: next => save(next, owner) }
+}
+
 // Do not open the source file when refreshing teacher_context. Only a learner
 // click can select a unit. No chapter name, URL, or quoted text enters here.
 export function studyContext(store, { courseId, sessionId }) {
   const key = hash(JSON.stringify([courseId, sessionId]))
-  const resource = 'study-' + key
-  const saved = store.readResource(resource)
-  if (!saved) return { resource, revision: 0 }
-  const parsed = state.safeParse(saved.value)
-  if (!parsed.success || parsed.data.courseId !== courseId || parsed.data.sessionId !== sessionId) fail('corrupt')
-  const { focus, track, changes } = parsed.data
+  const { resource, revision, progress } = openStudy(store, { owner: { courseId, sessionId }, key })
+  if (!revision) return { resource, revision }
+  const { focus, track, changes } = progress
   const study = focus ? { unitId: focus, track, topic: changes[focus]?.topic ?? 'unit.' + key.slice(0, 20) + '.' + focus } : undefined
-  return { resource, revision: saved.revision, study }
+  return { resource, revision, study }
+}
+
+function openCurriculum(store, context) {
+  const source = readSource(store, context)
+  const outline = source.outline ?? textbook(source.content, source.title)
+  const { resource, revision, progress, save } = openStudy(store, context, outline.units.length)
+  return { data: { resource, source, outline, revision, progress }, save }
 }
 
 export function loadCurriculum(store, context) {
-  const { owner, key } = context
-  const source = readSource(store, context)
-  const outline = source.outline ?? textbook(source.content, source.title)
-  const resource = 'study-' + key
-  const saved = store.readResource(resource)
-  const parsed = state.safeParse(saved ? saved.value : { ...owner, track: 'official', changes: {} })
-  if (!parsed.success || parsed.data.courseId !== owner.courseId || parsed.data.sessionId !== owner.sessionId ||
-    [parsed.data.focus, ...Object.keys(parsed.data.changes)].some(id => id && Number(id.slice(1)) > outline.units.length)) fail('corrupt')
-  return { resource, source, outline, revision: saved?.revision ?? 0, progress: parsed.data }
+  return openCurriculum(store, context).data
 }
 
 // Only inspect small mapping files in other live sessions. Never combine
@@ -93,12 +105,8 @@ function crossCourse(store, owner, unit) {
   const matches = []
   for (const { courseId } of store.list()) {
     if (courseId === owner.courseId) continue
-    const { key, owner: other } = scope(store, { courseId })
-    const saved = store.readResource('study-' + key)
-    if (!saved) continue
-    const parsed = state.safeParse(saved.value)
-    if (!parsed.success || parsed.data.courseId !== courseId || other.sessionId !== parsed.data.sessionId) fail('corrupt')
-    for (const [unitId, { topic }] of Object.entries(parsed.data.changes)) {
+    const { progress } = openStudy(store, scope(store, { courseId }))
+    for (const [unitId, { topic }] of Object.entries(progress.changes)) {
       if (topics.has(topic)) matches.push({ courseId, unitId, topic })
     }
   }
@@ -113,7 +121,6 @@ function present(data, key, snapshot) {
   }))
   for (const { unitId, ...link } of progress.supplements) {
     const target = units[Number(unitId.slice(1)) - 1]
-    if (!target) fail('corrupt')
     target.links.push({ ...classify(link), personal: true })
   }
   const order = progress.track === 'personal' ? personalOrder(units, snapshot().nodes, snapshot().counts) : units
@@ -167,7 +174,7 @@ export function runCurriculum(store, command, input, now = Date.now) {
     if (token !== args.token) fail('conflict')
     saveSource(store, context, title, content, outline)
   }
-  const data = loadCurriculum(store, context)
+  const { data, save } = openCurriculum(store, context)
   let cached
   function snapshot() {
     if (cached) return cached
@@ -219,7 +226,7 @@ export function runCurriculum(store, command, input, now = Date.now) {
       if (index < 0) fail('not_found')
       list.splice(index, 1)
     }
-    data.revision = store.writeResource(data.resource, data.revision, data.progress, owner).revision
+    data.revision = save(data.progress)
     return present(data, key, snapshot)
   }
   const changes = Object.fromEntries(Object.keys(flags).filter(k => args[k] !== undefined).map(k => [k, args[k]]))
@@ -235,6 +242,6 @@ export function runCurriculum(store, command, input, now = Date.now) {
     if (!unit || !Object.keys(changes).length) fail('invalid')
     data.progress.changes[unit.id] = { ...data.progress.changes[unit.id], ...changes }
   }
-  data.revision = store.writeResource(data.resource, data.revision, data.progress, owner).revision
+  data.revision = save(data.progress)
   return present(data, key, snapshot)
 }
