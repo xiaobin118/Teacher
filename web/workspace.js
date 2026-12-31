@@ -211,10 +211,10 @@ export function mountWorkspace({ layout, outline, call, courseId, sessionId, uni
     prompt.rows = 5
     prompt.readOnly = true
     const offset = Number(layout.querySelector('#campus-text')?.dataset.offset ?? 0)
-    prompt.value = '请用 teacher_context 查看课程 courseId=' + courseId + '，核对 sessionId=' + sessionId + '。若不匹配，请停止。' +
+    prompt.value = '请先用 teacher_learning_plan 读取课程计划，再用 teacher_context 查看课程 courseId=' + courseId + '，核对 sessionId=' + sessionId + '。若不匹配，请停止。' +
       (file ? '我在读附加资料，稍后会提供相关选段。' : unit
         ? '请调用 teacher_curriculum_unit 读取本单元，unitId=' + unit.id + '，offset=' + offset + '。' : '') +
-      '请在本会话中继续教学，每次只问一个问题，等我回答。'
+      '请按我的教学偏好继续，默认分章深入讲解，配图和完整例子。保留待答题，等我作答。'
     for (const row of state.threads) modal.append(threadLink(row))
     open()
     prompt.select()

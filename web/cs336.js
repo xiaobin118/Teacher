@@ -118,9 +118,10 @@ function render(unitId, body) {
   })
 }
 
+const title = 'CS336 · 从零构建语言模型'
 export const cs336 = {
-  render,
-  title: 'CS336 · 从零构建语言模型',
+  render, title,
+  guideTitle: title + ' · Teacher 导读（2026 春）',
   source: { label: 'Stanford 官方课表', url: 'https://cs336.stanford.edu/' },
   lessons,
   content: lessons.map(([title, ...body]) => '# ' + title + '\n' + body.join('\n\n')).join('\n\n'),

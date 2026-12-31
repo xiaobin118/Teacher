@@ -49,9 +49,13 @@ try {
   const questions = ['快表未命中时，下一步查什么？', '换一次进程，缓存的映射还能直接用吗？']
   await run('learning_checkpoint', { ...owner, revision, quizId, questions,
     sources: [{ ...ref, startLine: 2, endLine: 3 }],
-    lesson: '先想一个具体地址。处理器按页号找到映射，再保留页内偏移。现在试着解释快表为什么能让这一步更快。' })
+    lesson: '# 地址转换\n\n## 地址拆分\n\n每页大小为 $2^{12}$ 字节。\n\n    [页号][页内偏移]\n\n## 访问流程\n\n处理器按页号找到映射，再保留页内偏移。现在试着解释快表为什么能让这一步更快。' })
   await page.reload()
   await page.waitForSelector('#learning-home .flow-sources button:enabled')
+  const lesson = page.locator('#learning-home [data-launch-lesson].doc-reader')
+  assert.equal(await lesson.locator('h2').count(), 2)
+  assert.equal(await lesson.locator('[role=math]').getAttribute('aria-label'), '2^{12}')
+  assert.equal(await lesson.locator('pre').textContent(), '[页号][页内偏移]')
   assert.deepEqual(await page.locator('#learning-home .flow-questions li').allTextContents(), questions)
   assert.match(await page.innerText('#learning-home .flow-sources'), /第 2–3 行/)
   if (process.env.TEACHER_GUIDE) {

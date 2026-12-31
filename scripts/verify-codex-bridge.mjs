@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -67,7 +67,17 @@ try {
   if (plugin) {
     stage = 'finding the Teacher skill'
     send('skills/list', { cwds: [root], forceReload: true }, 101)
-    assert.ok((await receive(101)).data[0].skills.some(s => s.name === 'teacher:home' && s.enabled))
+    const { skills } = (await receive(101)).data[0]
+    assert.ok(skills.some(s => s.name === 'teacher:home' && s.enabled))
+    const learn = skills.find(s => s.name === 'teacher:学习-learn-and-practice' && s.enabled)
+    assert.ok(learn)
+    stage = 'checking packaged lesson references'
+    for (const name of ['bpe.md', 'attention.md', 'review.md', 'routes.md', 'exam.md']) {
+      const reference = 'references/' + name
+      assert.ok(readFileSync(learn.path, 'utf8').includes(reference))
+      const original = new URL('../plugins/teacher/skills/学习-learn-and-practice/' + reference, import.meta.url)
+      assert.equal(readFileSync(join(dirname(learn.path), reference), 'utf8'), readFileSync(original, 'utf8'))
+    }
   }
   stage = 'opening an ephemeral thread'
   send('thread/start', { ephemeral: true, cwd: root, sandbox: 'read-only', approvalPolicy: 'never' }, 2)

@@ -4,7 +4,7 @@ import { cs336Goal } from './core/course-match.js'
 import { cs336Materials, readMaterial } from './cs336-materials.js'
 import { fail, hash } from './shared/contracts.js'
 
-const guideTitle = cs336.title + ' · Teacher 导读（2026 春）'
+const { guideTitle } = cs336
 const sourceLine = item => '来源 ' + item.url + '\n\n'
 
 async function curriculum(run, owner) {

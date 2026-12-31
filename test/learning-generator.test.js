@@ -49,6 +49,8 @@ test('default lesson previews the UI, saves three ungraded questions and reuses 
   })
   const first = await generate(fields)
   assert.equal(first.status, 'completed')
+  const data = JSON.parse(prompts[0].split('LEARNER DATA: ').at(-1))
+  assert.deepEqual(data.style, (await run('learning_plan', { goal: fields.goal })).style)
   assert.match(prompts[0], /exactly 3 fresh/)
   assert.match(prompts[0], /exactly 2 progressive hints/)
   assert.doesNotMatch(JSON.stringify(first), /PRIVATE|cached mapping|function render/)

@@ -37,6 +37,27 @@ test('personal style uses a separate revision, persists and rejects stale or mal
   await assert.rejects(run('learning_style_save', { revision: 2, style }), { code: 'corrupt' })
 })
 
+test('new and existing lesson plans use the detailed default without rewriting personal preferences or compact recall', async t => {
+  const { run, restart } = setup(t)
+  const goal = 'CS336'
+  const courseId = 'course'
+  const { style } = await run('learning_plan', { goal })
+  assert.match(style.instructions, /多章节/)
+  assert.match(style.instructions, /图解/)
+  await run('start', { courseId, goal })
+  assert.deepEqual((await restart()('learning_plan', { courseId })).style, style)
+  assert.deepEqual(await run('learning_style', {}), { revision: 0, style: defaults })
+  const compact = await run('learning_plan', { courseId, compact: true })
+  assert.ok(!('style' in compact))
+  await run('learning_style_save', { revision: 0, style: { ...defaults, instructions: '只给提示' } })
+  assert.equal((await restart()('learning_plan', { courseId })).style.instructions, '只给提示')
+  const socratic = { ...defaults, method: 'socratic' }
+  await run('learning_style_save', { revision: 1, style: socratic })
+  assert.deepEqual((await run('learning_plan', { courseId })).style, socratic)
+  await run('learning_style_save', { revision: 2, style: { ...defaults, instructions: '  ' } })
+  assert.deepEqual((await restart()('learning_plan', { courseId })).style, style)
+})
+
 test('course selection is exact, tie-safe and never starts or advances a lesson', async t => {
   const { run, tick } = setup(t)
   const start = (courseId, goal) => run('start', { courseId, goal })

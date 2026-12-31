@@ -1,5 +1,5 @@
 import { showDiagnosis, showWorksheet } from './worksheet.js'
-import { launchLabel, mountLaunch } from './learning-launch.js'
+import { launchLabel, mountLaunch, renderLesson } from './learning-launch.js'
 
 export { mountLaunch }
 export { mountStyle } from './learning-style.js'
@@ -112,7 +112,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
     if (lesson) {
       const text = panel.querySelector('[data-launch-lesson]')
       text.hidden = false
-      text.textContent = lesson
+      renderLesson(text, lesson)
     }
     if (!score && workflow.worksheet) {
       panel.querySelector('.flow-title strong').textContent = '下一步 · 独立推演，再对照讲评'

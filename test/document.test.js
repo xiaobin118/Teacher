@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { renderLesson } from '../web/learning-launch.js'
 import { renderDocument } from '../web/document.js'
 import { compileTextbook } from '../src/core/textbook.js'
 
@@ -87,4 +88,26 @@ test('invalid matrices and math remain readable, without hiding following text',
     assert.ok(body.textContent.includes('$\\badcommand{x}$'))
     assert.ok(body.all('span').some(n => n.dataset.tex === 'x^2'))
   }
+})
+
+test('lesson previews render chapters and math without activating links or embedded practice', t => {
+  const body = reader(t)
+  const reference = name => readFileSync(new URL('../plugins/teacher/skills/学习-learn-and-practice/references/' + name + '.md', import.meta.url), 'utf8')
+  renderLesson(body, reference('bpe'))
+  assert.equal(body.all('h2').length, 7)
+  assert.ok(body.all('pre').some(node => node.textContent.includes('[lo][w]')))
+  for (const name of ['attention', 'review']) {
+    renderLesson(body, reference(name))
+    assert.ok(body.all('table').length && body.all('pre').length)
+    assert.ok(body.all('span').some(n => n.dataset.tex))
+    assert.equal(body.all('a').length, 0)
+  }
+  renderLesson(body, ['# Intro', '', '[read](https://example.org)', '<img src=x>', '',
+    '```checkpoint', '{"question":"2?","choices":["x","y"],"answer":0,"explanation":"n"}', '```'].join('\n'))
+  assert.equal(body.all('pre').length, 1)
+  for (const tag of ['img', 'button', 'a', 'iframe']) assert.equal(body.all(tag).length, 0)
+  const literal = 'a * b + *c* <img src=x>'
+  renderLesson(body, literal)
+  assert.equal(body.textContent, literal)
+  assert.equal(body.children.length, 1)
 })

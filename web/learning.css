@@ -70,6 +70,18 @@
   margin-top:8px; font-size:14px; line-height:1.75; white-space:pre-wrap;
   max-height:17em; overflow:auto
 }
+[data-launch-lesson].doc-reader {
+  white-space:normal; overflow-wrap:anywhere; container-type:inline-size;
+  max-height:min(64vh,48em); overflow:auto; scrollbar-gutter:stable; padding-inline:12px
+}
+[data-launch-lesson].doc-reader :is(h1,h2,h3) { line-height:1.45; margin:1.15em 0 .55em; font-size:1.1em }
+[data-launch-lesson].doc-reader h1 { font-size:1.3em }
+[data-launch-lesson].doc-reader > :first-child { margin-top:0 }
+[data-launch-lesson].doc-reader p { margin:.6em 0; white-space:pre-wrap }
+[data-launch-lesson].doc-reader pre {
+  overflow:auto; white-space:pre; padding:.75em; background:white;
+  font:13px/1.65 ui-monospace,Consolas,monospace; border-left:2px solid #aaa
+}
 .learning-flow [data-launch-actions]:not(:empty) { margin-top:10px; gap:8px }
 .learning-flow button { padding:6px 12px; font-size:13px; border-radius:6px }
 .learning-flow :is(.flow-questions,.flow-sources) {

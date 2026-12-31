@@ -109,7 +109,7 @@ export function renderDocument(container, text, { kind } = {}) {
         parent.append(mathBudget-- > 0 ? formula(token) : raw)
       } else if (type === 'code') {
         const diagram = token.lang === 'matrix' && diagramBudget-- > 0 && matrices(text)
-        const practice = token.lang === 'checkpoint' && questionBudget-- > 0 && checkpoint(text)
+        const practice = kind !== 'lesson' && token.lang === 'checkpoint' && questionBudget-- > 0 && checkpoint(text)
         parent.append(diagram || practice || el('pre', text))
       } else if (type === 'codespan') {
         parent.append(el('code', text))
@@ -141,7 +141,7 @@ export function renderDocument(container, text, { kind } = {}) {
       } else if (type === 'text' && token.tokens) {
         render(parent, token.tokens)
       } else {
-        const node = type === 'link' ? link(token.href) : tags.has(type) ? el(tags.get(type)) : null
+        const node = type === 'link' && kind !== 'lesson' ? link(token.href) : tags.has(type) ? el(tags.get(type)) : null
         if (node && token.tokens) render(node, token.tokens)
         // Keep HTML and images literal. Never request remote assets.
         parent.append(node ?? (type === 'escape' ? text : raw))

@@ -96,20 +96,39 @@ test('offline and restricted material modes, unrelated names and cancellation ca
   await assert.rejects(readMaterial(cs336Materials[0], AbortSignal.abort()), { name: 'AbortError' })
 })
 
-test('workbench installation shows progress, opens a cited lesson and skips generation', async t => {
-  const run = setup(t)
-  const jobs = createLearningJobs(run, assert.fail, read)
-  t.after(() => jobs.close())
-  const ticket = jobs.handle('learning_generate', { mode: 'lesson', goal: '学习 CS336' })
-  for (let i = 0; i < 300; i++) {
-    const state = jobs.handle('learning_status', ticket)
-    if (state.status === 'running') { await wait(10); continue }
-    assert.equal(state.status, 'completed', state.message)
-    assert.equal(state.installation.installed, 22)
-    const plan = await run('learning_plan', { courseId })
-    assert.equal(plan.route.activeUnitId, 'u1')
-    assert.equal(plan.resume.sources.length, 2)
-    return
-  }
-  assert.fail('install timeout')
-})
+for (const method of ['guided', 'socratic']) {
+  test('workbench installation respects ' + method + ' teaching and skips generation', async t => {
+    const run = setup(t)
+    if (method === 'socratic') {
+      const { revision, style } = await run('learning_style', {})
+      await run('learning_style_save', { revision, style: { ...style, method } })
+    }
+    const jobs = createLearningJobs(run, assert.fail, read)
+    t.after(() => jobs.close())
+    const ticket = jobs.handle('learning_generate', { mode: 'lesson', goal: '学习 CS336' })
+    for (let i = 0; i < 300; i++) {
+      const state = jobs.handle('learning_status', ticket)
+      if (state.status === 'running') { await wait(10); continue }
+      assert.equal(state.status, 'completed', state.message)
+      assert.equal(state.installation.installed, 22)
+      const plan = await run('learning_plan', { courseId })
+      assert.equal(plan.route.activeUnitId, 'u1')
+      const { lesson } = plan.workflow
+      assert.ok(lesson.length <= 2500)
+      if (method === 'guided') {
+        assert.match(lesson, /\[lo\]\[w\]/)
+        assert.match(lesson, /11 → 8 → 5/)
+      } else {
+        assert.doesNotMatch(lesson, /→|##/)
+        assert.match(lesson, /？$/)
+      }
+      assert.match(lesson, /lowly/)
+      const resumed = await run('learning_plan', { courseId, compact: true })
+      assert.equal(resumed.workflow.lesson, lesson)
+      assert.equal((await run('learning_plan', { courseId, compact: true, includeLesson: false })).workflow.lesson, undefined)
+      assert.equal(plan.resume.sources.length, 2)
+      return
+    }
+    assert.fail('install timeout')
+  })
+}

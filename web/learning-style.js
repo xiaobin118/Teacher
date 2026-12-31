@@ -9,7 +9,7 @@ export function mountStyle(root, { request }) {
   const panel = document.createElement('details')
   panel.className = 'learning-style'
   panel.innerHTML = `
-    <summary>教学风格 <small>讲解方式、练习和个人 Skill</small></summary>
+    <summary>教学风格 <small>默认长篇分章图解，可调整讲法和练习</small></summary>
     <fieldset disabled>
       <div class="style-controls">
         <label>讲解方式<select id="style-method">
@@ -31,7 +31,7 @@ export function mountStyle(root, { request }) {
         <input hidden type="file" id="style-file" accept=".md,.markdown,text/markdown">
       </div>
       <textarea id="style-instructions" maxlength="6000" rows="5" spellcheck="false"
-        placeholder="直接写下希望老师怎样讲，或粘贴 SKILL.md 中的教学要求。"></textarea>
+        placeholder="默认分章讲透原理、推导、例子与易错点，配图解。可写下其他偏好或导入 SKILL.md。"></textarea>
       <div class="style-row">
         <small>仅按文字读取，不安装或运行脚本。请删除密钥和私人信息。</small>
         <small id="style-count"></small>

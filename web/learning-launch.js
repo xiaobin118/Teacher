@@ -1,9 +1,20 @@
+import { renderDocument } from './document.js'
 import { cs336Goal } from '../src/core/course-match.js'
 
 const modes = {
   lesson: ['开始学习', '打开课程', '讲解并引导我逐步学习'],
   quiz: ['生成测验', '开始练习', '生成一份测验'],
   interactive: ['生成互动课', '打开互动课', '制作一节互动课'],
+}
+
+// Only opt in for structured lessons. Preserve literal code, questions and older plain text.
+export function renderLesson(node, lesson) {
+  if (/^#{1,3} /u.test(lesson)) {
+    renderDocument(node, lesson, { kind: 'lesson' })
+  } else {
+    node.className = ''
+    node.textContent = lesson
+  }
 }
 
 export function launchLabel(mode) { return modes[mode][1] }
@@ -66,7 +77,7 @@ export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady,
       <button data-launch-retry type="button" class="plain" hidden>重新查询</button>
       <span data-launch-actions></span>
     </div>
-    <p data-launch-lesson hidden></p>
+    <div data-launch-lesson hidden></div>
     <div data-launch-fallback hidden>
       <small>也可以把这句话复制到 Codex 中继续。</small>
       <p></p>
@@ -140,7 +151,7 @@ export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady,
         }
         status.textContent = result.message || '已准备好。'
         lesson.hidden = !result.lesson
-        lesson.textContent = result.lesson ?? ''
+        renderLesson(lesson, result.lesson ?? '')
         if (!onReady) return
         const available = { lesson: result.courseId, quiz: result.quizId, interactive: result.fileId }
         for (const target of mode === 'lesson' ? Object.keys(available) : [mode]) {

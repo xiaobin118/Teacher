@@ -13,6 +13,8 @@ import { checkpoint, readCheckpoint, loadCheckpoint, saveCheckpoint } from './le
 
 const defaults = Object.freeze({ instructions: '', method: 'guided', pace: 'normal',
   interactive: 'auto', questions: 3, hints: 2, auto: true })
+// Apply only when teaching. Keep editable preferences and the compact recall payload unchanged.
+const lessonDefault = '新授课默认在同一回复中给出长篇、多章节、高信息密度的图文讲解。分章讲透动机、原理、推导、应用与边界。用同一案例贯穿，配有标注的图解和可复算的中间步骤，再用反例纠正常见误区。讲评时逐题区分结论和理由，深入分析关键错因。遵从本次请求和个人设置。'
 const style = z.strictObject({
   instructions: z.string().max(6000).refine(value => value.isWellFormed() && !value.includes('\0')),
   method: z.enum(['guided', 'example', 'socratic']), pace: z.enum(['slow', 'normal', 'fast']),
@@ -94,7 +96,8 @@ export async function runLearning(store, command, args, run, now) {
     const saved = store.writeResource(styleKey, current.revision, args.style)
     return { revision: saved.revision, style: saved.value }
   }
-  const { style } = current
+  const style = !args.compact && current.style.method !== 'socratic' && !current.style.instructions.trim()
+    ? { ...current.style, instructions: lessonDefault } : current.style
   const matches = resolveCourse(await run('dashboard', {}), args, store)
   if (matches.length !== 1) {
     const fresh = !matches.length && args.goal

@@ -98,12 +98,12 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const progress = row(count, meter)
     if (data.url) progress.append(links([{ label: t('课程原网页', 'Source page'), url: data.url }]))
     const banner = el('div', '', 'campus-cover')
-    const example = data.title === cs336.title && data.units.length === cs336.lessons.length &&
+    const example = [cs336.title, cs336.guideTitle].includes(data.title) && data.units.length === cs336.lessons.length &&
       data.units.every(u => cs336.lessons[Number(u.id.slice(1)) - 1]?.[0] === u.title)
     const eyebrow = el('span', example ? 'Stanford CS336 · 2026 春' : t('课程路线', 'Course roadmap'), 'campus-eyebrow')
     eyebrow.prepend(icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'))
     const intro = el('div', '', 'campus-intro')
-    intro.append(eyebrow, el('h2', example ? data.title.split(' · ').at(-1) : data.title))
+    intro.append(eyebrow, el('h2', example ? data.title.slice('CS336 · '.length) : data.title))
     if (example) intro.append(links([cs336.source]))
     banner.append(intro)
     head.append(banner, warnings(data.warnings, false))

@@ -1,8 +1,9 @@
 import { chromium } from 'playwright-core'
+import { installCourse } from '../src/course-install.js'
 import { startWorkspace } from '../src/web.js'
 import { createTeacher } from '../src/service.js'
 import { createDesktopStore } from '../src/adapters/desktop.js'
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -583,6 +584,24 @@ try {
   assert.ok(stopped.has('关闭测试'))
   assert.deepEqual(bridgeCalls, [])
   assert.deepEqual(await progress(), baseline)
+
+  // The installed course has a different title from the preview. Check the real
+  // import path and the two reversible merges without a network or model call.
+  server.close()
+  const fresh = join(root, 'installed')
+  mkdirSync(fresh)
+  const isolated = createTeacher(createDesktopStore(fresh))
+  const installed = await installCourse(isolated, { courseId: 'stanford-cs336', goal: 'CS336', materials: 'offline' })
+  server = await startWorkspace(isolated, { env: {} })
+  await page.goto(server.url)
+  await openCourse(installed.courseId)
+  await page.waitForSelector('#bpe-next')
+  await page.click('#bpe-next')
+  await page.click('#bpe-next')
+  assert.match(await page.textContent('.bpe figcaption'), /5 个 token/)
+  await page.click('#bpe-prev')
+  assert.match(await page.textContent('.bpe figcaption'), /8 个 token/)
+  assert.equal((await isolated('curriculum_open', { courseId: installed.courseId })).units.some(u => u.completed), false)
   assert.deepEqual(errors, [])
   console.log('Passed curriculum imports, paging, host progress, reflection consent, CS336, reading controls, drawers and isolated side questions')
 } finally {
