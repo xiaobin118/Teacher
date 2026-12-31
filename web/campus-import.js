@@ -1,17 +1,16 @@
 import { quickImport } from './quick-import.js'
-import { cs336 } from './cs336.js'
 import { issue } from './campus-api.js'
 import { safeLink } from './campus-model.js'
 import { el, field, row, label, button } from './campus-ui.js'
 
 const limit = 3_000_000
 
-export async function showImporter({ api, call, demo, showExample, labels, notices, box, panel, alert,
+export async function showImporter({ api, call, sample, showExample, labels, notices, box, panel, alert,
   run, report, errors, mounted, load, workspace }) {
   const { t, lines, localize } = labels
   const { warnings, links } = notices
   async function previewExample(editor) {
-    const input = { kind: 'textbook', title: cs336.title, content: cs336.content }
+    const input = { kind: 'textbook', title: sample.title, content: sample.content }
     const data = await api.preview(input)
     if (mounted()) review(data, input, editor)
   }
@@ -84,13 +83,16 @@ export async function showImporter({ api, call, demo, showExample, labels, notic
         }
       })
     }, 'cta')
-    const example = button('cs336', t('预览 CS336 示例', 'Preview CS336'), () => {
-      run(t('正在整理示例…', 'Preparing example…'), () => previewExample(editor))
-    })
-    const sample = row(el('strong', 'Stanford CS336'), example)
-    sample.classList.add('campus-sample')
-    sample.append(el('small', t('按 2026 年春季课表编排的 19 节中文导读，由 Teacher 编写。确认导入后才会保存。', '19 Chinese study notes by Teacher following the Spring 2026 schedule. Saved only after confirmation.')))
-    editor.append(el('h2', t('导入资料', 'Import materials')), ...(demo ? [sample] : []))
+    editor.append(el('h2', t('导入资料', 'Import materials')))
+    if (sample) {
+      const example = button('cs336', t('预览 CS336 示例', 'Preview CS336'), () => {
+        run(t('正在整理示例…', 'Preparing example…'), () => previewExample(editor))
+      })
+      const previewRow = row(el('strong', 'Stanford CS336'), example)
+      previewRow.classList.add('campus-sample')
+      previewRow.append(el('small', t('按 2026 年春季课表编排的 19 节中文导读，由 Teacher 编写。确认导入后才会保存。', '19 Chinese study notes by Teacher following the Spring 2026 schedule. Saved only after confirmation.')))
+      editor.append(previewRow)
+    }
     const manual = el('details', '', 'qi-manual')
     manual.append(el('summary', t('粘贴正文或手动编辑', 'Paste or edit source')), help,
       row(label(t('资料类型', 'Source type'), kind), label(t('本地文件（可选）', 'Local file (optional)'), file)),
@@ -110,7 +112,7 @@ export async function showImporter({ api, call, demo, showExample, labels, notic
         el('p', localize(unit.objective)), links(unit.links))
       list.append(li)
     }
-    const example = input.content === cs336.content
+    const example = sample && input.content === sample.content
     const back = button('preview-back', example ? t('← 返回导入', '← Back') : t('← 修改资料', '← Edit source'), () => {
       alert.replaceChildren()
       panel.replaceChildren(editor)
@@ -134,12 +136,12 @@ export async function showImporter({ api, call, demo, showExample, labels, notic
     apply.disabled = true
     reviewed.onchange = () => { apply.disabled = !reviewed.checked }
     card.append(row(el('h2', data.title), back), el('p', [input.url, t('共 ' + data.units.length + ' 个单元', data.units.length + ' units')].filter(Boolean).join(' · ')),
-      ...(example ? [el('p', cs336.content.split('\n').slice(1, 5).join('\n')), links([cs336.source])] : []),
+      ...(example ? [el('p', sample.content.split('\n').slice(1, 5).join('\n')), links([sample.source])] : []),
       warnings(data.warnings, true), list, row(check, apply))
     panel.replaceChildren(card)
     card.scrollIntoView({ block: 'nearest' })
   }
 
   const editor = importer()
-  if (showExample) await previewExample(editor)
+  if (sample && showExample) await previewExample(editor)
 }

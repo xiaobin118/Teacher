@@ -77,6 +77,26 @@ try {
   await page.click('#first-import')
   await page.waitForSelector('#qi-drop')
   await capture('quick-import')
+  const remoteReads = []
+  await page.route('**/api/site_fetch', route => {
+    const { url } = route.request().postDataJSON()
+    remoteReads.push(url)
+    return route.fulfill({ json: url.includes('github.com')
+      ? { repo: 'example/lesson', content: '# Repository notes\nRead me' }
+      : { content: '<h1>Course</h1><h2>Web notes</h2><p>Study material</p>' } })
+  })
+  for (const [url, title] of [['https://example.org/course', 'Web notes'], ['https://github.com/example/lesson', 'Repository notes']]) {
+    const before = remoteReads.length
+    await page.fill('#qi-address', url)
+    assert.equal(remoteReads.length, before)
+    await page.click('#qi-read')
+    await page.waitForSelector('.campus-preview li:has-text("' + title + '")')
+    assert.equal(remoteReads.length, before + 1)
+    assert.equal(remoteReads.at(-1), url)
+    assert.deepEqual(await run('list', {}), [])
+    await page.click('#campus-preview-back')
+    await page.fill('#campus-content', '')
+  }
   await page.setInputFiles('#campus-file', ['A.md','B.md'].map(name => ({
     name, mimeType: 'text/markdown', buffer: Buffer.from('这一节讨论' + name),
   })))

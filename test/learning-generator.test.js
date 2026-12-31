@@ -76,6 +76,29 @@ test('default lesson previews the UI, saves three ungraded questions and reuses 
   assert.deepEqual((await run('review_queue', {})).items, [])
 })
 
+test('a named course uses the normal workbench lesson and resumes it without fetching materials', async t => {
+  const requests = t.mock.method(globalThis, 'fetch', async () => { throw Error('unexpected download') })
+  const prompts = []
+  const { run, generate } = setup(t, async prompt => {
+    prompts.push(prompt)
+    return { ...sample(), source: '' }
+  })
+  for (const goal of ['学习 CS336', '学习光学']) {
+    const first = await generate({ goal, mode: 'lesson' })
+    assert.equal(first.status, 'completed', first.message)
+    assert.equal(first.lesson, lesson)
+    assert.ok(first.quizId && !('installation' in first))
+    const plan = await run('learning_plan', { goal })
+    assert.deepEqual(plan.resume.sources, [])
+    assert.equal(plan.workflow.lesson, lesson)
+    assert.equal(plan.courseId, first.courseId)
+    assert.deepEqual(await generate({ goal, mode: 'lesson' }), first)
+  }
+  assert.equal(prompts.length, 2)
+  for (const prompt of prompts) assert.match(prompt, /multiple ## sections/)
+  assert.equal(requests.mock.callCount(), 0)
+})
+
 test('a custom request in the selected course does not create, rename or advance a course', async t => {
   let prompt
   const { run, store, generate } = setup(t, async value => {

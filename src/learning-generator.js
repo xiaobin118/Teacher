@@ -1,5 +1,3 @@
-import { installCourse } from './course-install.js'
-import { cs336Goal } from './core/course-match.js'
 import { examGoal, examOutline } from './core/diagnostic.js'
 import { sourceRange } from './core/source-range.js'
 import { readFile } from 'node:fs/promises'
@@ -94,32 +92,13 @@ async function lessonMaterial(run, unit, route) {
   return { title, objective, check, required, excerpts }
 }
 
-async function build(run, args, generate, job, readMaterial) {
+async function build(run, args, generate, job) {
   const { mode, routeUnit, ...target } = args
   const lookup = target.courseId ? { courseId: target.courseId } : target
   const plan = await run('learning_plan', lookup)
   const flow = plan.workflow
   if (flow.stage === 'clarify' || !plan.goal) throw Error('clarify')
   if (flow.stage === 'resume') throw Error('paused')
-  if (!target.courseId && mode === 'lesson' && cs336Goal(target.goal)) {
-    const { courseId, installation, sessionId, revision } = await installCourse(run,
-      { courseId: plan.courseId ?? 'stanford-cs336', goal: plan.goal },
-      { signal: job.controller.signal, read: readMaterial, progress(state) { job.result.installation = state } })
-    job.controller.signal.throwIfAborted()
-    const current = await run('learning_plan', { courseId })
-    let lesson = current.workflow.lesson
-    if (!plan.courseId && !current.guide.checkpointRevision && current.route?.units.length) {
-      // Share the skill's original worked lesson without invoking a model at installation.
-      const example = new URL('../plugins/teacher/skills/学习-learn-and-practice/references/bpe.md', import.meta.url)
-      lesson = current.style.method === 'socratic'
-        ? '第 1 讲 · 分词与字节对编码。假设词表只有 low 和 lower，如何让模型读到没见过的 lowly，并且还能还原原文？'
-        : (await readFile(example, 'utf8')).replaceAll('\r\n', '\n').trim()
-      job.controller.signal.throwIfAborted()
-      await run('learning_checkpoint', { courseId, sessionId, revision, point: '分词与字节对编码', lesson,
-        routeUnit: { id: 'u1', revision: current.route.revision } })
-    }
-    return { courseId, installation, lesson }
-  }
   const unit = routeUnit && plan.route?.units.find(row => row.id === routeUnit.id)
   if (routeUnit && (!unit || plan.route.sessionId !== routeUnit.sessionId ||
     plan.route.revision !== routeUnit.revision || unit.sources.some(s => !s.available))) throw Error('conflict')
@@ -204,10 +183,10 @@ async function build(run, args, generate, job, readMaterial) {
   return result
 }
 
-export function createLearningJobs(run, generate = codexGenerate, readMaterial) {
+export function createLearningJobs(run, generate = codexGenerate) {
   return generationJobs({
     start: 'learning_generate', cancel: 'learning_cancel', input,
-    execute: (args, job) => build(run, args, generate, job, readMaterial),
+    execute: (args, job) => build(run, args, generate, job),
     failure: (error, job) => job.saving ? '保存未完成，请先检查课程、题库和互动课。' :
       error.message === 'paused' ? '课程已暂停，请先在主会话恢复课程。' :
       error.message === 'clarify' ? '请输入学习目标或选择一门课程。' :

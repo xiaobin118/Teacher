@@ -5,17 +5,23 @@ import { join } from 'node:path'
 import { createTeacher } from '../src/service.js'
 import { createDesktopStore } from '../src/adapters/desktop.js'
 
-const file = process.argv[2]
+// With no input, run the full acceptance path offline. A network fetch needs
+// an explicit HTTPS course page. Saved HTML can still be supplied by path.
+const source = process.argv[2]
+const remote = source?.startsWith('https://')
+const fixture = '<h1>Language modeling</h1>' + Array.from({ length: 10 }, (_, index) =>
+  '<h2>' + (index ? 'Lecture ' + (index + 1) : 'Tokenization') + '</h2>' +
+  '<p>Practice and <a href="lecture-' + index + '.pdf">slides</a></p>').join('')
 const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-acceptance-'))
 try {
   let time = Date.UTC(2026, 0, 1)
   const run = (...args) => createTeacher(createDesktopStore(root), { now: () => time })(...args)
-  const courseId = 'stanford-cs336'
+  const courseId = 'course-acceptance'
   const { sessionId } = await run('start', { courseId, goal: 'Language modeling from scratch' })
   const owner = { courseId, sessionId }
-  const url = 'https://cs336.stanford.edu/'
-  const content = file ? readFileSync(file, 'utf8') : (await run('site_fetch', { url })).content
-  const fields = { ...owner, title: 'Stanford CS336', url, content, kind: 'website' }
+  const url = remote ? source : 'https://example.org/course/'
+  const content = remote ? (await run('site_fetch', { url })).content : source ? readFileSync(source, 'utf8') : fixture
+  const fields = { ...owner, title: 'Language modeling', url, content, kind: 'website' }
   const preview = await run('curriculum_preview', fields)
   assert.ok(preview.units.length >= 10)
   const official = await run('curriculum_apply', { ...fields, token: preview.token, reviewed: true })
@@ -40,9 +46,9 @@ try {
 
   // Find the actual lecture even if the website changes its order.
   const lecture = reopened.units.find(u => /\btokeni[sz]ation\b/i.test(u.title))
-  assert.ok(lecture, 'Expected a tokenization lecture in the CS336 schedule')
+  assert.ok(lecture, 'Expected a tokenization lecture in the course schedule')
   const target = { ...owner, unitId: lecture.id }
-  const topic = 'cs336.tokenization'
+  const topic = 'course.tokenization'
   await run('graph_save', { revision: 0, nodes: [{ id: topic, label: 'Tokenization' }] })
   const mapped = await run('curriculum_update', { ...target, topic, revision: reopened.revision })
   assert.deepEqual((await run('curriculum_map', target)).order, [topic])

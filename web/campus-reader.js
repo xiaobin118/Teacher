@@ -1,4 +1,3 @@
-import { cs336 } from './cs336.js'
 import { renderDocument } from './document.js'
 import { pageBody } from './campus-model.js'
 import { el, field, button, row } from './campus-ui.js'
@@ -24,8 +23,8 @@ export function readUnit({ api, t, box, panel, mounted, dismiss }, { id: unitId,
       previousOffset = result.previousOffset
       nextOffset = result.nextOffset
       const body = pageBody(result.text, title, offset)
-      if (example && !offset && body.trim() === cs336.lessons[Number(unitId.slice(1)) - 1].slice(1).join('\n\n')) {
-        text.replaceChildren(...cs336.render(unitId, body.trim()))
+      if (example && !offset && body.trim() === example.lessons[Number(unitId.slice(1)) - 1].slice(1).join('\n\n')) {
+        text.replaceChildren(...example.render(unitId, body.trim()))
         onHeadings([])
       } else {
         text.className = 'doc-reader'

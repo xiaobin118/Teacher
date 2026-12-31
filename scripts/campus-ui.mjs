@@ -1,9 +1,8 @@
 import { chromium } from 'playwright-core'
-import { installCourse } from '../src/course-install.js'
 import { startWorkspace } from '../src/web.js'
 import { createTeacher } from '../src/service.js'
 import { createDesktopStore } from '../src/adapters/desktop.js'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -463,9 +462,17 @@ try {
       return Response.json({ choices: [{ message: { content } }] })
     },
   })
+  // An existing course remains readable in a personal workspace. Its title
+  // must not load the demo module or activate special rendering.
+  await page.route('**/cs336.js', route => {
+    errors.push('Unexpected demo module')
+    return route.abort()
+  })
   await page.goto(server.url)
   await page.setViewportSize({ width: 1440, height: 920 })
   await openCourse('cs336')
+  await page.waitForSelector('#campus-text:has-text("手算一轮 BPE")')
+  assert.equal(await page.locator('#bpe-next, #campus-cs336').count(), 0)
   const progress = async () => {
     const lesson = await run('open', { courseId: 'cs336' })
     const owner = { courseId: 'cs336', sessionId: lesson.sessionId }
@@ -501,7 +508,7 @@ try {
   await page.waitForSelector('.tutor-composer:has-text("已停止")')
   assert.equal(await question.inputValue(), '停止测试')
   await page.click('#campus-after')
-  await page.waitForSelector('#campus-text h4:has-text("先写形状")')
+  await page.waitForSelector('#campus-text:has-text("先写形状")')
   assert.equal(await page.locator('.chat-reply').count(), 0)
   assert.ok(stopped.has('停止测试'))
   const footer = await page.locator('.unit-switch').boundingBox()
@@ -584,24 +591,6 @@ try {
   assert.ok(stopped.has('关闭测试'))
   assert.deepEqual(bridgeCalls, [])
   assert.deepEqual(await progress(), baseline)
-
-  // The installed course has a different title from the preview. Check the real
-  // import path and the two reversible merges without a network or model call.
-  server.close()
-  const fresh = join(root, 'installed')
-  mkdirSync(fresh)
-  const isolated = createTeacher(createDesktopStore(fresh))
-  const installed = await installCourse(isolated, { courseId: 'stanford-cs336', goal: 'CS336', materials: 'offline' })
-  server = await startWorkspace(isolated, { env: {} })
-  await page.goto(server.url)
-  await openCourse(installed.courseId)
-  await page.waitForSelector('#bpe-next')
-  await page.click('#bpe-next')
-  await page.click('#bpe-next')
-  assert.match(await page.textContent('.bpe figcaption'), /5 个 token/)
-  await page.click('#bpe-prev')
-  assert.match(await page.textContent('.bpe figcaption'), /8 个 token/)
-  assert.equal((await isolated('curriculum_open', { courseId: installed.courseId })).units.some(u => u.completed), false)
   assert.deepEqual(errors, [])
   console.log('Passed curriculum imports, paging, host progress, reflection consent, CS336, reading controls, drawers and isolated side questions')
 } finally {

@@ -1,6 +1,5 @@
 import { mountWorkspace } from './workspace.js'
 import { renderDocument } from './document.js'
-import { cs336 } from './cs336.js'
 import { mountChat, selectedText } from './reader-chat.js'
 import { campusApi, issue } from './campus-api.js'
 import { campusLabels, initialSelection, progressSelection, topicId } from './campus-model.js'
@@ -15,7 +14,7 @@ try {
   if (Number.isInteger(saved) && saved >= minSize && saved <= maxSize) readingSize = saved
 } catch { /* Storage may be disabled in the host browser. */ }
 
-export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, location = {}, newCourseId, onCreated, showExample, demo, onSwitch, onNavigate, onStudy, onSelect }) {
+export function mountCampus({ root, call, courseId, sessionId, language, initialUnit, location = {}, newCourseId, onCreated, showExample, sample, onSwitch, onNavigate, onStudy, onSelect }) {
   const labels = campusLabels(language)
   const notices = campusNotices(labels)
   const { t, localize, lines } = labels
@@ -69,7 +68,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       }
       if (!mounted()) return
       if (data) workspace(data)
-      else await showImporter({ api, call, demo, showExample, labels, notices, box, panel, alert,
+      else await showImporter({ api, call, sample, showExample, labels, notices, box, panel, alert,
         run, report, errors, mounted, load, workspace })
     }, load)
   }
@@ -98,13 +97,13 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const progress = row(count, meter)
     if (data.url) progress.append(links([{ label: t('课程原网页', 'Source page'), url: data.url }]))
     const banner = el('div', '', 'campus-cover')
-    const example = [cs336.title, cs336.guideTitle].includes(data.title) && data.units.length === cs336.lessons.length &&
-      data.units.every(u => cs336.lessons[Number(u.id.slice(1)) - 1]?.[0] === u.title)
+    const example = sample && data.title === sample.title && data.units.length === sample.lessons.length &&
+      data.units.every(u => sample.lessons[Number(u.id.slice(1)) - 1]?.[0] === u.title)
     const eyebrow = el('span', example ? 'Stanford CS336 · 2026 春' : t('课程路线', 'Course roadmap'), 'campus-eyebrow')
     eyebrow.prepend(icon('M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'))
     const intro = el('div', '', 'campus-intro')
-    intro.append(eyebrow, el('h2', example ? data.title.slice('CS336 · '.length) : data.title))
-    if (example) intro.append(links([cs336.source]))
+    intro.append(eyebrow, el('h2', example ? data.title.split(' · ').at(-1) : data.title))
+    if (example) intro.append(links([sample.source]))
     banner.append(intro)
     head.append(banner, warnings(data.warnings, false))
     const layout = el('div', '', 'campus-layout guide-folded')
@@ -467,7 +466,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       refresh()
       ws.setDocument({ unit: selected, headings: [] })
       readUnit({ api, t, box, panel, mounted, dismiss: () => releaseChat?.() },
-        selected, excerpt, example, offset, headings => ws.setDocument({ unit: selected, headings }))
+        selected, excerpt, example ? sample : null, offset, headings => ws.setDocument({ unit: selected, headings }))
       extras()
     }
     if (location.fileId) {

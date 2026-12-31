@@ -18,7 +18,7 @@ test('workspace serves only approved assets and authenticated same-origin comman
   for (const name of ['/', '/index.html', '/app.js', '/style.css', '/graph.css', '/graph.js',
     '/coach.js', '/coach.css', '/quiz.js', '/quiz.css', '/graph-library.js', '/experiment.css', '/experiment.js',
     '/src/core/experiment-trace.js',
-    '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
+    '/campus.js', '/campus.css', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
     '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js',
     '/katex.mjs', '/katex.min.css', '/marked.esm.js',
     '/recall.js', '/recall.css', '/transfer.js', '/review.js', '/review.css',
@@ -40,7 +40,7 @@ test('workspace serves only approved assets and authenticated same-origin comman
     } else assert.doesNotMatch(res.headers.get('content-security-policy'), /unsafe-eval/)
     assert.ok(!(await res.text()).includes(hash.slice(1)))
   }
-  for (const name of ['/agent-bridge.js', '/agent-bridge.css', '/src/local.js', '/.teacher/os.json', '/%2e%2e/package.json', '/api/list',
+  for (const name of ['/cs336.js', '/agent-bridge.js', '/agent-bridge.css', '/src/local.js', '/.teacher/os.json', '/%2e%2e/package.json', '/api/list',
     '/quickjs/core/index.mjs.map', '/quickjs/browser/package.json', '/marked.esm.js.map',
     '/fonts/KaTeX_unknown.woff2', '/src/workspace-service.js']) {
     assert.equal((await fetch(origin + name)).status, 404)

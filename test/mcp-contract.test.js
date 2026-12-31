@@ -29,7 +29,7 @@ test('the SDK publishes explicit local permissions and strict input boundaries',
     const destructiveHint = destructive.has(key)
     const readOnlyHint = !writes.has(key) && !destructiveHint && !launches.has(key)
     assert.deepEqual(annotations, { readOnlyHint, destructiveHint,
-      idempotentHint: readOnlyHint || launches.has(key), openWorldHint: key === 'start' }, name)
+      idempotentHint: readOnlyHint || launches.has(key), openWorldHint: false }, name)
     assert.ok(description.trim(), name)
     assert.equal(inputSchema.additionalProperties, false, name)
   }
@@ -39,6 +39,7 @@ test('the SDK publishes explicit local permissions and strict input boundaries',
     assert.deepEqual((inputSchema.required ?? []).toSorted(), required.toSorted(), key)
   }
   fields('curriculum_progress', ['courseId', 'sessionId', 'revision', 'unitId', 'completed'])
+  fields('start', ['courseId', 'goal'], ['topics', 'language'])
   fields('import', ['title', 'content'], ['courseId', 'kind'])
   fields('ui_save', ['title', 'source'], ['courseId'])
   fields('bridge_wait', [], ['timeoutSeconds'])

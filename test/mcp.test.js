@@ -63,6 +63,35 @@ async function localClient(t) {
   return { run, client }
 }
 
+test('MCP treats course names as local goals without downloads, attachments or forced aliases', async t => {
+  const requests = t.mock.method(globalThis, 'fetch', async () => { throw Error('unexpected download') })
+  const { run, client } = await localClient(t)
+  const call = async (name, args) => {
+    const result = await client.callTool({ name: 'teacher_' + name, arguments: args })
+    assert.ok(!result.isError, result.content[0].text)
+    return JSON.parse(result.content[0].text)
+  }
+  for (const [courseId, goal] of [['one', 'CS336'], ['two', 'Optics']]) {
+    const plan = await call('learning_plan', { goal })
+    assert.equal(plan.recommendation.action, 'start')
+    assert.ok(!('install' in plan))
+    const session = await call('start', { courseId, goal, language: 'en' })
+    assert.equal(session.courseId, courseId)
+    assert.ok(!('installation' in session))
+    assert.deepEqual((await call('library_list', { courseId })).items, [])
+    assert.deepEqual((await call('route_open', { courseId })).units, [])
+    await assert.rejects(run('curriculum_open', { courseId }), { code: 'not_found' })
+    assert.equal((await call('learning_plan', { goal })).courseId, courseId)
+  }
+  assert.equal((await call('learning_plan', { goal: 'learn cs336' })).recommendation.action, 'start')
+  const second = await call('start', { courseId: 'three', goal: 'CS336' })
+  assert.equal(second.courseId, 'three')
+  const ambiguous = await call('learning_plan', { goal: 'CS336' })
+  assert.equal(ambiguous.recommendation.action, 'clarify')
+  assert.deepEqual(ambiguous.candidates.map(row => row.courseId).sort(), ['one', 'three'])
+  assert.equal(requests.mock.callCount(), 0)
+})
+
 test('MCP research reuses recorded candidates only in the authorized scope and collects summaries on request', async t => {
   const { run, client } = await localClient(t)
   const send = (name, args) => client.callTool({ name: 'teacher_research_' + name, arguments: args })

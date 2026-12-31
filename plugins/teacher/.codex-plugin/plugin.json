@@ -1,6 +1,6 @@
 {
   "name": "teacher",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Teach in-depth illustrated lessons in Codex using the local Teacher MCP and study workspace.",
   "author": { "name": "xiaobin118" },
   "homepage": "https://github.com/xiaobin118/Teacher",

@@ -1,6 +1,5 @@
 import { mountLibrary } from './library.js'
 import { mountFlow, mountStyle } from './learning.js'
-import { installationProgress } from './learning-launch.js'
 import { mountStudio } from './studio.js'
 import { mountPersonal } from './personal.js'
 import { initGraph } from './graph-library.js'
@@ -15,12 +14,13 @@ import { mountOutcomes } from './outcomes.js'
 import { mountCoach } from './coach.js'
 import { mountExperiment } from './experiment.js'
 import { mountCampus } from './campus.js'
-import { cs336 } from './cs336.js'
 import { unitGuide } from './unit-guide.js'
 
 const byId = id => document.getElementById(id)
 const demo = document.body.hasAttribute('data-demo')
-byId('start-cs336').hidden = !demo
+const sample = demo ? (await import('./cs336.js')).cs336 : null
+if (sample) byId('start-cs336').hidden = false
+else byId('start-cs336').remove()
 document.querySelector('nav [data-page="debug"]').hidden = !demo
 if (demo) document.querySelector('.local-label').textContent = '临时演示 · 退出后清除'
 const pages = { collection: '资料库', home: '个人学习空间', studio: '互动课', campus: '课程路线', map: '知识图谱', quiz: '测验练习', lab: '实验室',
@@ -244,11 +244,11 @@ function start(topic, label, reference = false, example = false) {
   warning.hidden = !reference
   warning.textContent = reference ? '示例 ID 为 ' + topic + '。默认不关联个人图谱。确认含义一致后，可在下方填写对应的个人知识点 ID。' : ''
   message('', form.querySelector('[role=alert]'))
-  if (example) {
+  if (sample && example) {
     const ids = new Set(library.map(c => c.courseId))
     let id = 'cs336'
     for (let n = 2; ids.has(id); n++) id = 'cs336-' + n
-    form.elements.goal.value = cs336.title
+    form.elements.goal.value = sample.title
     form.elements.courseId.value = id
     warning.hidden = false
     warning.textContent = '新建课程后可预览 Teacher 编写的 19 节中文导读。核对目录后再确认导入。'
@@ -397,7 +397,7 @@ function openCampus(session, initialUnit, showExample = false, location = {}) {
   byId('campus').replaceChildren(root)
   byId('back-label').textContent = courseId ? '返回课堂' : '返回工作台'
   byId('campus-back').onclick = () => courseId ? openCourse(courseId) : navigate('home')
-  releaseCampus = mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, demo, language: 'zh',
+  releaseCampus = mountCampus({ root, call: request, courseId, sessionId, initialUnit, showExample, sample, language: 'zh',
     location, newCourseId,
     onCreated(created) {
       course = created
@@ -488,7 +488,7 @@ for (const el of document.querySelectorAll('[data-close]')) el.onclick = () => {
 }
 byId('start').oncancel = event => { if (pending) event.preventDefault() }
 byId('new').onclick = begin.onclick = () => start()
-byId('start-cs336').onclick = () => start(null, null, false, true)
+if (sample) byId('start-cs336').onclick = () => start(null, null, false, true)
 byId('refresh').onclick = () => navigate('home')
 const newCourseId = () => 'course-' + crypto.randomUUID().slice(0, 8)
 byId('collect-source').onclick = () => navigate('collection', { create: true })
@@ -577,17 +577,13 @@ compact.onchange = () => {
 // current without polling student data or replacing drafts or quiz answers.
 if (!demo) {
   let revision = 0
-  const installation = installationProgress()
-  byId('title').after(installation.panel)
   async function watchHost() {
     try {
-      if (!document.hidden && ['home', 'lesson'].includes(activePage) && !pending && !document.querySelector('dialog[open]')) {
+      if (!document.hidden && ['home', 'lesson'].includes(activePage) && !pending &&
+          !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
         const change = await request('learning_sync')
-        installation.update(change.installation)
-        if (change.revision == null && !change.installation) return
-        // Progress can update during typing, but replacing the lesson must wait.
-        if (change.revision != null && revision !== change.revision && !pending &&
-            !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
+        if (change.revision == null) return
+        if (revision !== change.revision && !pending && !document.querySelector('dialog[open]')) {
           if (activePage === 'home') {
             homeFlow?.refresh()
             refreshHome()

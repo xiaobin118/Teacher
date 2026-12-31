@@ -14,11 +14,11 @@ import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
 const assets = new Map(['/index.html', '/app.js', '/route.js', '/research.js', '/library.js', '/library-compare.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
-  '/worksheet.js', '/learning.js', '/learning-style.js', '/learning-launch.js', '/learning.css', '/src/core/parse-json.js', '/src/core/course-match.js',
+  '/worksheet.js', '/learning.js', '/learning-style.js', '/learning-launch.js', '/learning.css', '/src/core/parse-json.js',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js', '/src/core/experiment-trial.js', '/experiment-view.js', '/experiment-api.js',
-  '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
+  '/campus.js', '/campus.css', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
   '/campus-api.js', '/campus-model.js', '/campus-ui.js', '/campus-import.js', '/campus-reader.js',
   '/records.js', '/records.css',
   '/personal.js', '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js', '/src/core/source-range.js',
@@ -108,7 +108,7 @@ export async function startWorkspace(run, options) {
     const denied = () => json(403, { error: 'forbidden' })
     if (!host || req.headers.host !== host) return denied()
     try {
-      const file = assets.get(req.url)
+      const file = options?.demo && req.url === '/cs336.js' ? new URL('../web/cs336.js', import.meta.url) : assets.get(req.url)
       if (req.method === 'GET' && file) {
         if (req.url.startsWith('/fonts/')) {
           const type = 'font/' + req.url.split('.').at(-1)
@@ -141,7 +141,7 @@ export async function startWorkspace(run, options) {
         return json(200, research.handle(command, body))
       }
       if (command.startsWith('library_')) return json(200, await readerLibrary(run, command, body))
-      if (command === 'learning_sync') return json(200, { revision: options?.hostRevision?.() ?? null, installation: options?.installation?.() })
+      if (command === 'learning_sync') return json(200, { revision: options?.hostRevision?.() ?? null })
       if (command === 'learning_flow') {
         if (options?.demo) return denied()
         const { courseId, goal, workflow, resume, memory, guide, route: saved, recommendation } = await run('learning_plan', body)
