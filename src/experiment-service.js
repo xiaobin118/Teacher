@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { courseId, sessionId } from './shared/contracts.js'
+import { courseId, sessionId, scope } from './shared/contracts.js'
 import { fail } from './shared/errors.js'
 import { openRepository } from './shared/repository.js'
 import { tutorialCourseKey } from './core/tutorial-engine.js'
@@ -48,7 +48,8 @@ const entry = strict({
   sessionId: sessionId.nullable(),
   observation: strict(counts).refine(validCounts).nullable(),
 }).refine(consistent).refine(row => (row.courseId === null) === (row.sessionId === null) &&
-  (row.observation === null ? row.revision === 1 : row.revision > 1 &&
+  // A cleared observation has at least one observe and one clear after creation.
+  (row.observation === null ? row.revision !== 2 : row.revision > 1 &&
     row.observation.observed <= framesFor(row.spec, row.observation.variant)?.length))
 const library = strict({ schemaVersion: z.literal(1), items: z.array(entry).max(128) })
   .refine(({ items }) => new Set(items.map(item => item.experimentId)).size === items.length)
@@ -64,6 +65,27 @@ function summary(row) {
   const steps = framesFor(spec, observation?.variant).length
   return { experimentId, courseId, revision, steps, title: spec.title,
     observation: observation && { ...observation, complete: observation.observed === steps } }
+}
+
+export function experimentRecords(store, input) {
+  const { owner } = scope(store, input)
+  const { revision, value, save } = snapshot(store)
+  const records = value.items.filter(row =>
+    row.courseId === owner.courseId && row.sessionId === owner.sessionId && row.observation !== null)
+  return {
+    revision, count: records.length,
+    exportData: () => records.map(row => {
+      const { experimentId, steps, observation } = summary(row)
+      return { experimentId, steps, observation }
+    }),
+    clear() {
+      if (!records.length) return
+      // Advance both the library revision and the individual open experiment's token.
+      const items = value.items.map(row => records.includes(row)
+        ? { ...row, revision: row.revision + 1, observation: null } : row)
+      save({ ...value, items }, owner)
+    },
+  }
 }
 
 // The library is ordered by most recent write. Never send text or individual predictions

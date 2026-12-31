@@ -19,6 +19,7 @@ const assets = new Map(['/index.html', '/app.js', '/route.js', '/research.js', '
   '/src/core/experiment-trace.js', '/src/core/experiment-trial.js', '/experiment-view.js', '/experiment-api.js',
   '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
   '/campus-api.js', '/campus-model.js', '/campus-ui.js', '/campus-import.js', '/campus-reader.js',
+  '/records.js', '/records.css',
   '/personal.js', '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js', '/src/core/source-range.js',
   '/interactive.js', '/interactive.css', '/studio.js', '/interactive-worker.js', '/src/core/interactive.js', '/src/core/ui-schema.js',
   '/quick-import.js', '/checkpoint.js', '/slides.js',
@@ -48,6 +49,7 @@ addPdfAssets(assets)
 addPracticeAssets(assets)
 const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
+  'records_preview', 'records_export', 'records_clear',
   'route_open', 'route_save', 'route_start', 'route_status', 'route_cancel',
   'research_plan', 'research_collect', 'research_start', 'research_status', 'research_cancel',
   'library_list', 'library_open', 'library_link', 'library_save', 'library_search',
@@ -122,6 +124,7 @@ export async function startWorkspace(run, options) {
         !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'])) return denied()
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
+      if (options?.demo && command.startsWith('records_')) return denied()
       if (command === 'curriculum_update' && Object.hasOwn(body ?? {}, 'completed')) return denied()
       if (command.startsWith('route_')) {
         if (options?.demo) return denied()

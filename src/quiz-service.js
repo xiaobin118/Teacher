@@ -1,4 +1,5 @@
 import { changeTopic, effectiveDeck, topicDetails } from './quiz/topics.js'
+import { exportRecord, resetRecords } from './quiz/records.js'
 import { fail } from './shared/contracts.js'
 import { quizCommands, checkCapacity } from './quiz/schema.js'
 import { openBank, currentSession } from './quiz/repository.js'
@@ -6,6 +7,22 @@ import { describe, applyAttempt } from './quiz/attempt.js'
 import { exposureIndex, collectEvidence, selectPending, deckSignals } from './quiz/evidence.js'
 
 export { quizCommands }
+
+export function quizRecords(store, { courseId, sessionId }) {
+  const { revision, decks, session, save } = openBank(store)
+  const active = session(courseId)
+  if (!active) fail('not_found')
+  if (active !== sessionId) fail('conflict')
+  const owner = { courseId, sessionId }
+  const records = decks.filter(q => q.courseId === courseId && q.sessionId === sessionId && (q.attempts || q.pending))
+  return {
+    revision, count: records.length,
+    exportData: () => records.map(exportRecord),
+    clear() {
+      if (records.length) save(owner, resetRecords(decks, owner, revision + 1))
+    },
+  }
+}
 
 export function selectPendingQuiz(store, courseId, now) {
   const sessionId = currentSession(store, courseId)
@@ -50,8 +67,10 @@ export function runQuiz(store, command, args, now = Date.now) {
   const input = parsed.data
   const { revision, decks, session, save } = openBank(store)
   if (command === 'quiz_list') {
-    return { revision, quizzes: decks.filter(q => (!input.courseId || q.courseId === input.courseId)
-      && session(q.courseId) === q.sessionId).map(describe) }
+    const visible = decks.filter(q => (!input.courseId || q.courseId === input.courseId)
+      && session(q.courseId) === q.sessionId)
+    const resetRevision = input.courseId && Math.max(0, ...visible.map(q => q.resetRevision ?? 0))
+    return { revision, quizzes: visible.map(describe), ...(resetRevision && { resetRevision }) }
   }
   const current = decks.find(q => q.quizId === input.quizId)
   if (command === 'quiz_save') {

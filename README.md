@@ -388,6 +388,10 @@ echo '{"nodes":[{"id":"csapp.address"},{"id":"os.paging","prerequisites":["csapp
 
 ## 数据控制和开发
 
+在工作台首页点 **管理学习记录**，选一门课程和一类记录，先核对数量，再决定是否下载 JSON 或清除。想重新做题时，选「测验作答」就能保留原题。**清除无法撤销**，下载的摘要不能恢复数据。详见[四类记录的保留范围](docs/operations.md#管理学习记录)。
+
+![核对课程和记录类型后再确认清除](docs/images/learning-records.png)
+
 - [操作手册](docs/operations.md) 介绍复核、归档、故障恢复和隐私边界。
 - [RFC 001](docs/rfc-001.md) 与 [设计及验收计划](docs/superpowers/plans/2026-12-29-teacher.md) 说明为什么保留 CLI 并选用本地 MCP。
 - [DSH 依赖审计与接入](docs/dsh-audit.md) 和 [上游来源](docs/upstream.md) 对照已发布的 3.5.0。桌面练习与 DSH 的题集、材料授权、浏览器历史相互独立。

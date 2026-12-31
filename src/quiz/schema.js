@@ -114,6 +114,7 @@ function validHistory(q) {
 }
 
 const record = shape({
+  resetRevision: revision.optional(),
   topicOverrides: z.array(id.nullable()).min(1).max(24).optional(),
   ...deck, sessionId: id, attempts: z.int().nonnegative(),
   pending: z.string().regex(/^[0-3]{1,24}$/).optional(),
@@ -126,14 +127,16 @@ const record = shape({
     && (q.latest.retry || q.latest.total === q.questions.length)
   : !q.latest && !q.missed.length)).refine(validHistory).refine(validOverrides)
 export const stored = shape({ revision, value: z.array(record).max(128).refine(a => unique(a.map(q => q.quizId))) })
-  .refine(data => data.value.every(q => !q.exposed?.some(v => v > data.revision)))
+  .refine(data => data.value.every(q => (q.resetRevision ?? 0) <= data.revision &&
+    !q.exposed?.some(v => v > data.revision)))
 
 // The authoring budget is independent of the number of prior submissions.
 export function checkCapacity(value, revision) {
   if (value.length > 128) fail('capacity')
   // Keep the original 1 MiB bank limit independent of grading. The adapter
   // reserves 4 KiB per deck for 16 batches, hints, exposure and score fields.
-  const base = value.map(({ history, pending, exposed, ...q }) => ({ ...q, attempts: 0, latest: null, missed: [] }))
+  const base = value.map(({ history, pending, exposed, resetRevision, ...q }) =>
+    ({ ...q, attempts: 0, latest: null, missed: [] }))
   const bank = { schemaVersion: 1, key: 'quizzes', revision: revision + 1, value: base }
   // Charge opt-in snapshots against the authoring budget, reserving all 16 batches.
   const reserve = base.reduce((sum, q) => sum + (q.questions.some(item => item.optionMisconceptions)

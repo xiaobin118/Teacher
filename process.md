@@ -28,6 +28,10 @@ GitHub Actions 在 Windows、Ubuntu 上分别用 Node 22 和 24 执行质量检�
 
 运行 `node --test test/quiz-boundaries.test.js test/mcp-contract.test.js test/campus-modules.test.js test/experiment-api.test.js test/web-modules.test.js`。检查题库快照、提示和提交的版本保护，工具参数和权限，导入时的课程归属，实验回传字段，以及主页面和 Worker 的模块链接。新增前端静态资源要在 `src/web.js` 明确登记。涉及动态导入或页面状态时补跑 `npm run test:ui`。
 
+## 学习记录管理回归
+
+用临时目录运行 `node --test test/records-service.test.js test/quiz-records.test.js test/activity-records.test.js test/web.test.js`，核对导出字段、课程和会话隔离、旧版本冲突、重启后检查点失效及浏览器访问限制。用 `node scripts/records-ui.mjs` 验证下载、取消、并发更新和窄屏确认。只用测试生成的资料做清除回归。
+
 ## 作答知识点纠错
 
 运行 `node --test test/quiz-topic.test.js test/memory.test.js test/web.test.js` 和 `node scripts/memory-ui.mjs`。核对单题更正、重练、撤销、同题族曝光、分页、失效版本及跨会话隔离。MCP 不提供逐题纠错工具。

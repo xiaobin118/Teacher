@@ -6,6 +6,7 @@ import { initGraph } from './graph-library.js'
 import { openTransfer } from './transfer.js'
 import { mountReview } from './review.js'
 import { openMemory } from './memory.js'
+import { openRecords } from './records.js'
 import { mountQuiz } from './quiz.js'
 import { mountDebug } from './debug.js'
 import { mountPractice } from './practice.js'
@@ -505,8 +506,15 @@ function openGenerated(result) {
     else showLesson(session)
   })
 }
-if (!demo) {
+if (demo) {
+  byId('manage-records').remove()
+} else {
   mountStyle(byId('learning-style'), { request })
+  byId('manage-records').onclick = () => openRecords({ request, onCleared() {
+    if (activePage !== 'home') return
+    homeFlow?.refresh()
+    task('dashboard', {}, showCourses)
+  } })
 }
 byId('course-form').onsubmit = event => {
   event.preventDefault()

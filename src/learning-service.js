@@ -84,7 +84,7 @@ export async function runLearning(store, command, args, run, now) {
   if (lesson.goal !== goal || lesson.revision !== revision) fail('conflict')
   const { status, step, study, sessionId } = lesson
   const owner = { courseId, sessionId }
-  const { quizzes } = await run('quiz_list', { courseId })
+  const { quizzes, resetRevision } = await run('quiz_list', { courseId })
   const experiments = await run('experiment_list', { courseId })
   const { files } = await run('workspace_get', owner)
   const { nodes } = await run('graph_get', {})
@@ -106,7 +106,7 @@ export async function runLearning(store, command, args, run, now) {
   if (route.units.length) plan.route = route
   const latest = store.read(courseId)?.session
   if (latest?.sessionId !== sessionId || latest.revision !== revision) fail('conflict')
-  const { value, valid } = loadCheckpoint(store, owner, { status, revision, quizzes, files })
+  const { value, valid, cleared } = loadCheckpoint(store, owner, { status, revision, quizzes, files, resetRevision })
   // Choose across the entire course before projecting the compact activity list.
   // An explicit checkpoint, learner request or response always takes precedence.
   const pending = !valid && style.questions && lesson.suggestion?.reason === 'untried' &&
@@ -117,7 +117,7 @@ export async function runLearning(store, command, args, run, now) {
     .map(({ quizId, title, attempts }) => ({ quizId, title, attempts }))
   plan.recommendation = recommend(lesson, plan)
   if (pending && plan.recommendation.quizId === pending.quizId) plan.recommendation.selectionReason = pending.reason
-  if (!args.compact || (valid && value.routeUnit)) plan.resume = resumeContext(store, owner, value, study)
+  if (!args.compact || (valid && value.routeUnit)) plan.resume = resumeContext(store, owner, cleared ? { sources: [] } : value, study)
   if (valid && value.routeUnit && route.revision === value.routeUnit.revision &&
     plan.resume.sources.every(s => s.available)) route.activeUnitId = value.routeUnit.id
   plan.workflow = workflowFor(plan, valid ? value : null)

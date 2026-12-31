@@ -1,3 +1,4 @@
+import { recordCommands, runRecords } from './records-service.js'
 import { insightsCommands, runInsights } from './insights-service.js'
 import { routeCommands, runRoute } from './route-service.js'
 import { routeContextCommands, runRouteContext } from './route-context.js'
@@ -38,6 +39,7 @@ const { commands, dispatch } = register([
   validated(teachingCommands, runSession),
   validated(sessionCommands, runSession),
   validated(progressCommands, runProgress),
+  validated(recordCommands, runRecords),
 ])
 
 export { commands }

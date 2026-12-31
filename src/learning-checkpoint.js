@@ -15,8 +15,10 @@ export const checkpoint = z.strictObject({
   lesson: z.string().max(2500).refine(text => !!text.trim() && text.isWellFormed() && !text.includes('\0')),
   quizId: sessionId.optional(), fileId: z.uuid().optional(),
 })
+const cleared = z.strictObject({ courseId, sessionId, cleared: z.literal(true) })
 const stored = checkpoint.omit({ covered: true }).extend({
   recentPoints: z.array(z.strictObject({ point, at: z.int().nonnegative() })).max(maxTopics).optional(),
+  resetRevision: z.int().positive().optional(),
   savedAt: z.int().nonnegative(),
   attempts: z.int().nonnegative(), deckCount: z.int().nonnegative(), studyRevision: z.int().nonnegative(),
 })
@@ -27,14 +29,32 @@ const attempts = quizzes => quizzes.reduce((sum, quiz) => sum + quiz.attempts, 0
 function openCheckpoint(store, owner, key) {
   // The outer revision protects the checkpoint. The one inside the stored
   // lesson is the course revision, checked separately by the adapter.
-  const schema = z.object({ revision: z.int().positive(), value: stored }).refine(({ value }) =>
+  const schema = z.object({ revision: z.int().positive(), value: z.union([stored, cleared]) }).refine(({ value }) =>
     value.courseId === owner.courseId && value.sessionId === owner.sessionId)
-  return openRepository(store, 'checkpoint-' + key, schema)
+  const snapshot = openRepository(store, 'checkpoint-' + key, schema)
+  if (!snapshot.value?.cleared) return snapshot
+  // Preserve the resource revision to reject delayed writes. Clearing the
+  // selection must not expose every linked source through default pinning.
+  return { ...snapshot, value: undefined, cleared: true }
 }
 
 export function readCheckpoint(store, owner, key) {
   const { revision, value } = openCheckpoint(store, owner, key)
   return value ? { revision, value } : { revision }
+}
+
+export function checkpointRecords(store, owner, key) {
+  const { revision, value, save } = openCheckpoint(store, owner, key)
+  return {
+    revision,
+    count: value ? 1 : 0,
+    exportData() {
+      if (!value) return []
+      const { point, recentPoints = [], savedAt, sources = [], questions = [] } = value
+      return [{ savedAt, ...(point && { point }), recentPoints, sourceCount: sources.length, questionCount: questions.length }]
+    },
+    clear: () => save({ ...owner, cleared: true }, owner),
+  }
 }
 
 function references(row, quizzes, files) {
@@ -53,7 +73,7 @@ export async function saveCheckpoint(store, args, run, now) {
   if (session?.status !== 'active' || session.revision !== revision) fail('conflict')
   const previous = openCheckpoint(store, owner, key)
   const { revision: studyRevision, resource } = studyContext(store, owner)
-  const { quizzes, revision: quizRevision } = await run('quiz_list', { courseId })
+  const { quizzes, revision: quizRevision, resetRevision } = await run('quiz_list', { courseId })
   const workspace = await run('workspace_get', owner)
   const error = references(args, quizzes, workspace.files)
   if (error) fail(error)
@@ -69,23 +89,24 @@ export async function saveCheckpoint(store, args, run, now) {
       .map(({ id, digest, startLine, endLine }) => ({ id, digest, startLine, endLine }))
     args = { ...args, sources }
   }
-  const context = checkpointContext(store, args, previous.value)
+  const context = checkpointContext(store, args, previous.cleared ? { sources: [] } : previous.value)
   const { covered = [], ...fields } = args
   const savedAt = now()
   const recentPoints = rememberPoints(previous.value?.recentPoints ?? [], covered, savedAt)
-  const value = { ...fields, ...context, savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
+  const value = { ...fields, ...context, ...(resetRevision && { resetRevision }), savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
   previous.save(value, { ...owner, revision }, {
     ...guards, library, quizzes: quizRevision, [resource]: studyRevision, ['workspace-' + key]: workspace.revision,
   })
   return { saved: true }
 }
 
-export function loadCheckpoint(store, owner, { status, revision, quizzes, files }) {
+export function loadCheckpoint(store, owner, { status, revision, quizzes, files, resetRevision }) {
   const { key } = scope(store, owner)
-  const { value } = readCheckpoint(store, owner, key)
+  const { value, cleared } = openCheckpoint(store, owner, key)
   const valid = value && status === 'active' && value.revision === revision
+    && value.resetRevision === resetRevision
     && value.deckCount === quizzes.length && value.attempts === attempts(quizzes)
     && value.studyRevision === studyContext(store, owner).revision
     && !references(value, quizzes, files)
-  return { value, valid }
+  return { value, valid, cleared }
 }
