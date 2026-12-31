@@ -1,5 +1,6 @@
 import { readMaterial } from './quick-import.js'
 import { renderDocument } from './document.js'
+import { mountResearch } from './research.js'
 
 const kinds = { text: '文稿', paper: '论文', book: '教材', slides: '课件', code: '代码', note: '笔记' }
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
@@ -43,6 +44,7 @@ export function mountLibrary(root, { request, course, initial }) {
           <div id="lib-list"></div>
         </aside>
         <div class="lib-main">
+          <details id="lib-research"></details>
           <div id="lib-hits"></div>
           <div id="lib-detail"></div>
         </div>
@@ -53,6 +55,12 @@ export function mountLibrary(root, { request, course, initial }) {
   const list = get('list'), detail = get('detail'), hits = get('hits')
   const selected = new Map()
   let courses = [], items = [], active, dirty = false
+  const research = mountResearch(get('research'), { request, excerpt, onCollected() {
+    run(async () => {
+      await load()
+      return filter.value ? '摘要已保存到全部资料，未自动关联课程。' : '摘要已保存到资料库。'
+    })
+  } })
   const discard = () => !dirty || confirm('放弃未保存的草稿？')
   async function run(task, message = '正在读取…') {
     if (panel.disabled || controller.signal.aborted) return
@@ -77,7 +85,9 @@ export function mountLibrary(root, { request, course, initial }) {
   function scope() {
     hits.replaceChildren()
     get('clear').hidden = !selected.size
-    const count = sources().length
+    const refs = sources()
+    research.setScope(refs, items.some(item => item.kind === 'note' && selected.has(item.id)))
+    const count = refs.length
     get('scope').textContent = count > 20 ? '请勾选最多 20 份资料再搜索。' : !count ? '勾选要搜索的资料，最多 20 份。' :
       '只搜已选 ' + count + ' 份' + (filter.value ? ' · 课程关联版' : ' · 列表所示版本')
   }
@@ -334,6 +344,14 @@ export function mountLibrary(root, { request, course, initial }) {
     mark.scrollIntoView({ block: 'center' })
   }
 
+  function excerpt(hit) {
+    const entry = node('button', '', 'lib-hit')
+    const item = items.find(v => v.id === hit.id)
+    entry.append(node('strong', hit.title + ' · ' + version(item, hit.digest) + ' · 第 ' + hit.line + ' 行'),
+      node('span', hit.text))
+    entry.onclick = () => open(hit.id, hit.digest, hit)
+    return entry
+  }
   get('search').onsubmit = event => {
     event.preventDefault()
     const query = get('search').querySelector('input').value.trim()
@@ -348,17 +366,10 @@ export function mountLibrary(root, { request, course, initial }) {
       const close = node('button', '关闭搜索结果', 'plain')
       close.onclick = () => hits.replaceChildren()
       hits.append(close)
-      for (const hit of data.hits) {
-        const entry = node('button', '', 'lib-hit')
-        const item = items.find(v => v.id === hit.id)
-        entry.append(node('strong', hit.title + ' · ' + version(item, hit.digest) + ' · 第 ' + hit.line + ' 行'),
-          node('span', hit.text))
-        entry.onclick = () => open(hit.id, hit.digest, hit)
-        hits.append(entry)
-      }
+      for (const hit of data.hits) hits.append(excerpt(hit))
       if (!data.hits.length) hits.append(node('p', '在当前范围内未找到相关内容。'))
     }, '正在搜索…')
   }
   refresh()
-  return () => { controller.abort(); panel.remove() }
+  return () => { research.dispose(); controller.abort(); panel.remove() }
 }

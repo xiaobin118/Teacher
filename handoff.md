@@ -4,7 +4,7 @@
 
 ## 从这里继续
 
-已接入[独立资料库与限定检索](docs/library.md)。先看 `src/library-service.js`、`src/library-search.js`、`web/library.js`。新会话区分“收藏”和“导入课程”。下一个重点是 P0.3 按需补源，保留默认不联网、只用所选资料的路径。
+已接入[独立资料库与限定检索](docs/library.md)。先看 `src/library-service.js`、`src/library-search.js`、`web/library.js`。新会话区分“收藏”和“导入课程”。已接入 P0.3 [按需补源](docs/research.md)，见 `src/research-service.js`、`src/research-jobs.js`、`web/research.js`。下一步 P0.4 接入续学，保留默认不联网、只用所选版本的路径。
 
 先读 [NextStep.md](NextStep.md)。产品主线优先完成独立资料目录、跨课检索、引用与按需补源。下文原版自适应选题、题目质量与策略回放归入 P2，保留既有 DSH 对照要求。
 

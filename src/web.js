@@ -1,3 +1,4 @@
+import { createResearchJobs } from './research-jobs.js'
 import { readerLibrary } from './library-search.js'
 import { createLearningJobs } from './learning-generator.js'
 import { createServer } from 'node:http'
@@ -10,7 +11,7 @@ import { addPdfAssets } from './pdf-assets.js'
 import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
-const assets = new Map(['/index.html', '/app.js', '/library.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
+const assets = new Map(['/index.html', '/app.js', '/research.js', '/library.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
   '/learning.js', '/learning.css', '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
@@ -44,6 +45,7 @@ addPdfAssets(assets)
 addPracticeAssets(assets)
 const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
+  'research_plan', 'research_collect', 'research_start', 'research_status', 'research_cancel',
   'library_list', 'library_open', 'library_link', 'library_save', 'library_search',
   'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
   'bridge_status', 'bridge_ask',
@@ -79,6 +81,7 @@ async function input(req, command) {
 
 // A new capability per listener. A URL fragment never enters HTTP access logs.
 export async function startWorkspace(run, options) {
+  const research = createResearchJobs(run, options?.research)
   const learning = createLearningJobs(run, options?.generateLearning)
   const tutor = readerChat(run, options)
   const token = randomBytes(32).toString('hex')
@@ -115,6 +118,10 @@ export async function startWorkspace(run, options) {
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
       if (command === 'curriculum_update' && Object.hasOwn(body ?? {}, 'completed')) return denied()
+      if (['research_start', 'research_status', 'research_cancel'].includes(command)) {
+        if (options?.demo) return denied()
+        return json(200, research.handle(command, body))
+      }
       if (command.startsWith('library_')) return json(200, await readerLibrary(run, command, body))
       if (command === 'learning_flow') {
         if (options?.demo) return denied()
@@ -155,6 +162,7 @@ export async function startWorkspace(run, options) {
   return {
     url: 'http://' + host + '/#' + token,
     close() {
+      research.close()
       learning.close()
       server.close()
       server.closeAllConnections()

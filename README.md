@@ -99,6 +99,14 @@ Codex 按学习内容生成交互逻辑。Teacher 在本机运行并保存页面
 
 [资料库用法、限制和 Codex 工具](docs/library.md)
 
+### 这份讲义够用吗？
+
+在资料库勾选讲义，打开「资料查缺」，每行填一个想学的概念，最多 6 个。先看本地命中的原文和行号。缺少依据时，展开联网选项，填写可以公开的关键词，再点「使用 Codex 联网检索」。核对候选链接和推荐理由后，可单独收录摘要。
+
+在 Codex 里也可以直接说「先查这两份讲义，允许联网只补缺口，先列候选让我选」。[查看授权范围与查缺说明](docs/research.md)
+
+![资料查缺的本地命中与候选来源，截图使用模拟数据](docs/images/research.png)
+
 ### 导入自己的讲义
 
 **资料已在 Codex 会话里**，直接选中文件或指定仓库中的文档，发送下面的请求即可。请先确认这些资料可以在当前会话中使用。
@@ -307,6 +315,7 @@ $s.prompt
 | `teacher_quiz_save` / `teacher_quiz_list` | quiz_save / quiz_list | 生成题集、查看进度 |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |
 | `teacher_ui_save` | — | 校验并保存自定义互动课，返回本机专用链接 |
+| `teacher_research_plan` / `teacher_research_record` / `teacher_research_collect` | research_plan / research_record / research_collect | 查缺、登记授权检索结果、收录所选摘要 |
 | `teacher_library_save` / `teacher_library_list` | library_save / library_list | 收藏与列举资料，不创建课程 |
 | `teacher_library_link` / `teacher_library_search` | library_link / library_search | 关联指定版本、检索选定原文片段 |
 | `teacher_import` | — | 按明确请求保存选定资料的文本，创建课程或追加资料 |

@@ -1,17 +1,13 @@
+import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
-import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { executable } from '../plugins/codex-bin.mjs'
+import { codexJson } from './codex-json.js'
+import { generationJobs } from './generation-jobs.js'
 import { z } from 'zod'
 import { commands } from './service.js'
 import { previewUI } from './interactive-preview.js'
-import { parseJson } from './parse-json.js'
 
 const input = z.strictObject({ courseId: commands.open.shape.courseId.optional(),
   goal: z.string().trim().min(1).max(240).optional(), mode: z.enum(['lesson','quiz','interactive']) })
-const identity = z.strictObject({ id: z.uuid() })
 const string = { type: 'string' }
 const array = items => ({ type: 'array', items })
 const shape = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
@@ -21,38 +17,8 @@ const output = shape({ lesson: string, source: string, questions: array(shape({
 })) })
 const isInvalid = () => { throw Error('invalid') }
 
-// No course files or web access tokens in the working directory, environment
-// or command line. Ask for data only. Use the CLI read-only sandbox.
-export async function codexGenerate(prompt, signal) {
-  const dir = await mkdtemp(join(tmpdir(), 'teacher-generate-'))
-  try {
-    const schema = join(dir, 'schema.json'), result = join(dir, 'result.json')
-    await writeFile(schema, JSON.stringify(output))
-    const args = ['exec', '--ignore-user-config', '--ephemeral', '--skip-git-repo-check',
-      '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'plugins',
-      '--disable', 'hooks', '--disable', 'image_generation', '--disable', 'skill_search',
-      '--enable', 'skip_host_skill_discovery', '-c', 'web_search="disabled"', '--output-schema', schema, '-o', result, '-']
-    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
-      /^(PATH|HOME|USERPROFILE|SYSTEMROOT|APPDATA|LOCALAPPDATA|TEMP|TMP|TMPDIR|CODEX_HOME|LANG|PATHEXT|HOMEDRIVE|HOMEPATH|COMSPEC)$/i.test(key)))
-    signal.throwIfAborted()
-    await new Promise((resolve, reject) => {
-      const child = spawn(executable(), args, { cwd: dir, shell: false, windowsHide: true, env, stdio: ['pipe','ignore','ignore'] })
-      const stop = () => child.kill()
-      signal.addEventListener('abort', stop, { once: true })
-      child.stdin.on('error', () => {})
-      child.stdin.end(prompt)
-      child.once('error', reject)
-      child.once('close', code => {
-        signal.removeEventListener('abort', stop)
-        if (code === 0) resolve()
-        else reject(Error('unavailable'))
-      })
-    })
-    signal.throwIfAborted()
-    const raw = await readFile(result, 'utf8')
-    if (raw.length > 120000) isInvalid()
-    return parseJson(raw)
-  } finally { await rm(dir, { recursive: true, force: true, maxRetries: 3 }) }
+export function codexGenerate(prompt, signal) {
+  return codexJson(prompt, signal, output)
 }
 
 async function prepare(plan, args) {
@@ -165,44 +131,14 @@ async function build(run, args, generate, job) {
 }
 
 export function createLearningJobs(run, generate = codexGenerate) {
-  const jobs = new Map()
-  const failed = message => ({ status: 'failed', message })
-  return {
-    handle(command, body) {
-      if (command !== 'learning_generate') {
-        const job = jobs.get(identity.parse(body).id)
-        if (!job) return failed('任务已过期。')
-        if (command === 'learning_cancel' && !job.saving && job.result.status === 'running') {
-          job.result = failed('已停止。')
-          job.controller.abort()
-        }
-        return job.result
-      }
-      const args = input.parse(body)
-      if ([...jobs.values()].some(j => j.result.status === 'running')) throw Object.assign(Error('busy'), { code: 'busy' })
-      const id = crypto.randomUUID()
-      if (jobs.size >= 12) jobs.delete(jobs.keys().next().value)
-      const job = { result: { status: 'running' }, controller: new AbortController() }
-      jobs.set(id, job)
-      const timer = setTimeout(() => {
-        if (!job.saving) {
-          job.result = failed('生成超时，请稍后重试。')
-          job.controller.abort()
-        }
-      }, 180000)
-      build(run, args, generate, job).then(result => {
-        job.result = { ...result, status: 'completed' }
-      }).catch(error => {
-        if (job.controller.signal.aborted) return
-        job.result = failed(job.saving ? '保存未完成，请先检查课程、题库和互动课。' :
-          error.message === 'paused' ? '课程已暂停，请先在主会话恢复课程。' :
-          error.message === 'clarify' ? '请输入学习目标或选择一门课程。' :
-          error.message === 'conflict' ? '课程已有变化，请重新开始。' :
-          error.message === 'invalid' ? '生成内容未通过校验，没有保存。请调整需求后重试。' :
-          '未能生成，请确认已安装并登录支持此功能的 Codex CLI。')
-      }).finally(() => clearTimeout(timer))
-      return { id }
-    },
-    close() { for (const job of jobs.values()) job.controller.abort(); jobs.clear() },
-  }
+  return generationJobs({
+    start: 'learning_generate', cancel: 'learning_cancel', input,
+    execute: (args, job) => build(run, args, generate, job),
+    failure: (error, job) => job.saving ? '保存未完成，请先检查课程、题库和互动课。' :
+      error.message === 'paused' ? '课程已暂停，请先在主会话恢复课程。' :
+      error.message === 'clarify' ? '请输入学习目标或选择一门课程。' :
+      error.message === 'conflict' ? '课程已有变化，请重新开始。' :
+      error.message === 'invalid' ? '生成内容未通过校验，没有保存。请调整需求后重试。' :
+      '未能生成，请确认已安装并登录支持此功能的 Codex CLI。',
+  })
 }

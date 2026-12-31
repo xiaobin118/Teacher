@@ -24,6 +24,22 @@
 .lib-entry strong,.lib-hit span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
 .lib-entry small { display:block; margin-top:3px }
 .lib-main { min-width:0 }
+#lib-research { border-block:1px solid var(--line); padding:10px 0; margin-bottom:16px }
+#lib-research summary { font-weight:600; cursor:pointer }
+#lib-research summary small { display:inline; margin-left:8px; font-weight:400 }
+#lib-research[open] summary { margin-bottom:10px }
+#lib-research :is(input,textarea) { flex:1 1 210px; width:100%; line-height:1.6; resize:vertical }
+#lib-research small { display:block; margin:5px 0; line-height:1.6 }
+#lib-research button { font-size:12px }
+#research-status:not(:empty),#research-options { margin:8px 0 }
+.research-row { margin:10px 0; padding:9px 12px; background:var(--base); border-radius:8px }
+.research-row > .lib-row + .lib-row { margin-top:6px }
+.research-row .lib-hit { padding:7px 0; border-top:1px solid var(--line); border-radius:0 }
+.research-row .lib-hit strong { font-weight:500; text-decoration:underline; text-underline-offset:3px }
+.research-row .lib-hit span { margin-top:3px }
+.research-candidate { border-top:1px solid var(--line); margin-top:6px; padding:10px 0 3px }
+.research-candidate a { font-weight:600; text-underline-offset:3px }
+.research-candidate p { margin:6px 0; line-height:1.65; white-space:pre-wrap }
 #lib-hits:not(:empty) { max-height:28vh; overflow:auto; padding:4px 4px 12px; margin-bottom:16px; border-bottom:1px solid var(--line) }
 #lib-detail { scroll-margin-top:62px }
 #lib-detail h2 { margin:0; font-size:17px; line-height:1.5; flex:1 1 160px; min-width:0 }

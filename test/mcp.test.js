@@ -52,7 +52,7 @@ test('home counts due topics separately and a failed refresh preserves the origi
   assert.deepEqual(calls, ['dashboard', 'review_queue', 'dashboard', 'review_queue'])
 })
 
-test('MCP collects without teaching, searches pinned editions and only exposes excerpts', async t => {
+async function localClient(t) {
   const run = createTeacher(createDesktopStore(workspace(t).TEACHER_DATA_DIR))
   const server = createServer(run)
   const client = new Client({ name: 'test', version: '1' })
@@ -60,6 +60,59 @@ test('MCP collects without teaching, searches pinned editions and only exposes e
   await server.connect(a)
   await client.connect(b)
   t.after(() => client.close())
+  return { run, client }
+}
+
+test('MCP research reuses recorded candidates only in the authorized scope and collects summaries on request', async t => {
+  const { run, client } = await localClient(t)
+  const send = (name, args) => client.callTool({ name: 'teacher_research_' + name, arguments: args })
+  async function call(name, args) {
+    const result = await send(name, args)
+    assert.ok(!result.isError, result.content[0].text)
+    assert.doesNotMatch(result.content[0].text, /PRIVATE|sessionId|savedAt|origin|content/)
+    return JSON.parse(result.content[0].text)
+  }
+  const { item } = await run('library_save', { title: 'Optics', origin: 'PRIVATE', content: 'Diffraction.' })
+  const sources = [{ id: item.id, digest: item.versions[0].digest }]
+  const topic = 'Polarization'
+  const topics = ['Diffraction', topic]
+  const local = await call('plan', { sources, topics })
+  assert.deepEqual(local.rows.map(r => [r.status, r.canSearch]), [['matched', false], ['missing', false]])
+  assert.equal(local.rows[0].hits[0].line, 1)
+  const scope = { sources, topics, allowWeb: true }
+  assert.deepEqual((await call('plan', scope)).rows.map(r => r.canSearch), [false, true])
+  const url = 'https://example.org/optics'
+  const candidates = [{ title: 'Reference', url, reason: 'Defines polarization', summary: 'Fixture summary' }]
+  const record = { sources, topic, allowWeb: true, status: 'candidates', candidates }
+  for (const changes of [{ allowWeb: false }, { topic: topics[0] }, { candidates: [] }]) {
+    assert.ok((await send('record', { ...record, ...changes })).isError)
+  }
+  const { row } = await call('record', record)
+  assert.equal(row.canSearch, false)
+  assert.deepEqual(row.candidates, candidates)
+  assert.deepEqual((await call('plan', scope)).rows[1], row)
+  assert.deepEqual(await call('plan', { sources, topics }), local)
+  const empty = await call('plan', { ...scope, sources: [] })
+  assert.ok(empty.rows.every(r => r.status === 'missing' && !r.hits.length && !r.candidates.length))
+  const offline = { ...record, sources: [], status: 'unavailable', candidates: [] }
+  assert.equal((await call('record', offline)).row.status, 'unavailable')
+  const conflict = { ...record, topic: topics[0], status: 'conflict' }
+  assert.equal((await call('record', { ...conflict, candidates: [] })).row.canSearch, true)
+  assert.ok((await send('record', { ...conflict, status: 'candidates' })).isError)
+  const flagged = await call('record', conflict)
+  assert.equal(flagged.row.canSearch, false)
+  assert.equal((await call('plan', scope)).rows[0].status, 'conflict')
+  assert.equal((await run('library_list', {})).items.length, 1)
+  assert.ok((await send('collect', { sources: [], topic, url })).isError)
+  const saved = await call('collect', { sources, topic, url })
+  assert.equal(saved.added, true)
+  assert.match(saved.item.title, /摘要/)
+  assert.equal((await call('collect', { sources, topic, url })).added, false)
+  assert.deepEqual(await run('list', {}), [])
+})
+
+test('MCP collects without teaching, searches pinned editions and only exposes excerpts', async t => {
+  const { run, client } = await localClient(t)
   const send = (name, args) => client.callTool({ name: 'teacher_library_' + name, arguments: args })
   async function call(name, args) {
     const response = await send(name, args)
@@ -115,11 +168,17 @@ test('MCP clients and a local CLI share one course across process restarts', asy
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'home', 'import', 'learner_profile', 'learning_plan', 'library_link', 'library_list', 'library_save', 'library_search',
       'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
+      'research_collect', 'research_plan', 'research_record',
       'source_search', 'start', 'step', 'style', 'style_save', 'teach', 'topic_memory', 'ui_save', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_learning_plan').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_checkpoint').annotations.readOnlyHint, false)
+  for (const name of ['research_plan', 'research_record', 'research_collect']) {
+    const { readOnlyHint, openWorldHint } = tools.find(t => t.name === 'teacher_' + name).annotations
+    assert.equal(readOnlyHint, name === 'research_plan')
+    assert.equal(openWorldHint, false)
+  }
   for (const name of ['library_list', 'library_search', 'library_save', 'library_link']) {
     assert.equal(tools.find(t => t.name === 'teacher_' + name).annotations.readOnlyHint, ['library_list', 'library_search'].includes(name))
   }

@@ -1,3 +1,4 @@
+import { researchCommands, runResearch } from './research-service.js'
 import { libraryCommands, runLibrary } from './library-service.js'
 import { librarySearchCommands, runLibrarySearch } from './library-search.js'
 import { z } from 'zod'
@@ -30,6 +31,7 @@ const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', '
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
 
 const resources = [
+  [researchCommands, runResearch],
   [libraryCommands, runLibrary],
   [librarySearchCommands, runLibrarySearch],
   [workspaceCommands, runWorkspace],
@@ -43,6 +45,7 @@ const resources = [
 ]
 
 export const commands = {
+  ...researchCommands,
   ...learningCommands,
   ...libraryCommands, ...librarySearchCommands,
   ...workspaceCommands,
