@@ -48,6 +48,10 @@ Teacher 的目标是做一个人的长期知识老师。**用户最近最关心�
 | 教学与互动 | [教学偏好](docs/learning-workflow.md)、[动态互动课](docs/dynamic-ui.md)、[计算和编程练习](docs/practice.md)。动态视图由 QuickJS 在独立 Worker 中运行，重开从初始状态开始。 |
 | 证据与管理 | [测验](src/quiz-service.js)、[学习判断依据](src/progress-service.js)、[短标签](src/core/learning-memory.js)、[纠错](src/quiz/topics.js)、[记录管理](docs/operations.md#管理学习记录)。更正只在读取时应用，导出和清除受会话与版本保护。 |
 
+## DSH 图谱接入
+
+[适配器说明](docs/dsh-graph.md)覆盖 Host 可选工具、浏览器纯函数和 CLI 快照查询。只使用明确选定且经宿主授权的课程，不从当前目录或 DSH_HOME 发现个人题集。保持桌面图谱、DSH 目录和 Quiz 学习记录相互独立。
+
 ## 原版能力核对表
 
 先审计并复用 [DSH v3.5.0 · 8ffaa7d](https://github.com/xiaobin118/dsh-quiz-tutorial/tree/8ffaa7d9ccfbbad7fe423325a42da79d68695408)。完整开发安装后，在 `node_modules/dsh-quiz-tutorial/client/src/` 查原始实现。参考 [DSH 审计](docs/dsh-audit.md)、[证据差分](docs/dsh-evidence.md)、[来源](docs/upstream.md)、[NOTICE](NOTICE) 和 [差分测试流程](process.md#第一批差分测试)。保持生产安装可省略开发依赖。

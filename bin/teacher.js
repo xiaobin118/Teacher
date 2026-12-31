@@ -2,6 +2,7 @@
 import { parseJson } from '../src/parse-json.js'
 import { localTeacher } from '../src/local.js'
 import { commands, publicError } from '../src/service.js'
+import { dshGraphQuery } from '../src/adapters/dsh.js'
 
 async function input(limit) {
   const chunks = []
@@ -20,7 +21,12 @@ async function input(limit) {
 try {
   const [, , command] = process.argv
   if (!command || command === '--help') {
-    console.log('teacher ' + Object.keys(commands).join(' | ') + '   (one JSON object on stdin except list and dashboard)')
+    console.log('teacher ' + Object.keys(commands).join(' | ') + ' | dsh_graph   (one JSON object on stdin except list and dashboard)')
+  } else if (command === 'dsh_graph') {
+    // Keep raw DSH data off the desktop store, web API and MCP command surface.
+    const data = await input(8 * 1024 * 1024)
+    if (!data || Object.keys(data).length !== 3) throw Object.assign(new Error('invalid'), { code: 'invalid' })
+    console.log(JSON.stringify(dshGraphQuery(data.catalogue, data.courseIds, data.args)))
   } else {
     const limit = ['source_save', 'curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
       : command === 'workspace_note' ? 256 * 1024

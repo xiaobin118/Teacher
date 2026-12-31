@@ -2,6 +2,9 @@ import {
   TUTORIAL_EVENT_TYPES, historyJsonEqual, tutorialCourseKey, validateLearningEnvelope,
   validateTutorialReplay, validateTutorialSession, validateTutorialTransition,
 } from '../core/index.js'
+import { createDshGraphTool } from './dsh-graph.js'
+
+export { createDshGraphTool, dshGraphQuery } from './dsh-graph.js'
 
 export const DSH_BASELINE = Object.freeze({
   name: 'dsh-quiz-tutorial',
@@ -13,10 +16,20 @@ function fail(code) {
   throw Object.assign(new Error('DSH Teacher: ' + code), { code })
 }
 
-// Host entry only. The upstream plugin owns all registrations and their lifetime.
-export function createDshAdapter(plugin) {
+// The upstream plugin owns the original registrations. The optional graph
+// tool uses the host lifecycle and never receives plugin storage options.
+export function createDshAdapter(plugin, graph) {
   if (!plugin || typeof plugin !== 'object' || typeof plugin.apply !== 'function') fail('invalid')
-  return { apply(ctx, options) { return plugin.apply(ctx, options) } }
+  const tool = graph === undefined ? null : createDshGraphTool(graph)
+  return {
+    apply(ctx, options) {
+      const result = plugin.apply(ctx, options)
+      if (tool) ctx.inject(['tools'], host => {
+        host.effect(() => host.tools.register(tool), 'teacher: teacher_graph')
+      })
+      return result
+    },
+  }
 }
 
 // Never propagate an exception containing browser data or the learner's text.

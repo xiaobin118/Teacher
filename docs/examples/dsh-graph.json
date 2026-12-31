@@ -1,0 +1,28 @@
+{
+  "courseIds": ["csapp", "os"],
+  "args": { "goalId": "os.tlb", "startId": "csapp.cache" },
+  "catalogue": {
+    "courses": [
+      { "id": "csapp", "deckIds": ["cache"] },
+      { "id": "os", "deckIds": ["memory"] }
+    ],
+    "decks": [
+      {
+        "id": "cache",
+        "knowledgeGraph": [
+          { "id": "csapp.locality", "label": "Locality" },
+          { "id": "csapp.cache", "label": "Cache lookup", "prerequisites": ["csapp.locality"] }
+        ]
+      },
+      {
+        "id": "memory",
+        "courseId": "os",
+        "questions": [{ "knowledgeIds": ["os.page-table"] }],
+        "knowledgeGraph": [
+          { "id": "os.translate", "prerequisites": ["os.page-table"] },
+          { "id": "os.tlb", "label": "TLB", "prerequisites": ["os.translate", "csapp.cache"] }
+        ]
+      }
+    ]
+  }
+}

@@ -402,6 +402,10 @@ echo '{"nodes":[{"id":"csapp.address"},{"id":"os.paging","prerequisites":["csapp
 
 示例返回 `csapp.address → os.paging → os.tlb`。每次最多 200 条声明，每个节点最多 20 个先修。path 是一条最短路线，order 包含目标所需的完整顺序。缺失、冲突或循环的先修会返回 unsafe 和 blocked。把示例中的 nodes 数组粘贴到工作台图谱编辑器即可查看。
 
+### 从 DSH 题集查询先修
+
+在 Teacher 仓库内，用 `node bin/teacher.js dsh_graph` 从标准输入读取明确选择的课程快照。支持按名称查找知识点、查看跨课先修、区分起点基础与其他分支。可选的 DSH 宿主工具 `teacher_graph` 需要单独接入，不会自动读取或写入个人图谱。[运行示例和接入说明](docs/dsh-graph.md)
+
 ## 数据控制和开发
 
 新开发会话从 [initialize.md](initialize.md) 开始。查看[项目交接](handoff.md)、[近期进度与待验证项](progress.md)和[开发流程](process.md)。
