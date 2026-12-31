@@ -81,6 +81,35 @@
 #lib-meta { display:block; margin-top:6px }
 #lib-links { margin:12px 0 }
 #lib-course { max-width:min(100%,300px) }
+#lib-compare { border-top:1px solid var(--line); padding-top:10px; font-size:13px; scroll-margin-top:62px }
+#lib-compare summary { cursor:pointer; font-weight:600 }
+#lib-compare summary small { margin-left:6px; font-weight:400 }
+#lib-compare .lib-row { margin-top:10px; gap:8px 16px }
+#lib-compare label { display:flex; align-items:center; gap:6px; font-size:12px }
+#lib-compare :is(select,button) { padding:5px 8px; font-size:12px }
+#lib-compare-status:not(:empty),#lib-compare-result { margin-top:9px }
+#lib-compare-status button { margin-left:6px }
+#lib-compare-note:not(:empty) { display:block; margin-top:3px }
+.lib-compare-scroll {
+  max-height:min(34vh,340px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; margin-top:6px
+}
+.lib-compare-ref {
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 10px; margin-top:5px;
+  border-left:2px solid #ddd; padding:3px 8px; font-size:12px
+}
+.lib-compare-ref span { flex:1 1 180px }
+.lib-compare-ref:is([data-ref-status=changed],[data-ref-status=whole]) { border-color:#222; background:#f5f5f5 }
+.lib-compare-ref:is([data-ref-status=same],[data-ref-status=shifted]) strong { font-weight:500 }
+.lib-change { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:6px }
+.lib-change > div:not(:empty) { padding:7px 10px; border-radius:6px; background:#f4f4f4 }
+.lib-change > div:last-child:not(:empty) { background:white; border:1px solid #ccc }
+.lib-change strong { font-size:12px }
+.lib-change pre { margin:4px 0 0; font:inherit; white-space:pre-wrap; overflow-wrap:anywhere }
+@container (max-width:580px) {
+  .lib-change { grid-template-columns:minmax(0,1fr); gap:3px }
+  .lib-change > div:empty { display:none }
+  #lib-compare .lib-row { column-gap:10px }
+}
 #lib-reader {
   min-width:0; border-top:1px solid var(--line); margin-top:14px; padding:16px 8px 20px 0;
   max-height:62vh; overflow:auto; font-size:14px; line-height:1.8; scrollbar-width:thin; container-type:inline-size

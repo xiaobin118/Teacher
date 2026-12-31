@@ -3,6 +3,7 @@ import { insightsCommands, runInsights } from './insights-service.js'
 import { routeCommands, runRoute } from './route-service.js'
 import { routeContextCommands, runRouteContext } from './route-context.js'
 import { researchCommands, runResearch } from './research-service.js'
+import { comparisonCommands, runComparison } from './library-compare.js'
 import { libraryCommands, runLibrary } from './library-service.js'
 import { librarySearchCommands, runLibrarySearch } from './library-search.js'
 import { graphCommands, runGraph } from './graph-service.js'
@@ -26,6 +27,7 @@ const { commands, dispatch } = register([
   resource(routeContextCommands, runRouteContext),
   resource(researchCommands, runResearch),
   resource(libraryCommands, runLibrary),
+  validated(comparisonCommands, runComparison),
   resource(librarySearchCommands, runLibrarySearch),
   resource(workspaceCommands, runWorkspace),
   resource(reasoningCommands, runReasoning),

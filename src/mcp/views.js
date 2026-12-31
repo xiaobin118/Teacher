@@ -25,6 +25,15 @@ export function toolView(name, result, args) {
   if (name === 'library_list') return { items: result.items.map(item => libraryItem(item, args.courseId)) }
   if (name === 'library_save' || name === 'research_collect') return { item: libraryItem(result.item), added: result.added }
   if (name === 'library_link') return { item: libraryItem(result.item, args.courseId) }
+  if (name === 'library_compare') {
+    // Comparison is not a second channel for reading arbitrary book excerpts.
+    const { beforeLines, afterLines, added, removed, truncated, changes, references } = result
+    return { beforeLines, afterLines, added, removed, truncated,
+      changes: changes.map(({ oldStart, oldCount, newStart, newCount }) =>
+        ({ oldStart, oldCount, newStart, newCount })),
+      references: references.map(({ kind, unitId, status, oldStart, oldEnd, startLine, endLine }) =>
+        ({ kind, ...(unitId && { unitId }), status, oldStart, oldEnd, startLine, endLine })) }
+  }
   if (name === 'library_search') return { hits: libraryHits(result.hits) }
   if (name === 'curriculum_unit') {
     const { id, title, topic, digest, text, line, endLine, offset, nextOffset } = result

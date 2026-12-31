@@ -43,6 +43,7 @@ test('the SDK publishes explicit local permissions and strict input boundaries',
   fields('ui_save', ['title', 'source'], ['courseId'])
   fields('bridge_wait', [], ['timeoutSeconds'])
   fields('bridge_reply', ['id', 'answer'])
+  fields('library_compare', ['id', 'fromDigest', 'toDigest'], ['courseId'])
   fields('home', [])
   fields('workspace', [])
 })

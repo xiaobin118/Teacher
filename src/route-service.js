@@ -65,6 +65,18 @@ function project(store, owner, revision, rows) {
   return { ...owner, revision, units }
 }
 
+// Comparison only needs stored citations, without projecting the catalog
+// or loading unrelated course files and notes.
+export function readRoute(store, owner, key) {
+  const name = 'route-' + key
+  const saved = store.readResource(name)
+  const revision = saved?.revision ?? 0
+  const current = record.safeParse(saved ? saved.value : { ...owner, units: [] })
+  if (!current.success || current.data.courseId !== owner.courseId ||
+      current.data.sessionId !== owner.sessionId) fail('corrupt')
+  return { name, revision, units: current.data.units }
+}
+
 export function runRoute(store, command, input) {
   if (!Object.hasOwn(routeCommands, command)) fail('invalid')
   const parsed = routeCommands[command].safeParse(input)
@@ -72,14 +84,9 @@ export function runRoute(store, command, input) {
   if (!store.readResource) fail('unsupported')
   const args = parsed.data
   const { owner, key } = scope(store, args)
-  const name = 'route-' + key
-  const saved = store.readResource(name)
-  const revision = saved?.revision ?? 0
-  const current = record.safeParse(saved ? saved.value : { ...owner, units: [] })
-  if (!current.success || current.data.courseId !== owner.courseId ||
-      current.data.sessionId !== owner.sessionId) fail('corrupt')
+  const { name, revision, units: previous } = readRoute(store, owner, key)
   if (command === 'route_open') {
-    const result = project(store, owner, revision, current.data.units)
+    const result = project(store, owner, revision, previous)
     scope(store, owner)
     return result
   }
@@ -87,7 +94,7 @@ export function runRoute(store, command, input) {
   if (revision !== args.revision) fail('conflict')
   // The course's pins may change between line validation and publication.
   const expected = { library: store.readResource('library')?.revision ?? 0 }
-  validateChanges(store, args, current.data.units)
+  validateChanges(store, args, previous)
   const result = project(store, owner, revision + 1, args.units)
   store.writeResource(name, revision, { ...owner, units: args.units }, owner, expected)
   return result

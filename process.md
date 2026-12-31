@@ -56,6 +56,8 @@ GitHub Actions 在 Windows、Ubuntu 上分别用 Node 22 和 24 执行质量检�
 
 ## 资料库回归
 
+运行 `node --test test/edition-diff.test.js test/library-compare.test.js test/route-service.test.js test/mcp.test.js`。检查多段变更、重复行和大文本回退，验证跨课、换版和归档重建后的引用范围，确保只读比较保留固定版本和学习进度。浏览器测试 `node scripts/library-ui.mjs` 与 `node scripts/route-ui.mjs` 覆盖保存后自动对比、反向选择、窄屏以及从路线进入和返回。
+
 运行 `node --test test/library-*.test.js test/mcp.test.js` 和 `node scripts/library-ui.mjs`。验证零课程收藏、重复导入、跨课程固定版本、旧资料只读、版本引用、取消勾选、笔记隔离和移动端。使用临时目录和合成文本。
 
 补源与共用生成器运行 `node --test test/research-*.test.js test/learning-generator.test.js test/mcp.test.js` 和 `node scripts/library-ui.mjs`。用模拟检索验证默认离线、已有命中和候选时零请求、公开词隔离、失败、取消与收录。截图使用模拟候选，不代表真实网页质量。

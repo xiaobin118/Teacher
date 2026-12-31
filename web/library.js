@@ -3,6 +3,7 @@ import { readMaterial } from './quick-import.js'
 import { renderDocument } from './document.js'
 import { mountResearch } from './research.js'
 import { mountRoute } from './route.js'
+import { mountComparison } from './library-compare.js'
 
 const kinds = { text: '文稿', paper: '论文', book: '教材', slides: '课件', code: '代码', note: '笔记' }
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
@@ -61,13 +62,13 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
   const route = mountRoute(get('route'), { request, onReady, selectCourse() {
     filter.focus()
     filter.scrollIntoView({ block: 'nearest' })
-  }, openSource(ref, button) {
+  }, openSource(ref, button, compare = false) {
     if (!discard()) return
     run(async () => {
       const result = await call('library_open', { id: ref.id, digest: ref.digest })
       const range = sourceRange(result.content, ref)
       if (!range) throw Error('not_found')
-      read(result, range)
+      read(result, range, { expanded: compare })
       const back = node('button', '返回学习路线', 'plain')
       back.onclick = () => {
         const target = button.isConnected ? button : get('route').querySelector('summary')
@@ -75,6 +76,7 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
         target.scrollIntoView({ block: 'center' })
       }
       get('location').append(back)
+      if (compare) get('compare')?.scrollIntoView({ block: 'start' })
     })
   } })
   const research = mountResearch(get('research'), { request, excerpt, onCollected() {
@@ -195,6 +197,7 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
   }
 
   function edit(previous) {
+    const preferredCourse = previous && get('course')?.value
     active = previous
     dirty = false
     renderList()
@@ -231,7 +234,7 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
     get('cancel').onclick = () => {
       if (!discard()) return
       dirty = false
-      if (previous) read(previous)
+      if (previous) read(previous, null, { preferredCourse })
       else refresh()
     }
     form.oninput = () => { dirty = true }
@@ -271,21 +274,21 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
         const result = await call('library_open', { id: saved.id })
         active = result
         await load()
-        read(result)
+        read(result, null, { preferredCourse, expanded: Boolean(item && added) })
         return added ? '已保存到本机资料库。' : '已收录相同内容，未重复保存。'
       }, '正在保存…')
     }
   }
 
-  function open(id, digest, hit) {
+  function open(id, digest, hit, options) {
     if (!discard()) return
     run(async () => {
-      read(await call('library_open', { id, digest }), hit)
+      read(await call('library_open', { id, digest }), hit, options)
       if (!hit && matchMedia('(max-width: 760px)').matches) detail.scrollIntoView({ block: 'start' })
     })
   }
 
-  function read(result, hit) {
+  function read(result, hit, { preferredCourse, expanded } = {}) {
     const { item, digest, content } = result
     active = result
     if (!filter.value && selected.has(item.id)) selected.set(item.id, digest)
@@ -320,17 +323,19 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
     versions.onchange = () => {
       const value = versions.value
       versions.value = digest
-      open(item.id, value)
+      open(item.id, value, null, { preferredCourse: picker.value })
     }
     get('update').hidden = item.legacy || digest !== item.versions[0].digest
     get('update').onclick = () => edit(result)
     get('links').hidden = item.legacy || !courses.length
     const picker = get('course'), link = get('link'), unlink = get('unlink')
     for (const c of courses) picker.add(new Option((item.links.some(l => l.courseId === c.courseId) ? '已关联 · ' : '') + c.goal, c.courseId))
-    const preferred = filter.value || course?.courseId || item.links[0]?.courseId
+    const preferred = filter.value || preferredCourse || course?.courseId || item.links[0]?.courseId
     if (courses.some(c => c.courseId === preferred)) picker.value = preferred
+    const compare = mountComparison(get('links'), { item, digest, expanded, call, node, version })
     function sync() {
       const pinned = item.links.find(l => l.courseId === picker.value)
+      compare?.(pinned)
       get('pinned').textContent = pinned ? '课程使用' + version(item, pinned.digest) : ''
       link.hidden = pinned?.digest === digest
       unlink.hidden = !pinned

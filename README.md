@@ -92,10 +92,14 @@ Codex 按学习内容生成交互逻辑。Teacher 在本机运行并保存页面
 在 Codex 中选中文件，说「把这篇论文收藏到 Teacher，暂时不开课」。也可以在工作台点 **收藏资料**，拖入 PDF、PPTX、Markdown 或 TXT，核对提取的文字后保存。资料库保存文本，原文件请自行保留。
 
 1. 打开左侧 **资料库**，选择一份资料。已有课程时，选课程并点 **关联课程**。同一份资料可以给多门课使用。
-2. 点 **添加新版本** 保存修订稿。旧课继续使用原版，只有点击 **切换到此版本** 的课程会更新。
+2. 点 **添加新版本** 保存修订稿。自动展开的 **版本对比** 会标出新增和删除的行，以及这门课中需要核对的引用。旧课继续使用原版。
 3. 勾选要查的资料，输入关键词。点击结果可回到具体版本和原文行。要搜笔记，先打开 **包含已保存笔记**，再勾选具体笔记。
 
 ![资料库中按课程查看已关联版本及提取的讲义正文](docs/images/library.png)
+
+例如，讲义新增了一个小标题。原第 5 行移到了第 6 行，页表映射单元的原文没变。第一行的标题改了，虚拟内存单元需要重新核对。也可以在学习路线的引用旁点 **对比新版**。确认要改用新资料后，选中要阅读的版本，点 **切换到此版本**。原有学习进度保留，旧引用需要单独处理。
+
+![资料版本对比，核对路线单元和续学检查点](docs/images/library-compare.png)
 
 [资料库用法、限制和 Codex 工具](docs/library.md)
 
@@ -364,6 +368,7 @@ $s.prompt
 | `teacher_route_open` / `teacher_route_context` / `teacher_route_save` | route_open / route_context / route_save | 查看路线、读取所选版本的规划依据、保存路线 |
 | `teacher_research_plan` / `teacher_research_record` / `teacher_research_collect` | research_plan / research_record / research_collect | 查缺、登记授权检索结果、收录所选摘要 |
 | `teacher_library_save` / `teacher_library_list` | library_save / library_list | 收藏与列举资料，不创建课程 |
+| `teacher_library_compare` | library_compare | 对比同一资料的两个版本，按课程核对路线与续学引用 |
 | `teacher_library_link` / `teacher_library_search` | library_link / library_search | 关联指定版本、检索选定原文片段 |
 | `teacher_import` | — | 按明确请求保存选定资料的文本，创建课程或追加资料 |
 | `teacher_home` | — | 打开个人空间，查看学习目标与复习计数 |

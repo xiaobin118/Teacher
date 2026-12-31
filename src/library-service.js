@@ -112,6 +112,18 @@ function open(store, item, digest = item.versions[0].digest) {
   return { item: edition(item, digest), digest, content: body(store, digest) }
 }
 
+// Resolve both digests against a single catalog. Content bodies can be
+// shared by unrelated works, so knowing a body digest does not select it.
+export function editionPair(store, { id, fromDigest, toDigest }, owner) {
+  const item = snapshot(store).items.find(row => row.id === id)
+  if (!item || (owner && !item.links.some(link => link.courseId === owner.courseId &&
+      link.sessionId === owner.sessionId))) fail('not_found')
+  for (const digest of [fromDigest, toDigest]) {
+    if (!item.versions.some(version => version.digest === digest)) fail('not_found')
+  }
+  return { before: body(store, fromDigest), after: body(store, toDigest) }
+}
+
 export function libraryEntries(store, sources) {
   if (!selection.safeParse(sources).success) fail('invalid')
   const { items } = snapshot(store)

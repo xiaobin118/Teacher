@@ -286,8 +286,18 @@ test('MCP builds a route from linked excerpts and reuses manual edits after an e
   units[0].title = 'Measured cycles'
   await call('route_save', { ...owner, revision: saved.revision, units })
   assert.ok((await send('route_save', { ...owner, revision: saved.revision, units })).isError)
-  await run('library_save', { title: 'Simulation', id: sources[2].id, baseDigest: sources[2].digest,
+  const { item: updated } = await run('library_save', { title: 'Simulation', id: sources[2].id, baseDigest: sources[2].digest,
     content: 'PRIVATE second edition' })
+  const pair = { id: updated.id, fromDigest: sources[2].digest, toDigest: updated.versions[0].digest }
+  const comparison = await call('library_compare', { ...pair, courseId })
+  assert.deepEqual(comparison, {
+    beforeLines: 1, afterLines: 1, added: 1, removed: 1, truncated: false,
+    changes: [{ oldStart: 1, oldCount: 1, newStart: 1, newCount: 1 }],
+    references: [{ kind: 'route', unitId: 'u2', status: 'changed', oldStart: 1, oldEnd: 1,
+      startLine: null, endLine: null }],
+  })
+  assert.deepEqual((await call('library_compare', pair)).references, [])
+  assert.ok((await send('library_compare', { ...pair, includeNotes: true })).isError)
   const opened = await call('route_open', owner)
   assert.equal(opened.units[0].title, units[0].title)
   assert.deepEqual(opened.units.map(u => u.affected), [false, true])
@@ -337,7 +347,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   assert.deepEqual(tools.map(tool => tool.name).sort(),
     ['bridge_reply', 'bridge_wait', 'checkpoint', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
-      'home', 'import', 'learner_profile', 'learning_plan', 'library_link', 'library_list', 'library_save', 'library_search',
+      'home', 'import', 'learner_profile', 'learning_plan', 'library_compare', 'library_link', 'library_list', 'library_save', 'library_search',
       'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
       'research_collect', 'research_plan', 'research_record', 'route_context', 'route_open', 'route_save',
       'source_search', 'start', 'step', 'style', 'style_save', 'teach', 'teaching_insights', 'topic_memory', 'ui_save', 'workspace'].map(t => 'teacher_' + t))
@@ -356,8 +366,8 @@ test('MCP clients and a local CLI share one course across process restarts', asy
     assert.equal(readOnlyHint, name === 'research_plan')
     assert.equal(openWorldHint, false)
   }
-  for (const name of ['library_list', 'library_search', 'library_save', 'library_link']) {
-    assert.equal(tools.find(t => t.name === 'teacher_' + name).annotations.readOnlyHint, ['library_list', 'library_search'].includes(name))
+  for (const name of ['library_compare', 'library_list', 'library_search', 'library_save', 'library_link']) {
+    assert.equal(tools.find(t => t.name === 'teacher_' + name).annotations.readOnlyHint, ['library_compare', 'library_list', 'library_search'].includes(name))
   }
   const focus = tools.find(tool => tool.name === 'teacher_graph_focus')
   assert.deepEqual(focus.annotations, {

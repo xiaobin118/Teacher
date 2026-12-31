@@ -283,6 +283,12 @@ export function mountRoute(root, { request, selectCourse, openSource, onReady })
         const link = button(text, () => openSource(ref, link), 'route-cite')
         link.disabled = !ref.available
         refs.append(link)
+        if (ref.available && ref.newer) {
+          const compare = button('对比新版', () => openSource(ref, compare, true))
+          compare.dataset.compareEdition = ''
+          compare.setAttribute('aria-label', '对比新版 · ' + text)
+          refs.append(compare)
+        }
       }
       card.append(refs)
       list.append(card)

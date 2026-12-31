@@ -12,7 +12,7 @@ import { addPdfAssets } from './pdf-assets.js'
 import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
-const assets = new Map(['/index.html', '/app.js', '/route.js', '/research.js', '/library.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
+const assets = new Map(['/index.html', '/app.js', '/route.js', '/research.js', '/library.js', '/library-compare.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
   '/learning.js', '/learning-style.js', '/learning-launch.js', '/learning.css', '/src/core/parse-json.js',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
@@ -52,7 +52,7 @@ const routes = new Map([
   'records_preview', 'records_export', 'records_clear',
   'route_open', 'route_save', 'route_start', 'route_status', 'route_cancel',
   'research_plan', 'research_collect', 'research_start', 'research_status', 'research_cancel',
-  'library_list', 'library_open', 'library_link', 'library_save', 'library_search',
+  'library_list', 'library_open', 'library_compare', 'library_link', 'library_save', 'library_search',
   'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
   'bridge_status', 'bridge_ask',
   'reader_chat', 'reader_chat_status',
