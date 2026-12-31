@@ -15,6 +15,14 @@ const excluded = {
   retry: '重做原题', familiar: '见过题目或题族', assisted: '使用过帮助', unknown: '作答方式不明',
   untagged: '缺少题族标记', unlinked: '无法确认先修关系', noBaseline: '缺少此前作答记录', early: '复测间隔不足 7 天',
 }
+const reviewReasons = {
+  refresh: '独立首答有误，建议现在回顾，至少隔一天再独立尝试新题。',
+  scheduled: '独立答对后已安排复习。提前答对不会延长当前间隔。',
+  due: '已到复习时间。请换一道新题，先独立回想。',
+  assisted: '这次使用了帮助，尚需独立验证。',
+  unverified: '作答方式不明，暂不安排复习。',
+  retry: '重做或已见过的题不能用于延长复习间隔。',
+}
 const localTime = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
 })
@@ -46,6 +54,15 @@ function overview(panel, data) {
       dates.append(pair)
     }
     panel.append(dates)
+    const { review } = data
+    if (review) {
+      const reason = el('div', '', 'memory-review')
+      const gap = review.intervalDays > 0 ? ' · 当前间隔 ' + review.intervalDays + ' 天' : ''
+      const trace = el('small')
+      trace.append('课程 ' + review.courseId + ' · 题集 ' + review.quizId + ' · ', time(review.timestamp))
+      reason.append(el('strong', '复习依据' + gap), el('p', reviewReasons[review.status]), trace)
+      panel.append(reason)
+    }
     const { model, referenceReview, misconceptions } = data
     if (model) {
       const estimate = model.evidenceStatus === 'estimated'
@@ -93,12 +110,25 @@ function timeline({ history, omitted }) {
   const panel = el('section', '', 'memory-history')
   panel.append(el('h3', '最近作答'))
   const list = el('ol')
-  for (const { timestamp, courseId, kind, correct } of history) {
+  for (const { timestamp, courseId, quizId, number, familyId, kind, correct } of history) {
     const item = el('li')
     const counted = Object.hasOwn(kinds, kind)
     const name = counted ? kinds[kind] : '未计入 · ' + (Object.hasOwn(excluded, kind) ? excluded[kind] : '信息不足')
     item.className = counted ? (correct ? 'memory-hit' : 'memory-miss') : 'memory-excluded'
-    item.append(time(timestamp), el('span', courseId), el('span', name), el('b', correct ? '答对' : '答错'))
+    const source = el('span', courseId, 'memory-source')
+    if (quizId) source.append(el('small', '题集 ' + quizId + (number ? ' · 第 ' + number + ' 题' : '')))
+    if (familyId) {
+      const toggle = el('button', '查看题族')
+      toggle.type = 'button'
+      toggle.setAttribute('aria-expanded', 'false')
+      toggle.onclick = () => {
+        const expand = toggle.getAttribute('aria-expanded') !== 'true'
+        toggle.setAttribute('aria-expanded', String(expand))
+        toggle.textContent = expand ? '题族 · ' + familyId : '查看题族'
+      }
+      source.append(toggle)
+    }
+    item.append(time(timestamp), source, el('span', name), el('b', correct ? '答对' : '答错'))
     list.append(item)
   }
   panel.append(list)

@@ -148,6 +148,54 @@ test('MCP collects without teaching, searches pinned editions and only exposes e
   assert.deepEqual(await call('list', { courseId }), { items: [] })
 })
 
+test('compact MCP recall separates the current point from recent study and excludes preparation data', async t => {
+  const { run, client } = await localClient(t)
+  const send = (name, args) => client.callTool({ name: 'teacher_' + name, arguments: args })
+  async function call(name, args) {
+    const response = await send(name, args)
+    assert.ok(!response.isError, response.content[0].text)
+    return JSON.parse(response.content[0].text)
+  }
+  const compact = { compact: true }
+  const empty = await call('learning_plan', compact)
+  assert.deepEqual(empty, { goal: '', candidates: [], workflow: { stage: 'clarify', reason: 'missing' } })
+  const courseId = 'signal'
+  const goal = '波动'
+  const { sessionId, revision } = await run('start', { courseId, goal })
+  const config = await run('learning_style', {})
+  await run('learning_style_save', { revision: config.revision, style: { ...config.style, instructions: 'PRIVATE style' } })
+  const step = { courseId, sessionId, revision, lesson: '如果频率增加，周期如何变化？',
+    point: '频率', questions: ['PRIVATE question'] }
+  for (const change of [{ point: ' ' }, { point: 'x'.repeat(33) }, { point: 'https://example.org' },
+    { covered: ['a\nb'] }, { covered: ['甲', '乙', '丙', '丁'] }]) {
+    assert.ok((await send('checkpoint', { ...step, ...change })).isError)
+  }
+  await call('checkpoint', step)
+  const workflow = { stage: 'lesson', reason: 'checkpoint', lesson: step.lesson }
+  assert.deepEqual(await call('learning_plan', compact), { courseId, goal, status: 'active',
+    memory: { current: '频率', topics: [] }, workflow })
+  for (const covered of [['波长', '相位', '波速'], ['周期', '振幅', '简谐运动'], ['波峰', '波谷', '驻波']]) {
+    await call('checkpoint', { ...step, covered })
+  }
+  const memory = { current: '频率', topics: ['波峰', '波谷', '驻波', '周期', '振幅', '简谐运动', '波长', '相位'] }
+  const recall = await call('learning_plan', { ...compact, includeLesson: false, goal })
+  assert.deepEqual(recall, { courseId, goal, status: 'active', memory,
+    workflow: { stage: 'lesson', reason: 'checkpoint' } })
+  assert.ok((await send('learning_plan', { courseId, includeLesson: false })).isError)
+  const full = await call('learning_plan', { courseId })
+  assert.deepEqual(full.memory, memory)
+  assert.equal(full.style.instructions, 'PRIVATE style')
+  assert.deepEqual(full.resume.questions, step.questions)
+  assert.equal(full.evidence.independent.total, 0)
+  assert.equal((await run('open', { courseId })).revision, revision)
+  await run('start', { courseId: 'second', goal })
+  const ambiguous = await call('learning_plan', { ...compact, goal })
+  assert.equal(ambiguous.workflow.stage, 'clarify')
+  assert.equal(ambiguous.candidates.length, 2)
+  assert.equal(ambiguous.memory, undefined)
+  assert.deepEqual((await call('learning_plan', { ...compact, courseId: 'second' })).memory, { topics: [] })
+})
+
 test('MCP resume respects linked versions, paired line ranges and explicit clearing', async t => {
   const { run, client } = await localClient(t)
   const courseId = 'light'
@@ -530,7 +578,7 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   const { item } = await tool('library_save', { title: '局部变化', content: 'PRIVATE\n切线与斜率' })
   const source = { id: item.id, digest: item.versions[0].digest }
   await tool('library_link', { courseId, sessionId, ...source, linked: true })
-  const checkpoint = { courseId, sessionId, revision, quizId,
+  const checkpoint = { courseId, sessionId, revision, quizId, point: '下降方向',
     sources: [{ ...source, startLine: 2, endLine: 2 }], questions: ['步长如何影响下降过程？'],
     lesson: '先看起点处的斜率。若只沿水平方向移动一小步，往哪边会让函数值下降？' }
   for (const patch of [{ lesson: 'x'.repeat(2501) }, { lesson: ' ' }, { reply: 'PRIVATE' },
@@ -543,6 +591,13 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   assert.deepEqual(await tool('checkpoint', checkpoint), { saved: true })
   await client.close()
   const other = await connect()
+  const compact = await other.tool('learning_plan', { courseId, compact: true })
+  assert.deepEqual(compact.memory, { current: '下降方向', topics: [] })
+  assert.equal(compact.workflow.quizId, quizId)
+  assert.equal(compact.workflow.lesson, checkpoint.lesson)
+  assert.equal(compact.resume, undefined)
+  const recall = await other.tool('learning_plan', { courseId, compact: true, includeLesson: false })
+  assert.deepEqual(recall, { ...compact, workflow: { stage: 'practice', reason: 'checkpoint', quizId } })
   const resumed = await other.tool('learning_plan', { courseId })
   assert.equal(resumed.workflow.lesson, checkpoint.lesson)
   assert.deepEqual(resumed.resume, { sources: [{ ...checkpoint.sources[0], title: item.title, available: true }],
@@ -568,6 +623,7 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   const graded = await other.post('quiz_submit', { quizId, revision: hint.revision, answers: [[0]], assistance: [false] })
   assert.equal(graded.feedback[0].assisted, true)
   const afterFeedback = await other.tool('learning_plan', { courseId })
+  assert.deepEqual(afterFeedback.memory.topics, ['gradient'])
   assert.equal(afterFeedback.workflow.lesson, undefined)
   assert.deepEqual(afterFeedback.resume, resumed.resume)
   assert.equal(afterFeedback.evidence.assisted, 1)

@@ -2,6 +2,10 @@
 
 配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
+## 轻量续学与作答依据
+
+运行 `node --test test/learning-memory.test.js test/memory.test.js test/memory-service.test.js test/mcp.test.js` 和 `node scripts/memory-ui.mjs`。检查重启后能续学、简短回顾不含讲解、未作答的题目不算学过、跨课程记录可按来源核对。
+
 ## 题目复核与策略回放
 
 运行 `node --test test/item-quality.test.js test/policy-replay.test.js test/insights-service.test.js test/mcp.test.js` 和 `node scripts/insights-ui.mjs`。核对真实标签与选项的差异、同一时刻分组、历史截断、辅助和独立反证、评价冲突、清除与课程隔离。确认查看回放和临时请求不会修改长期偏好。

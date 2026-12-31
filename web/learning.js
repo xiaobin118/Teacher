@@ -197,7 +197,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
   const submit = launch.querySelector('[data-launch-submit]')
   launch.querySelector('[data-launch-goal]').hidden = score
   resume.hidden = true
-  function render({ courseId: id, goal, workflow, resume: details, routeSize, selectionReason }) {
+  function render({ courseId: id, goal, workflow, resume: details, routeSize, selectionReason, memory }) {
     const { stage, target, quizId, fileId, lesson } = workflow
     resumeId = id
     const review = stage === 'review' && !!target
@@ -217,6 +217,15 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
       <div data-launch-lesson hidden></div>`
     panel.querySelector('strong').textContent = '下一步 · ' + (stage === 'lesson' && lesson ? '阅读讲解，试着回答' : steps[stage])
     panel.querySelector('small').textContent = [home && goal, target, selectionReasons[selectionReason]].filter(Boolean).join(' · ')
+    if (!score && (memory?.topics?.length || memory?.current)) {
+      const summary = document.createElement('small')
+      summary.className = 'flow-memory'
+      summary.textContent = [
+        memory.topics?.length && '学过 · ' + memory.topics.join('、'),
+        memory.current && '上次学到 · ' + memory.current,
+      ].filter(Boolean).join('　')
+      panel.querySelector('.flow-title').after(summary)
+    }
     if (lesson) {
       const text = panel.querySelector('[data-launch-lesson]')
       text.hidden = false

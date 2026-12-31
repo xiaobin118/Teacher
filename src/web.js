@@ -133,8 +133,8 @@ export async function startWorkspace(run, options) {
       if (command.startsWith('library_')) return json(200, await readerLibrary(run, command, body))
       if (command === 'learning_flow') {
         if (options?.demo) return denied()
-        const { courseId, goal, workflow, resume, route: saved, recommendation } = await run('learning_plan', body)
-        return json(200, { courseId, goal, workflow, resume, routeSize: saved?.units.length,
+        const { courseId, goal, workflow, resume, memory, route: saved, recommendation } = await run('learning_plan', body)
+        return json(200, { courseId, goal, workflow, resume, memory, routeSize: saved?.units.length,
           selectionReason: recommendation?.selectionReason })
       }
       if (['learning_generate', 'learning_status', 'learning_cancel'].includes(command)) {

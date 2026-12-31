@@ -1,3 +1,4 @@
+import { validPoint, maxTopics, rememberPoints, shortMemory } from './core/learning-memory.js'
 import { z } from 'zod'
 import { courseId, sessionId, fail, scope } from './source-service.js'
 import { checkpointContext, resumeContext, resumeFields } from './learning-resume.js'
@@ -14,14 +15,18 @@ const style = z.strictObject({
   interactive: z.enum(['auto', 'always', 'never']), questions: z.int().min(0).max(8),
   hints: z.int().min(1).max(3), auto: z.boolean(),
 })
+const point = z.string().trim().max(32).refine(validPoint)
 const checkpoint = z.strictObject({
+  point: point.optional(),
+  covered: z.array(point).max(3).optional(),
   ...resumeFields,
   routeUnit: z.strictObject({ id: z.string().regex(/^u[1-9][0-9]?$/), revision: z.int().positive() }).optional(),
   courseId, sessionId, revision: z.int().positive(),
   lesson: z.string().max(2500).refine(text => !!text.trim() && text.isWellFormed() && !text.includes('\0')),
   quizId: sessionId.optional(), fileId: z.uuid().optional(),
 })
-const stored = checkpoint.extend({
+const stored = checkpoint.omit({ covered: true }).extend({
+  recentPoints: z.array(z.strictObject({ point, at: z.int().nonnegative() })).max(maxTopics).optional(),
   savedAt: z.int().nonnegative(),
   attempts: z.int().nonnegative(), deckCount: z.int().nonnegative(), studyRevision: z.int().nonnegative(),
 })
@@ -29,8 +34,9 @@ export const learningCommands = {
   learning_checkpoint: checkpoint,
   learning_style: z.strictObject({}),
   learning_style_save: z.strictObject({ revision: z.int().nonnegative(), style }),
-  learning_plan: z.strictObject({ courseId: courseId.optional(), goal: z.string().trim().min(1).max(240).optional(),
-    language: z.enum(['zh', 'en']).optional() }),
+  learning_plan: z.strictObject({ compact: z.boolean().optional(), includeLesson: z.boolean().optional(),
+    courseId: courseId.optional(), goal: z.string().trim().min(1).max(240).optional(),
+    language: z.enum(['zh', 'en']).optional() }).refine(a => a.includeLesson === undefined || a.compact === true),
 }
 
 // A hint leaves a lesson resumable. A submission or a newly prepared deck
@@ -78,7 +84,10 @@ async function saveCheckpoint(store, args, run, now) {
     args = { ...args, sources }
   }
   const context = checkpointContext(store, args, previous.value)
-  const value = { ...args, ...context, savedAt: now(), attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
+  const { covered = [], ...fields } = args
+  const savedAt = now()
+  const recentPoints = rememberPoints(previous.value?.recentPoints ?? [], covered, savedAt)
+  const value = { ...fields, ...context, savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
   store.writeResource('checkpoint-' + key, previous.revision, value, { ...owner, revision }, {
     ...guards, library, quizzes: quizRevision, ['study-' + key]: studyRevision, ['workspace-' + key]: workspace.revision,
   })
@@ -184,6 +193,7 @@ export async function runLearning(store, command, args, run, now) {
     const fresh = !matches.length && args.goal
     const plan = { style, goal: args.goal ?? '', candidates: matches.map(({ courseId, goal }) => ({ courseId, goal })),
       recommendation: { action: fresh ? 'start' : 'clarify', reason: fresh ? 'new' : matches.length ? 'ambiguous' : 'missing' } }
+    if (args.compact) return { goal: plan.goal, candidates: plan.candidates, workflow: workflowFor(plan) }
     return { ...plan, workflow: workflowFor(plan), reviewFamilies: [] }
   }
   const [{ courseId, goal, revision }] = matches
@@ -229,10 +239,16 @@ export async function runLearning(store, command, args, run, now) {
     .map(({ quizId, title, attempts }) => ({ quizId, title, attempts }))
   plan.recommendation = recommend(lesson, plan)
   if (pending && plan.recommendation.quizId === pending.quizId) plan.recommendation.selectionReason = pending.reason
-  plan.resume = resumeContext(store, owner, value, study)
+  if (!args.compact || (valid && value.routeUnit)) plan.resume = resumeContext(store, owner, value, study)
   if (valid && value.routeUnit && route.revision === value.routeUnit.revision &&
     plan.resume.sources.every(s => s.available)) route.activeUnitId = value.routeUnit.id
   plan.workflow = workflowFor(plan, valid ? value : null)
+  plan.memory = shortMemory({ checkpoint: value, valid, events, nodes, study, route, now: time })
+  if (args.compact) {
+    const workflow = { ...plan.workflow }
+    if (args.includeLesson === false) delete workflow.lesson
+    return { courseId, goal, status, memory: plan.memory, workflow }
+  }
   plan.reviewFamilies = plan.workflow.stage === 'review'
     ? [...new Set(events.filter(e => e.topic === plan.workflow.target && e.familyId).map(e => e.familyId))].slice(0, 16)
     : []

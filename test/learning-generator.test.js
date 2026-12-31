@@ -16,7 +16,7 @@ const question = i => ({
   options: ['cached mapping', 'page fault', 'page size'], answer: 0,
   hints: ['Consider the address.', 'Which result can be reused?'], explanation: 'PRIVATE explanation',
 })
-const sample = () => ({ source, lesson, questions: [question(1), question(2), question(3)] })
+const sample = () => ({ source, lesson, point: 'Address translation', questions: [question(1), question(2), question(3)] })
 
 // Only generation is substituted. The real planner, QuickJS preview, disk
 // revisions and job lifecycle all run against a fresh directory.
@@ -53,6 +53,9 @@ test('default lesson previews the UI, saves three ungraded questions and reuses 
   assert.match(prompts[0], /exactly 2 progressive hints/)
   assert.doesNotMatch(JSON.stringify(first), /PRIVATE|cached mapping|function render/)
   const { courseId, fileId, quizId } = first
+  const cues = await run('learning_plan', { courseId, compact: true, includeLesson: false })
+  assert.deepEqual(cues.memory, { topics: [], current: 'Address translation' })
+  assert.equal(cues.workflow.lesson, undefined)
   const before = store.read(courseId)
   assert.equal(before.session.revision, 1)
   const owner = { courseId, sessionId: before.session.sessionId }

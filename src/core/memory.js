@@ -11,6 +11,16 @@ function newestFirst(a, b) {
   return b.timestamp - a.timestamp || Number(a.correct) - Number(b.correct)
     || Number(b.kind === 'retention') - Number(a.kind === 'retention')
     || compare(a.courseId, b.courseId) || compare(a.kind, b.kind)
+    || compare(a.quizId ?? '', b.quizId ?? '') || (a.number ?? 0) - (b.number ?? 0)
+    || compare(a.familyId ?? '', b.familyId ?? '')
+}
+
+// Keep the desktop queue authoritative. An early successful check can
+// change the latest source without moving the already scheduled deadline.
+function reviewSource(row) {
+  if (!row) return null
+  const { status, intervalDays, dueAt, courseId, quizId, timestamp } = row
+  return { status, intervalDays, dueAt, courseId, quizId, timestamp }
 }
 
 function memoryState(checks) {
@@ -42,8 +52,12 @@ export function topicMemory(events, nodes, topic, now) {
   // Cross-topic transfer baselines must be checked before selecting the target.
   for (const { event, outcome } of measureAttempts(events, nodes, now)) {
     if (event.topic !== topic || typeof event.correct !== 'boolean') continue
-    const { timestamp, courseId, correct } = event
-    rows.push({ timestamp, courseId, kind: outcome, correct })
+    const { timestamp, courseId, correct, quizId, index, familyId } = event
+    const row = { timestamp, courseId, kind: outcome, correct }
+    if (quizId) row.quizId = quizId
+    if (Number.isSafeInteger(index) && index >= 0) row.number = index + 1
+    if (familyId) row.familyId = familyId
+    rows.push(row)
     if (!courses.has(courseId)) courses.set(courseId, { courseId, total: 0, correct: 0 })
     if (!roles.has(outcome)) continue
     count(independent, correct)
@@ -60,6 +74,6 @@ export function topicMemory(events, nodes, topic, now) {
     topic, state: rows.length ? memoryState(checks) : 'empty', independent, retention, transfer,
     courses: [...courses.values()].sort((a, b) => compare(a.courseId, b.courseId)),
     lastAt: rows[0]?.timestamp ?? null, lastIndependentAt: checks[0]?.timestamp ?? null,
-    dueAt: review?.dueAt ?? null, history, omitted: rows.length - history.length,
+    dueAt: review?.dueAt ?? null, review: reviewSource(review), history, omitted: rows.length - history.length,
   }
 }

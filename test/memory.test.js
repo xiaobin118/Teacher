@@ -17,7 +17,7 @@ test('empty topics ignore other topics, future observations and malformed timest
   const rows = invalid.map(timestamp => event(0, { timestamp }))
   rows.push(event(1, { topic: 'tlb' }))
   const expected = { topic: 'cache', state: 'empty', independent: empty, retention: empty,
-    transfer: empty, courses: [], lastAt: null, lastIndependentAt: null, dueAt: null,
+    transfer: empty, courses: [], lastAt: null, lastIndependentAt: null, dueAt: null, review: null,
     history: [], omitted: 0 }
   assert.deepEqual(memory(rows), expected)
   assert.deepEqual(memory([]), expected)
@@ -116,6 +116,29 @@ test('only the latest twelve redacted observations are shown while all evidence 
   assert.equal(report.omitted, 3)
   assert.deepEqual(report.history, Array.from({ length: 12 }, (_, i) => ({
     timestamp: (20 - i) * day, courseId: 'os', kind: i ? 'practice' : 'retry', correct: true,
+    quizId: 'q' + (20 - i), familyId: 'f' + (20 - i),
   })))
-  assert.doesNotMatch(JSON.stringify(report), /private|quizId|familyId|answers/)
+  assert.doesNotMatch(JSON.stringify(report), /private|sessionId|prompt|explanation|answers/)
+})
+
+test('source references are optional, one-based and stable when timestamps tie', () => {
+  const rows = [event(1, { index: 1 }), event(1, { index: 0 }), event(1, { quizId: 'a', index: 2 }),
+    event(2, { quizId: undefined, familyId: undefined })]
+  const report = memory(rows)
+  assert.deepEqual(report, memory(rows.toReversed()))
+  assert.deepEqual(report.history[0], { timestamp: 2 * day, courseId: 'os', kind: 'untagged', correct: true })
+  assert.deepEqual(report.history.slice(1).map(r => [r.quizId, r.number, r.familyId]),
+    [['a', 3, 'f1'], ['q1', 1, 'f1'], ['q1', 2, 'f1']])
+})
+
+test('the latest scheduling source can differ from the last observation and the date that set the deadline', () => {
+  const rows = [event(0), event(1), event(2, { courseId: 'lab' }), event(3, { assisted: true })]
+  const result = topicMemory(rows, [], 'cache', 3 * day)
+  assert.equal(result.history[0].quizId, 'q3')
+  assert.deepEqual(result.review, { status: 'scheduled', intervalDays: 3, dueAt: 4 * day,
+    courseId: 'lab', quizId: 'q2', timestamp: 2 * day })
+  assert.equal(result.dueAt, result.review.dueAt)
+  assert.deepEqual(memory([event(0, { assisted: true })]).review, {
+    status: 'assisted', intervalDays: null, dueAt: null, courseId: 'os', quizId: 'q0', timestamp: 0,
+  })
 })
