@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // Adapted from dsh-quiz-tutorial 3.5.0 client/src/student-model.js.
 
-import { independentAttempt, retainedAttempts } from './evidence.js'
+import { evidenceSource, independentAttempt, retainedAttempts } from './evidence.js'
 
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0
 
@@ -34,16 +34,26 @@ function bktEstimate(odds) {
 }
 
 export function studentModel(events, now) {
+  return estimate(events, now, false)
+}
+
+export function explainStudentModel(events, now) {
+  return estimate(events, now, true)
+}
+
+function estimate(events, now, explain) {
   const rows = []
   for (const [topic, group] of observationsByTopic(events, now)) {
     const questions = new Set()
     let odds = Math.log(p0) - Math.log1p(-p0)
     let successfulEvidenceCount = 0
     let failedEvidenceCount = 0
+    let latest
     let lastIndependentSuccessAt = null
     for (const event of group) {
       questions.add(JSON.stringify([event.quizId, event.index]))
       if (!independentAttempt(event)) continue
+      latest = event
       odds += event.correct ? success : failure
       if (event.correct) {
         successfulEvidenceCount++
@@ -52,6 +62,7 @@ export function studentModel(events, now) {
     }
     const independentEvidenceCount = successfulEvidenceCount + failedEvidenceCount
     rows.push({
+      ...(explain && { basis: evidenceSource(latest) }),
       topic, modelVersion: 'bkt-v1', policyVersion: 'teacher-independent-v1', calibrated: false,
       masteryEstimate: independentEvidenceCount ? bktEstimate(odds) : null,
       totalEvidenceCount: group.length, independentEvidenceCount, distinctQuestionCount: questions.size,

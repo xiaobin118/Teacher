@@ -3,12 +3,12 @@ import { courseId, sessionId as id, fail } from './shared/contracts.js'
 import { readEvidence } from './quiz-service.js'
 import { runGraph } from './graph-service.js'
 import { briefContext } from './teaching.js'
-import { studentModel } from './core/student-model.js'
-import { diagnoseMisconceptions } from './core/diagnosis.js'
+import { explainStudentModel } from './core/student-model.js'
+import { explainMisconceptions } from './core/diagnosis.js'
 import { dshReview, reviewQueue } from './core/review.js'
 import { transferPlan } from './core/transfer.js'
 import { summarizeAttempts } from './core/outcomes.js'
-import { topicMemory } from './core/memory.js'
+import { explainTopicMemory, topicMemory } from './core/memory.js'
 import { dailyPlan } from './core/daily.js'
 
 const strict = shape => z.strictObject(shape, { error: 'invalid' })
@@ -53,11 +53,14 @@ export async function runProgress({ store, now, run }, command, args) {
       return { history, omitted }
     }
     const rows = events.filter(e => e.topic === args.topic)
+    const memory = explainTopicMemory(events, nodes, args.topic, time)
+    const [estimate] = explainStudentModel(rows, time)
+    const { basis = null, ...model } = estimate ?? {}
     return {
-      ...topicMemory(events, nodes, args.topic, time),
-      model: studentModel(rows, time)[0] ?? null,
+      ...memory, basis: { ...memory.basis, model: basis },
+      model: estimate ? model : null,
       referenceReview: dshReview(rows, time)[0] ?? null,
-      misconceptions: diagnoseMisconceptions(rows, time),
+      misconceptions: explainMisconceptions(rows, time),
     }
   }
   if (command === 'review_queue' || command === 'daily_plan') {

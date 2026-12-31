@@ -1,5 +1,6 @@
 import { percent } from './percent.js'
 import { topicEditor } from './memory-editor.js'
+import { showBasis } from './memory-basis.js'
 
 const states = {
   empty: ['还没有作答记录', '先独立做一道新题，看看自己会怎么解。'],
@@ -15,14 +16,6 @@ const kinds = {
 const excluded = {
   retry: '重做原题', familiar: '见过题目或题族', assisted: '使用过帮助', unknown: '作答方式不明',
   untagged: '缺少题族标记', unlinked: '无法确认先修关系', noBaseline: '缺少此前作答记录', early: '复测间隔不足 7 天',
-}
-const reviewReasons = {
-  refresh: '独立首答有误，建议现在回顾，至少隔一天再独立尝试新题。',
-  scheduled: '独立答对后已安排复习。提前答对不会延长当前间隔。',
-  due: '已到复习时间。请换一道新题，先独立回想。',
-  assisted: '这次使用了帮助，尚需独立验证。',
-  unverified: '作答方式不明，暂不安排复习。',
-  retry: '重做或已见过的题不能用于延长复习间隔。',
 }
 const localTime = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
@@ -55,31 +48,7 @@ function overview(panel, data) {
       dates.append(pair)
     }
     panel.append(dates)
-    const { review } = data
-    if (review) {
-      const reason = el('div', '', 'memory-review')
-      const gap = review.intervalDays > 0 ? ' · 当前间隔 ' + review.intervalDays + ' 天' : ''
-      const trace = el('small')
-      trace.append('课程 ' + review.courseId + ' · 题集 ' + review.quizId + ' · ', time(review.timestamp))
-      reason.append(el('strong', '复习依据' + gap), el('p', reviewReasons[review.status]), trace)
-      panel.append(reason)
-    }
-    const { model, referenceReview, misconceptions } = data
-    if (model) {
-      const estimate = model.evidenceStatus === 'estimated'
-        ? (100 * model.masteryEstimate).toFixed(1) + '%' : '证据不足'
-      panel.append(el('p', 'BKT 估计 · ' + estimate + '（未校准，仅供参考） · 独立观测 ' + model.independentEvidenceCount + ' 次'))
-    }
-    if (referenceReview) {
-      const next = referenceReview.nextReviewAt
-      panel.append(el('small', '原版复习参考 · ' + (next == null ? '先做独立检查' : localTime.format(next))))
-    }
-    const phases = { suspected: '待辨析', repeated: '重复出现', needs_verification: '待定向验证',
-      improving: '已有改善迹象', needs_reassessment: '需要重新评估' }
-    for (const row of misconceptions) {
-      panel.append(el('p', '可能误区 · ' + row.misconceptionId + ' · ' + phases[row.state] +
-        ' · 支持 ' + row.supportingEvidenceCount + ' 次，反证 ' + row.counterevidenceCount + ' 次'))
-    }
+    showBasis(panel, data, { el, time, excluded, localTime })
   }
 }
 

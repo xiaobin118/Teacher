@@ -1,7 +1,7 @@
 // Copyright (c) 2026 karliar (xiaobin118)
 // SPDX-License-Identifier: MIT
 
-import { checkStatus, independentAttempt, retainedAttempts } from './evidence.js'
+import { checkStatus, evidenceSource, independentAttempt, retainedAttempts } from './evidence.js'
 import { observationsByTopic } from './student-model.js'
 
 const day = 86_400_000
@@ -20,6 +20,7 @@ function chronological(a, b) {
 function reviewTopic(events, now) {
   const seen = new Set()
   let latest = null
+  let basis = null
   let delayedChecks = 0
   let dueAt = null
   let intervalDays = null
@@ -44,8 +45,14 @@ function reviewTopic(events, now) {
       delayedChecks++
       intervalDays = intervals[Math.min(delayedChecks, intervals.length - 1)]
       dueAt = timestamp + intervalDays * day
+    } else {
+      // An early success changes the queue's context, not its deadline.
+      latest = event
+      continue
     }
-    // An early success updates context but never moves an existing deadline.
+    // A miss exactly at the deadline replaces the basis even when dueAt
+    // happens to have the same numeric value as before.
+    basis = event
     latest = event
   }
   const source = latest ?? events.at(-1)
@@ -53,8 +60,18 @@ function reviewTopic(events, now) {
   let status
   if (!latest) status = checkStatus(source)
   else status = !latest.correct ? 'refresh' : dueAt <= now ? 'due' : 'scheduled'
-  return { topic, courseId, quizId, timestamp, correct: latest?.correct ?? null,
+  const row = { topic, courseId, quizId, timestamp, correct: latest?.correct ?? null,
     status, dueAt, intervalDays, delayedChecks }
+  return { row, basis: basis ?? source }
+}
+
+// Call with a single topic's evidence. Without an independent observation,
+// identify the same attempt the queue used to explain the missing deadline.
+export function reviewWithBasis(events, now) {
+  const group = retainedAttempts(events, now)
+  if (!group.length) return { review: null, basis: null }
+  const { row, basis } = reviewTopic(group, now)
+  return { review: row, basis: evidenceSource(basis) }
 }
 
 // Input is readEvidence(store), already scoped to current course sessions.
@@ -65,7 +82,7 @@ export function reviewQueue(events, now) {
     if (!groups.has(event.topic)) groups.set(event.topic, [])
     groups.get(event.topic).push(event)
   }
-  return [...groups.values()].map(group => reviewTopic(group, now)).sort((a, b) =>
+  return [...groups.values()].map(group => reviewTopic(group, now).row).sort((a, b) =>
     priority[a.status] - priority[b.status] || a.dueAt - b.dueAt || compare(a.topic, b.topic))
 }
 

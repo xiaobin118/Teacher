@@ -40,6 +40,8 @@ GitHub Actions 在 Windows、Ubuntu 上分别用 Node 22 和 24 执行质量检�
 
 运行 `node --test test/learning-memory.test.js test/memory.test.js test/memory-service.test.js test/mcp.test.js` 和 `node scripts/memory-ui.mjs`。检查重启后能续学、简短回顾不含讲解、未作答的题目不算学过、跨课程记录可按来源核对。
 
+用 `node --test test/memory-basis.test.js test/review-basis.test.js test/diagnosis-basis.test.js` 检查复习日期依据、延迟复测、实际误选、定向反证与超期提醒。浏览器回归展开「判断依据与局限」，验证跨页作答、窄屏、提前答对和 31 天后回访。原版 DSH 对照结果与 MCP 摘要均应保持不变。
+
 ## 题目复核与策略回放
 
 运行 `node --test test/item-quality.test.js test/policy-replay.test.js test/insights-service.test.js test/mcp.test.js` 和 `node scripts/insights-ui.mjs`。核对真实标签与选项的差异、同一时刻分组、历史截断、辅助和独立反证、评价冲突、清除与课程隔离。确认查看回放和临时请求不会修改长期偏好。

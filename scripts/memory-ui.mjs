@@ -25,6 +25,8 @@ try {
     const { revision } = await run('quiz_save', { courseId, quizId, title: 'PRIVATE title', questions: [{
       type: 'single', prompt: quizId === 'page-check' ? prompt : 'PRIVATE ' + quizId,
       options: ['PRIVATE A', 'PRIVATE B'], correct: [0],
+      ...(quizId === 'page-check' && { optionMisconceptions: [null, 'page-frame'] }),
+      ...(quizId === 'recent-0' && { verificationTargets: ['page-frame'] }),
       explanation: 'PRIVATE explanation', role, familyId: 'family.' + quizId, knowledgeId,
     }] })
     await run('quiz_submit', { quizId, revision, answers: [[correct ? 0 : 1]], assisted: false })
@@ -78,6 +80,22 @@ try {
   assert.equal(await page.getAttribute('.memory-review time', 'datetime'), new Date(clock).toISOString())
   assert.match(await page.innerText('.memory-history'), /第 1 题/)
   assert.doesNotMatch(await page.innerText('#memory'), /PRIVATE|family\./)
+  const expand = async () => {
+    await page.click('.memory-basis > summary')
+    await page.waitForSelector('.memory-basis[open]')
+  }
+  await expand()
+  assert.match(await page.innerText('[data-basis=latest]'), /延迟复测.*|最近独立首答/)
+  assert.match(await page.innerText('[data-basis=prior]'), /systems.*translation.*第 1 题/)
+  assert.match(await page.innerText('.memory-basis'), /未校准/)
+  await page.click('.memory-hypothesis > summary')
+  assert.match(await page.innerText('[data-basis=support]'), /architecture.*page-check/)
+  assert.deepEqual(calls, [{ topic }])
+  await capture('memory-basis')
+  await page.setViewportSize({ width: 360, height: 740 })
+  assert.ok(await page.locator('.memory-body').evaluate(node => node.scrollWidth <= node.clientWidth))
+  await page.setViewportSize({ width: 1320, height: 1100 })
+  await page.click('.memory-basis > summary')
   await page.locator('.memory-source button').first().click()
   await page.waitForSelector('.memory-source:has-text("family.page-check")')
   await capture('memory-detail')
@@ -153,6 +171,10 @@ try {
   clock += day
   for (let i = 0; i < 12; i++) await attempt('architecture', 'recent-' + i, 'practice', true)
   await reviewTopic(topic, 'initial')
+  await expand()
+  await page.click('.memory-hypothesis > summary')
+  assert.match(await page.innerText('[data-basis=counter]'), /recent-0/)
+  assert.match(await page.innerText('[data-basis=support]'), /page-check/)
   assert.equal(await check.count(), 0)
   await page.click('#memory [data-history-more]')
   await editMapping()
@@ -162,6 +184,18 @@ try {
   await page.waitForSelector('#memory [data-topic-notice]:has-text("已重新读取")')
   assert.equal(edits.at(-1).target, 'os.page')
   assert.equal((await run('topic_memory', { topic: 'os.page' })).history.length, 1)
+  await page.keyboard.press('Escape')
+  clock += 60000
+  await attempt('architecture', 'early-pass', 'practice', true)
+  await reviewTopic(topic, 'initial')
+  await expand()
+  assert.match(await page.innerText('[data-basis=review]'), /recent-0/)
+  assert.match(await page.innerText('[data-basis=latest]'), /early-pass/)
+  await page.keyboard.press('Escape')
+  clock += 31 * day
+  await reviewTopic(topic, 'initial')
+  assert.match(await page.innerText('.memory-limit'), /超过 30 天/)
+  assert.equal(await page.locator('.memory-hypothesis').count(), 0)
   assert.deepEqual(errors, [])
   console.log('Passed learning history, evidence, review rationale and topic correction, cancellation and restoration')
 } finally {

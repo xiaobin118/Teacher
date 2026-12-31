@@ -3,6 +3,15 @@
 
 export const recent = 30 * 86_400_000
 
+// Only local, immutable locators belong in the explanation. Never copy the
+// event itself (session, choices, hints or answer content).
+export function evidenceSource(event) {
+  if (!event) return null
+  const { courseId, quizId, timestamp, index } = event
+  const number = Number.isSafeInteger(index) && index >= 0 ? index + 1 : null
+  return { courseId, quizId, number, timestamp }
+}
+
 export function attemptExclusion(event) {
   if (event.retry) return 'retry'
   if (event.familiar) return 'familiar'

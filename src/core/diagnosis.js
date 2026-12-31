@@ -1,7 +1,7 @@
 // Copyright (c) 2026 karliar (xiaobin118)
 // SPDX-License-Identifier: MIT
 
-import { independentAttempt, recent, retainedAttempts } from './evidence.js'
+import { evidenceSource, independentAttempt, recent, retainedAttempts } from './evidence.js'
 import { HISTORY_STABLE_ID_PATTERN } from './validation.js'
 
 const id = value => typeof value === 'string' && HISTORY_STABLE_ID_PATTERN.test(value)
@@ -45,7 +45,7 @@ function classifyMisconceptionState(row, lastCounter, lastFailure) {
 // DSH deriveMisconceptionEvidence / aggregateMisconceptions, scoped by topic.
 // First collect actual distractors, then check explicit targets against their
 // supporting question keys. Never mine prompts or legacy question-level tags.
-function targets({ rows, independent }) {
+function targets({ rows, independent }, explain = false) {
   const groups = new Map()
   for (const e of independent) {
     if (e.correct) continue
@@ -70,7 +70,7 @@ function targets({ rows, independent }) {
       distinctQuestions: questions.size, distinctFamilies: new Set(support.map(e => e.familyId)).size,
       distinctDecks: new Set(support.map(e => e.quizId)).size, lastSupportingAt: support.at(-1).timestamp,
     }
-    let lastCounter = -1, lastFailure = -1
+    let lastCounter = null, lastFailure = null
     const claimed = new Set()
     for (const e of checks) {
       const key = questionKey(e)
@@ -79,13 +79,18 @@ function targets({ rows, independent }) {
       if (fresh) claimed.add(claim)
       if (fresh && e.correct) {
         row.counterevidenceCount++
-        lastCounter = e.timestamp
+        lastCounter = e
       } else {
         row.inconclusiveCount++
-        if (fresh) lastFailure = e.timestamp
+        if (fresh) lastFailure = e
       }
     }
-    row.state = classifyMisconceptionState(row, lastCounter, lastFailure)
+    row.state = classifyMisconceptionState(row, lastCounter?.timestamp ?? -1, lastFailure?.timestamp ?? -1)
+    if (explain) row.basis = {
+      support: evidenceSource(support.at(-1)),
+      counter: evidenceSource(lastCounter),
+      failure: evidenceSource(lastFailure),
+    }
     result.push(row)
   }
   return result.sort((a, b) => priority.indexOf(a.state) - priority.indexOf(b.state)
@@ -96,6 +101,10 @@ function targets({ rows, independent }) {
 
 export function diagnoseMisconceptions(events, now) {
   return targets(replay(events, now))
+}
+
+export function explainMisconceptions(events, now) {
+  return targets(replay(events, now), true)
 }
 
 // Legacy tags remain tentative probes with their original topic-wide expiry.

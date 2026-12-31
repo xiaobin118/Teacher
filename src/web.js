@@ -29,7 +29,7 @@ const assets = new Map(['/index.html', '/app.js', '/route.js', '/research.js', '
   '/practice.js', '/practice.css', '/practice-worker.js', '/src/core/practice-math.js', '/src/core/practice-code.js',
   '/src/core/practice-runner.js',
   '/outcomes.js', '/outcomes.css',
-  '/memory.js', '/memory-editor.js', '/memory.css', '/percent.js',
+  '/memory.js', '/memory-basis.js', '/memory-editor.js', '/memory.css', '/percent.js',
   '/daily.js', '/daily.css',
   '/materials.js', '/materials.css',
   '/model.js', '/model.css', '/src/core/model.js',

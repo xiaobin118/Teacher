@@ -38,6 +38,10 @@ test('topic memory is a read-only projection of current sessions across restart,
   const report = await read()
   assert.deepEqual(files(), snapshot)
   assert.equal(report.state, 'lapsed')
+  const latest = { courseId: 'os', quizId: 'cache.retention', number: 1, timestamp: clock }
+  const prior = { courseId: 'systems', quizId: 'cache.practice', number: 1, timestamp: clock - 7 * day }
+  assert.deepEqual(report.basis, { latest, prior, retention: latest, review: latest, model: latest,
+    stale: false, excluded: {} })
   assert.equal(report.courses.length, 2)
   assert.deepEqual(report.retention, { total: 1, correct: 0 })
   assert.deepEqual(report.review, { status: 'refresh', intervalDays: 0, dueAt: clock,
@@ -47,6 +51,8 @@ test('topic memory is a read-only projection of current sessions across restart,
   await run('archive', { courseId: 'systems', sessionId: first.sessionId, revision: 2 })
   await run('start', { courseId: 'systems', goal: 'Other' })
   const updated = await read()
+  assert.deepEqual(updated.basis, { latest: null, retention: null, prior: null, review: latest,
+    model: latest, stale: false, excluded: { noBaseline: 1 } })
   assert.equal(updated.courses.length, 1)
   assert.equal(updated.state, 'unverified')
   assert.equal(updated.history[0].kind, 'noBaseline')
@@ -80,9 +86,13 @@ test('desktop restart 31 days later traces a cross-course check and separates re
   assert.equal(unknown.referenceReview, null)
   assert.equal(unknown.review, null)
   assert.deepEqual(unknown.history, [])
+  assert.deepEqual(unknown.basis, { latest: null, retention: null, prior: null, model: null,
+    review: null, stale: false, excluded: {} })
   const before = await later('topic_memory', { topic })
   assert.equal(before.model.evidenceStatus, 'insufficient_evidence')
   assert.equal(before.model.calibrated, false)
+  assert.equal(before.basis.stale, true)
+  assert.equal(before.basis.latest.timestamp, firstDay)
   assert.deepEqual(before.review, { status: 'due', intervalDays: 1, dueAt: firstDay + day,
     courseId: 'physics', quizId: 'paper', timestamp: firstDay })
   assert.equal((await later('daily_plan', {})).items[0].kind, 'retention')
@@ -95,6 +105,9 @@ test('desktop restart 31 days later traces a cross-course check and separates re
   ])
   const after = await restart()('topic_memory', { topic })
   assert.equal(after.state, 'retained')
+  const last = { courseId: 'simulation', quizId: 'program', number: 2, timestamp: clock }
+  assert.deepEqual(after.basis, { latest: last, retention: last, model: last, review: last, prior: null,
+    stale: false, excluded: { familiar: 1 } })
   assert.deepEqual(after.independent, { total: 2, correct: 2 })
   assert.deepEqual(after.retention, { total: 1, correct: 1 })
   assert.equal(after.model.independentEvidenceCount, 2)
