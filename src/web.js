@@ -14,6 +14,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/src/core/experiment-trace.js',
   '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
   '/personal.js', '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js',
+  '/interactive.js', '/interactive.css', '/studio.js', '/interactive-worker.js', '/src/core/interactive.js', '/src/core/ui-schema.js',
   '/quick-import.js', '/checkpoint.js', '/slides.js',
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
@@ -78,7 +79,7 @@ export async function startWorkspace(run, options) {
   const token = randomBytes(32).toString('hex')
   let host
   const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
-    res.setHeader('Content-Security-Policy', req.url === '/practice-worker.js' ? workerPolicy : policy)
+    res.setHeader('Content-Security-Policy', ['/practice-worker.js', '/interactive-worker.js'].includes(req.url) ? workerPolicy : policy)
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')

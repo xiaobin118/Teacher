@@ -1,3 +1,4 @@
+import { previewUI } from './interactive-preview.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { createAgentBridge, listener, response } from './agent-bridge.js'
 import { commands, publicError } from './service.js'
@@ -111,6 +112,25 @@ export function createServer(run) {
     }
     return workspace
   }
+  server.registerTool('teacher_ui_save', {
+    description: 'On request generate an interactive lesson, validate its initial view, save locally and return a private URL to open. Use the Teacher skill for the API. source defines function render(state,event) returning {state,blocks}. No DOM or network. Omit courseId to create a course. Never share the URL or include secrets.',
+    inputSchema: commands.workspace_ui.pick({ title: true, source: true, courseId: true }).partial({ courseId: true }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async ({ title, source, courseId }) => {
+    try {
+      await previewUI(source)
+      const { url } = await openWorkspace()
+      const session = courseId ? await run('open', { courseId }) :
+        await run('start', { courseId: 'course-' + crypto.randomUUID(), goal: title })
+      const owner = { courseId: session.courseId, sessionId: session.sessionId }
+      const { revision } = await run('workspace_get', owner)
+      const result = await run('workspace_ui', { ...owner, revision, title, source })
+      return { content: [{ type: 'text', text: JSON.stringify({ ...result, courseId: session.courseId,
+        url: url + '/ui/' + session.courseId + '/' + result.fileId }) }] }
+    } catch (error) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(publicError(error)) }] }
+    }
+  })
   function workspaceTool(name, description, summary) {
     server.registerTool(name, {
       description, inputSchema: commands.list,

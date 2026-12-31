@@ -92,6 +92,8 @@ node --test test/evidence.test.js test/diagnosis.test.js test/quiz-service.test.
 
 ## 工作区回归
 
+动态互动课执行 `node --test test/interactive.test.js` 和 `node scripts/interactive-ui.mjs`。检查非法视图、超时、状态隔离、工具保存、跨课程搜索和重新打开。
+
 运行 `npm run test:ui` 时一并验证多文件目录、随堂自测、实验基线和合成 PPTX。检查会话资料导入用 `node --test test/mcp.test.js`。
 
 - 运行 `node --test test/workspace-service.test.js test/document.test.js test/web.test.js` 检查课程隔离、版本冲突、本机公式资源与导入内容安全。

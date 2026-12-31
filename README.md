@@ -61,6 +61,33 @@ npm run workspace
 
 > 请打开 Teacher 里「弄懂递归的终止条件」这门课。先问我一个能看出我哪里不懂的问题，等我回答。每次只讲一步，并用 teacher_step 更新课程进度。
 
+### 让 Codex 生成一节互动课
+
+**先体验**　运行 `npm run demo -- --ui`，打开终端给出的链接，在顶部切换波形、二分查找与唐诗。演示不写入个人空间。
+
+**生成自己的互动课**　直接在已连接 Teacher 的 Codex 会话中描述想做的操作，也可在工作台点 **互动课 → 设计互动课**，选课程、写需求，再点「复制给 Codex」。
+
+> 用 Teacher 做一节波的干涉互动课。让我先猜什么时候两列波会抵消，再拖动相位差。同步画出两列波、合成波和相量图。请用 teacher_ui_save 保存并打开。
+
+![拖动相位差，对照两列波、合成波与相量图](docs/images/waves.png)
+
+Codex 按学习内容生成交互逻辑。Teacher 在本机运行并保存页面。从个人空间的「互动课」可找回它。操作状态只保留到重置或离开，独立作答仍由课程测验记录。
+
+<details>
+<summary>看看算法和古诗怎样交互</summary>
+
+**二分查找** 先猜下一轮区间，再逐步排除元素，核对中点和决策表。
+
+![二分查找分步演示](docs/images/binary-search.png)
+
+**唐诗拾字** 选择缺失的意象，揭示原句和讲解，再读下一首。
+
+![唐诗互动阅读](docs/images/poetry.png)
+
+</details>
+
+[三份可预览的源文件与组件说明](docs/dynamic-ui.md) · [安装或更新 Codex 插件](docs/codex.md)
+
 ### 导入自己的讲义
 
 **资料已在 Codex 会话里**，直接选中文件或指定仓库中的文档，发送下面的请求即可。请先确认这些资料可以在当前会话中使用。
@@ -270,6 +297,7 @@ $s.prompt
 | `teacher_experiment_save` / `teacher_experiment_list` / `teacher_experiment_open` | 对应的 experiment_* 命令 | 设计、保存、查找或查看实验 |
 | `teacher_quiz_save` / `teacher_quiz_list` | quiz_save / quiz_list | 生成题集、查看进度 |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |
+| `teacher_ui_save` | — | 校验并保存自定义互动课，返回本机专用链接 |
 | `teacher_import` | — | 按明确请求保存选定资料的文本，创建课程或追加资料 |
 | `teacher_home` | — | 打开个人空间，查看学习目标与复习计数 |
 | `teacher_workspace` | npm run workspace | 按需打开本地工作台，返回私有链接 |

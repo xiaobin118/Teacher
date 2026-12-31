@@ -1,0 +1,55 @@
+.interactive {
+  container-type:inline-size; min-width:0; color:#191919; background:white;
+  font-size:13px; line-height:1.6; overflow-wrap:anywhere; font-variant-numeric:tabular-nums
+}
+.interactive .interactive-bar {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+  padding-bottom:10px; margin-bottom:14px; border-bottom:1px solid #ddd
+}
+.interactive-bar > strong { font-size:15px; font-weight:620; margin-right:auto }
+.interactive-bar > small { color:#555; font-size:12px }
+.interactive .interactive-body { display:grid; grid-template-columns:minmax(0,1fr); gap:14px }
+.interactive-body[inert] { opacity:.58 }
+.interactive [data-block] { min-width:0; margin:0; padding:0; border:0 }
+.interactive [data-block=heading] h3 { font-size:16px; line-height:1.45; margin:4px 0 0 }
+.interactive [data-block=text] { white-space:pre-wrap }
+.interactive [data-block=math] { overflow:auto }
+.interactive .katex-display { width:max-content; min-width:100%; margin:.35em 0 }
+.interactive [data-block=group] { display:flex; flex-wrap:wrap; gap:14px; align-items:start }
+.interactive [data-block=group] > * { flex:1 1 190px }
+.interactive [data-block=group] > [data-block=button] { flex:0 1 auto }
+.interactive [data-block=scene] { background:#fafafa; border-radius:6px }
+.interactive [data-block=scene] svg { display:block; width:100%; max-height:min(55vh,480px); margin:0 auto }
+.interactive svg [role=button],.interactive svg[role=button] { cursor:pointer }
+.interactive svg [role=button]:hover { opacity:.72 }
+.interactive svg [role=button]:focus-visible { stroke:black; stroke-width:2px }
+.interactive [data-block=table] { max-height:350px; overflow:auto; border-block:1px solid #ddd }
+.interactive table { width:100%; border-collapse:collapse; text-align:left; font-size:13px }
+.interactive :is(td,th) { padding:6px 10px; white-space:pre-wrap; min-width:60px; border:none }
+.interactive th { position:sticky; top:0; background:#f4f4f4; font-weight:600 }
+.interactive tr + tr td { border-top:1px solid #eee }
+.interactive [data-block=choices] legend { font-weight:550; padding:0; margin-bottom:6px }
+.interactive [data-block=choices] button { margin:0 6px 5px 0 }
+.interactive :is(button,input[type=text]) {
+  min-width:0; max-width:100%; color:#191919; font:inherit; background:#fff;
+  border:1px solid #ccc; border-radius:6px; padding:5px 12px; overflow-wrap:anywhere
+}
+.interactive button:enabled:hover { background:#eee; color:#111 }
+.interactive button[aria-pressed=true],.interactive [data-block=button] button,
+.interactive [data-interactive-retry] { background:#181818; color:#fff; border-color:#181818 }
+.interactive [data-block=input],.interactive [data-block=range] {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:6px 12px
+}
+.interactive [data-block=input] span { grid-column:1/-1 }
+.interactive input[type=text] { width:100% }
+.interactive [data-block=range] output { grid-area:1/2; font-weight:600 }
+.interactive input[type=range] {
+  grid-column:1/-1; width:100%; accent-color:#191919; margin:0;
+  min-width:0; height:22px; padding:0; cursor:pointer
+}
+@container(max-width:390px) {
+  .interactive .interactive-bar { gap:6px }
+  .interactive .interactive-bar > strong { flex:1 1 140px }
+  .interactive [data-block=group] { gap:10px }
+  .interactive button { padding:6px 9px }
+}

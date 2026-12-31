@@ -482,6 +482,7 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     function showFile(file) {
       if (!mounted()) return
       releaseChat?.()
+      if (file.kind === 'interactive') return onNavigate('studio', { courseId, fileId: file.id })
       activeFile = file
       browse.setAttribute('aria-expanded', 'false')
       layout.classList.add('guide-folded')

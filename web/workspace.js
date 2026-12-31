@@ -235,7 +235,7 @@ export function mountWorkspace({ layout, outline, call, courseId, sessionId, uni
     const query = search.value.trim().toLowerCase()
     const expanded = new Set([...groups.querySelectorAll('details[open]')].map(node => node.dataset.kind))
     groups.replaceChildren()
-    for (const [kind, name] of Object.entries(kinds)) {
+    for (const [kind, name] of Object.entries({ ...kinds, interactive: '互动课' })) {
       const files = state.files.filter(f => f.kind === kind && f.title.toLowerCase().includes(query))
       if (query && !files.length) continue
       const folder = el('details')
@@ -249,7 +249,8 @@ export function mountWorkspace({ layout, outline, call, courseId, sessionId, uni
         if (file.id === current.file?.id) item.setAttribute('aria-current', 'page')
         folder.append(item)
       }
-      folder.append(button('添加' + name, () => importFile(kind)))
+      if (kind === 'interactive') folder.append(button('设计互动课', () => onNavigate('studio')))
+      else folder.append(button('添加' + name, () => importFile(kind)))
       groups.append(folder)
     }
   }

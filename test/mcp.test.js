@@ -69,7 +69,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
     ['bridge_reply', 'bridge_wait', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'home', 'import', 'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
-      'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
+      'source_search', 'start', 'step', 'teach', 'topic_memory', 'ui_save', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
   const focus = tools.find(tool => tool.name === 'teacher_graph_focus')

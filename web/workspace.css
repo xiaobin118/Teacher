@@ -95,3 +95,12 @@
 .checkpoint button:hover,.checkpoint button[aria-pressed=true] { background:#eee }
 .checkpoint button[data-correct=true] { background:#161616; color:white; opacity:1 }
 .checkpoint .checkpoint-action { border:0; justify-self:start; text-decoration:underline; padding:0; font-size:12px }
+
+.studio-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:14px }
+.studio-bar select { flex:1 1 150px; min-width:0; max-width:100%; text-overflow:ellipsis; padding:7px 10px; border:1px solid #ddd; border-radius:6px; background:white }
+.studio-bar label { cursor:pointer }
+.studio-create { border:1px solid #ddd; border-radius:10px; padding:clamp(14px,3vw,28px) }
+.studio-create h2 { margin:0; font-size:18px }
+.studio-create p,.studio-status,#studio > small { display:block; color:#666; margin:10px 0; font-size:12px }
+.studio-create textarea { width:100%; padding:12px; min-height:100px; resize:vertical; border:1px solid #ccc; border-radius:6px; margin:8px 0 }
+.studio-create .studio-bar { margin:0 }

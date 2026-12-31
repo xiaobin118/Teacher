@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="./document.css">
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./btw.css">
+  <link rel="stylesheet" href="./interactive.css">
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -46,6 +47,7 @@
       <button data-page="home" aria-current="page"><svg class="ico"><use href="#i-home"/></svg>工作台</button>
       <button data-page="map"><svg class="ico"><use href="#i-map"/></svg>知识图谱</button>
       <small>练习与复习</small>
+      <button data-page="studio"><svg class="ico" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM10 8l6 4-6 4z"/></svg>互动课</button>
       <button data-page="lab"><svg class="ico"><use href="#i-lab"/></svg>实验室</button>
       <button data-page="quiz"><svg class="ico"><use href="#i-quiz"/></svg>测验练习</button>
       <button data-page="debug" hidden><svg class="ico" viewBox="0 0 24 24"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>读码调试</button>
@@ -77,6 +79,7 @@
           <button id="first-import" class="cta">＋ 导入资料</button>
           <button class="plain" data-page="map">知识图谱</button>
           <button class="plain" data-page="review">复习计划</button>
+          <button class="plain" data-page="studio">互动课</button>
           <button id="codex-start" class="plain">复制 Codex 指令</button>
         </div>
         <p id="codex-info" role="status">导入讲义、整理知识点，或在 Codex 中使用 Teacher。无需关联会话。</p>
@@ -130,6 +133,7 @@
     <section id="debug" hidden></section>
     <section id="review" hidden></section>
     <section id="outcomes" hidden></section>
+    <section id="studio" hidden></section>
     <section id="lab" hidden></section>
     <section id="lesson" hidden></section>
     </div>

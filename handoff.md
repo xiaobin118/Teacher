@@ -13,6 +13,8 @@
 
 ### Workspace First 已交付范围
 
+[动态互动课](docs/dynamic-ui.md) 由 Codex 编写逻辑并调用 teacher_ui_save 保存。QuickJS 在单独的 worker 里运行，生成的视图只能使用受限组件。页面重开时从初始状态开始。
+
 支持宿主调用 teacher_import 传入指定材料的文本、拖入多份文件和 PPTX 提取。讲义 checkpoint 只做本页反馈。实验室复用已有递推模型绘图与预测。公开仓库仅请求 README，仍需验证真实联网环境。
 
 首页常驻个人学习空间，支持跨课搜索。导入预览不创建课程。Codex 插件入口见 [安装说明](docs/codex.md)，teacher_home 无需传 ID。个人工作台不预置练习。示例在 README 和 `npm run demo`。导入主教材后进入三栏工作区，正文默认 14 px。可添加讲义、作业、代码和论文，选中后临时提问，显式保存笔记。右侧可手动关联 Codex 线程、查看待复习项。进度仍由宿主写入。
@@ -45,7 +47,7 @@
 | --- | --- |
 | [首次使用](README.md#快速开始) | 正常首页只需输入目标，课程 ID 自动生成。可直接开课或创建后导入资料。已有课程保留。七张实拍截图见 README。CS336、七门课图谱、预设实验在独立的 `npm run demo`。 |
 | [课程与检索](docs/3.3.md) | 支持教材、课程网页、讲义选段、本页与本课检索、跨章对照和行号。每课一份主教材，另可手动添加补充资料。Workspace 多资料增量索引待做。 |
-| [Agent Bridge](docs/agent-bridge.md) | 仅保留接口供旧客户端使用。当前 31 个 MCP 工具，侧问不会调用桥接。 |
+| [Agent Bridge](docs/agent-bridge.md) | 仅保留接口供旧客户端使用。当前 32 个 MCP 工具，侧问不会调用桥接。 |
 | 宿主验证 | Codex 0.153.4 App Server 已用固定回复实测工具往返，没有测试模型推理质量。ChatGPT Desktop 只完成模拟客户端测试，待真机验收。用户要求优先 ChatGPT / Codex，Claude Code 桥接只列入后续计划。 |
 | [课程题集](docs/quiz.md) | 单多选精确判分、提示、逐题帮助标记、错题重练、独立首答、迁移与延迟复测已有实现。见 [统计口径](docs/1.5.md)。 |
 | [计算与编程](docs/practice.md) | 合并在「测验练习」下。数学与计算机基础算式、隔离 JavaScript 测试共 13 个题型。草稿与状态仅在标签页中。未写入课程证据。读码调试是内置 Python 轨迹模拟。 |

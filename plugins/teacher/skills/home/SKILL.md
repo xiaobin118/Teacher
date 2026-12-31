@@ -27,3 +27,25 @@ For interactive reading, optionally add a fenced `checkpoint` block to a short M
 ```
 
 For a requested interactive experiment, call `teacher_experiment_save` with the course ID and a `model` for adjustable numeric parameters, or a `spec` for a sequence of states or code trace. Base the example on the selected material. Include a prediction question, units and a follow-up in a new situation. Check the saved experiment using `teacher_experiment_open`, then invite the learner to predict before revealing the result. Never submit an observation for them.
+
+## Generate a custom interactive lesson
+
+For a learner-designed interface, visual simulation, clickable diagram, stepper or recall activity, use `teacher_ui_save({title,source,courseId?})`. Prefer it for custom layouts and behavior. Keep the existing experiment tool for its standard model and trace workflows. Reuse the requested course ID. Omit it only to create a course. Open the returned private URL locally without displaying its token. The tool validates the initial view. Check transitions when available. Never treat UI activity as graded evidence.
+
+Write complete synchronous JavaScript source up to 20,000 characters. Each event runs in a fresh isolated QuickJS context without DOM, network or imports. The first call is `render({}, {id:'init',value:null})`. Return a JSON-compatible state object and the complete next screen. Choose controls for the subject. Give the learner a concrete prediction to test.
+
+```js
+function render(state, event) {
+  const x = event.id === 'x' ? event.value : state.x ?? 2
+  return {state:{x}, blocks:[
+    {type:'heading',text:'Area of a square'},
+    {type:'range',id:'x',label:'Side (cm)',min:1,max:10,step:1,value:x},
+    {type:'math',text:'A=' + x + '^2=' + x*x},
+    {type:'text',text:'What happens to the area when the side doubles?'}
+  ]}
+}
+```
+
+Each block has a `type`. Use heading/text/math with text (KaTeX without delimiters for math), group with children, table with string columns and equal-width rows of strings. Controls have unique stable IDs matching `[a-zA-Z][a-zA-Z0-9_-]{0,48}` except init, and a label. Button sends true. Range needs min/max/step/value and sends a number. Choices needs options (string array) and value (zero-based index or -1) and sends an index. Input takes a string value and sends text on submit. Use lowercase types.
+
+Scene blocks use `{type:'scene',width,height,items}`. Items use line (x1,y1,x2,y2), rect (x,y,width,height), circle (cx,cy,r), text (x,y,text,size) or path (d). Give each item a lowercase type. Use optional fill, stroke and strokeWidth with black, white, none or grayscale hex colors. An optional unique id on the scene sends {x,y} on click, and an id on a shape sends true. Keep each frame within 65,536 serialized characters, 80 total blocks, depth 4 and 400 total shapes. Keep learner data, secrets and access URLs out of source.

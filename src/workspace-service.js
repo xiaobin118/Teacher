@@ -22,6 +22,7 @@ export const workspaceCommands = {
   workspace_get: z.strictObject(owner),
   workspace_file: z.strictObject({ ...owner, fileId: id }),
   workspace_add: z.strictObject({ ...version, ...file }),
+  workspace_ui: z.strictObject({ ...version, title, source: required(20000) }),
   workspace_note: z.strictObject({ ...version, ...note }).refine(location),
   workspace_thread: z.strictObject({ ...version, ...thread }),
   workspace_remove: z.strictObject({ ...version, type: z.enum(['note', 'thread']), id }),
@@ -31,7 +32,7 @@ const entries = (schema, limit) => z.array(schema).max(limit)
   .refine(rows => new Set(rows.map(row => row.id)).size === rows.length)
 const workspace = z.strictObject({
   ...owner,
-  files: entries(z.strictObject({ id, ...file }), limits.files),
+  files: entries(z.strictObject({ id, ...file, kind: file.kind.or(z.literal('interactive')) }), limits.files),
   notes: entries(z.strictObject({ id, ...note, timestamp: z.int().nonnegative() }).refine(location), limits.notes),
   threads: entries(z.strictObject(thread), limits.threads),
 }).refine(({ files, notes }) => notes.every(n => !n.fileId || files.some(f => f.id === n.fileId)))
@@ -75,6 +76,14 @@ export function runWorkspace(store, command, input, now = Date.now) {
       if (threads.length >= limits.threads) fail('capacity')
       threads.unshift({ id: args.id, title: args.title })
     }
+  } else if (command === 'workspace_ui') {
+    const previous = files.find(f => f.kind === 'interactive' && f.title === args.title && f.content === args.source)
+    if (previous) return { fileId: previous.id, added: false }
+    if (files.length >= limits.files) fail('capacity')
+    const fileId = randomUUID()
+    files.unshift({ id: fileId, kind: 'interactive', title: args.title, content: args.source })
+    store.writeResource(name, revision, value, context.owner)
+    return { fileId, added: true }
   } else if (command === 'workspace_add') {
     const { kind, title, content } = args
     if (files.some(f => f.kind === kind && f.title === title && f.content === content)) return view(revision)

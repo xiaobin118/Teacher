@@ -1,5 +1,5 @@
-const categories = { files: '资料', notes: '笔记', threads: '关联会话' }
-const fileKinds = { lecture: '讲义', homework: '作业', code: '代码', paper: '论文' }
+const categories = { files: '资料', interactive: '互动课', notes: '笔记', threads: '关联会话' }
+const fileKinds = { lecture: '讲义', homework: '作业', code: '代码', paper: '论文', interactive: '互动课' }
 const pageSize = 12
 const normalize = text => text.normalize('NFKC').toLowerCase()
 
@@ -22,7 +22,7 @@ function entries(course, book, workspace) {
     add('files', unit.title, book.title, { unitId: unit.id, offset: 0 })
   }
   if (workspace) {
-    for (const file of workspace.files) add('files', file.title, fileKinds[file.kind], { fileId: file.id })
+    for (const file of workspace.files) add(file.kind === 'interactive' ? 'interactive' : 'files', file.title, fileKinds[file.kind], { fileId: file.id, interactive: file.kind === 'interactive' })
     for (const note of workspace.notes) {
       const source = note.fileId ? workspace.files.find(f => f.id === note.fileId)
         : book?.units.find(u => u.id === note.unitId)
