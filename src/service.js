@@ -5,6 +5,7 @@ import { sourceCommands, runSource } from './source-service.js'
 import { curriculumCommands, runCurriculum } from './curriculum-service.js'
 import { reasoningCommands, runReasoning } from './reasoning-service.js'
 import { workspaceCommands, runWorkspace } from './workspace-service.js'
+import { learningCommands, runLearning } from './learning-service.js'
 import { quizCommands, runQuiz, readEvidence } from './quiz-service.js'
 import { studentModel } from './core/student-model.js'
 import { diagnoseMisconceptions } from './core/diagnosis.js'
@@ -38,6 +39,7 @@ const resources = [
 ]
 
 export const commands = {
+  ...learningCommands,
   ...workspaceCommands,
   ...reasoningCommands,
   ...curriculumCommands,
@@ -98,6 +100,7 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
     const parsed = commands[command].safeParse(input)
     if (!parsed.success) fail('invalid')
     const args = parsed.data
+    if (Object.hasOwn(learningCommands, command)) return runLearning(store, command, args, run, now)
     if (command === 'archive') {
       if (!store.archive) fail('unsupported')
       return store.archive(args.courseId, args.sessionId, args.revision)

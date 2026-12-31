@@ -224,8 +224,84 @@ try {
   await page.waitForSelector('#practice-answer')
   await capture('practice')
   assert.equal((await run('list', {})).length, 2)
+  server.close()
+  const learning = createTeacher(createDesktopStore(join(root, 'learning')))
+  const requests = []
+  server = await startWorkspace(learning, { env: {}, async generateLearning(prompt) {
+    const data = JSON.parse(prompt.split('LEARNER DATA: ').at(-1))
+    requests.push(data)
+    const n = data.mode === 'lesson' ? 3 : 4
+    return {
+      lesson: '把阶乘看成拆小问题。比如 3! = 3 × 2!，再把 2! 拆成 2 × 1!。如果继续拆下去，该在哪里停下？',
+      source: data.mode === 'quiz' ? '' : `function render(state, event) {
+        const n = Math.max(0, (state.n ?? ${n}) - (event.id === 'next' ? 1 : 0))
+        return { state: {n}, blocks: [{type:'text', text:'当前阶乘 ' + n + '!'},
+          {type:'button', id:'next', label:'递归一步'}] }
+      }`,
+      questions: data.mode === 'interactive' ? [] : [{
+        prompt: '递归展开 ' + n + '! 的第一步是什么？',
+        options: [n + ' × ' + (n - 1) + '!', n + ' × ' + n + '!', n + ' × ' + (n + 1) + '!'],
+        answer: 0, explanation: '阶乘递归时，下一次调用的参数减一。',
+        knowledgeId: 'recursion.step', familyId: 'factorial', hints: ['下一次调用应该更接近终止条件。'],
+      }],
+    }
+  } })
+  await page.goto(server.url)
+  const instructions = '先从一个小例子开始，再让我自己试。'
+  const toggleStyle = () => page.click('.learning-style > summary')
+  await toggleStyle()
+  await page.waitForSelector('#style-method:enabled')
+  await page.setInputFiles('#style-file', { name: 'SKILL.md', mimeType: 'text/markdown', buffer: Buffer.from(instructions) })
+  await page.waitForFunction(value => document.querySelector('#style-instructions').value === value, instructions)
+  await page.selectOption('#style-method', 'example')
+  await page.selectOption('#style-interactive', 'always')
+  await page.fill('#style-questions', '1')
+  await page.fill('#style-hints', '1')
+  await page.click('#style-save')
+  await page.waitForSelector('.style-status:has-text("已保存")')
+  await page.reload()
+  await toggleStyle()
+  await page.waitForSelector('#style-method:enabled')
+  assert.equal(await page.inputValue('#style-instructions'), instructions)
+  assert.equal(await page.inputValue('#style-method'), 'example')
+  await toggleStyle()
+  assert.equal(requests.length, 0)
+  const generate = async (section, goal) => {
+    await page.fill(section + ' [data-launch-goal]', goal)
+    await page.click(section + ' [data-launch-submit]')
+    await page.waitForSelector(section + ' [data-launch-open]')
+  }
+  await generate('#learning-home', '用阶乘理解递归')
+  await page.waitForSelector('.course-link:has-text("用阶乘理解递归")')
+  assert.equal(await page.locator('#learning-home [data-launch-open]').count(), 3)
+  assert.match(await page.innerText('#learning-home [data-launch-lesson]'), /拆小问题/)
+  assert.equal(requests[0].style.instructions, instructions)
+  assert.equal(requests[0].style.method, 'example')
+  await page.click('#learning-home [data-launch-open=quiz]')
+  await page.waitForSelector('.qz input[type=radio]')
+  assert.match(await page.innerText('.qz'), /展开 3!/)
+  await page.click('.qz button:has-text("← 题库")')
+  await generate('#quiz', '再练习一次阶乘展开')
+  await page.click('#quiz [data-launch-open=quiz]')
+  await page.waitForSelector('.qz input[type=radio]')
+  assert.match(await page.innerText('.qz'), /展开 4!/)
+  await visit('home')
+  await page.waitForSelector('.course-link:has-text("用阶乘理解递归")')
+  await capture('learning')
+  await page.click('#learning-home [data-launch-open=interactive]')
+  await page.waitForSelector('.studio-stage :text("当前阶乘 3!")')
+  await page.click('[data-interactive-id=next]')
+  await page.waitForSelector('.studio-stage :text("当前阶乘 2!")')
+  await page.click('#ui-new')
+  await generate('#studio', '逐步展开四的阶乘')
+  await page.click('#studio [data-launch-open=interactive]')
+  await page.waitForSelector('.studio-stage :text("当前阶乘 4!")')
+  assert.deepEqual(requests.map(item => item.mode), ['lesson', 'quiz', 'interactive'])
+  assert.equal((await learning('list', {})).length, 1)
+  assert.equal((await learning('quiz_list', {})).quizzes.length, 2)
+  assert.equal(await page.locator('#ui-file option').count(), 3)
   assert.deepEqual(errors, [])
-  console.log('Passed clean first launch, personal graph, lab, exercise selection, course import and resume')
+  console.log('Passed first launch, personal graph, lab, import, resume, teaching style and generated lessons, quizzes and interactions')
 } finally {
   await browser?.close()
   server?.close()

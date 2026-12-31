@@ -68,8 +68,8 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   assert.deepEqual(tools.map(tool => tool.name).sort(),
     ['bridge_reply', 'bridge_wait', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
-      'home', 'import', 'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
-      'source_search', 'start', 'step', 'teach', 'topic_memory', 'ui_save', 'workspace'].map(t => 'teacher_' + t))
+      'home', 'import', 'learner_profile', 'learning_plan', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
+      'source_search', 'start', 'step', 'style', 'style_save', 'teach', 'topic_memory', 'ui_save', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
   const focus = tools.find(tool => tool.name === 'teacher_graph_focus')
@@ -77,6 +77,10 @@ test('MCP clients and a local CLI share one course across process restarts', asy
     readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
   })
   assert.ok(!JSON.stringify(tools).includes(env.TEACHER_DATA_DIR))
+  const config = await call(first, 'style', {})
+  assert.equal(config.style.questions, 3)
+  await call(first, 'style_save', { ...config, style: { ...config.style, pace: 'slow' } })
+  assert.equal((await call(first, 'learning_plan', { goal: 'geometry' })).style.pace, 'slow')
   const home = await call(first, 'home', {})
   const review = { due: 0, refresh: 0, pending: 0, scheduled: 0 }
   assert.deepEqual(home, { url: home.url, courses: [], review })

@@ -1,3 +1,4 @@
+import { createLearningJobs } from './learning-generator.js'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -9,7 +10,7 @@ import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
 const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
-  '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
+  '/learning.js', '/learning.css', '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
   '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
@@ -42,6 +43,7 @@ addPdfAssets(assets)
 addPracticeAssets(assets)
 const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
+  'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
   'bridge_status', 'bridge_ask',
   'reader_chat', 'reader_chat_status',
   'workspace_get', 'workspace_file', 'workspace_add', 'workspace_note', 'workspace_thread', 'workspace_remove',
@@ -75,6 +77,7 @@ async function input(req, command) {
 
 // A new capability per listener. A URL fragment never enters HTTP access logs.
 export async function startWorkspace(run, options) {
+  const learning = createLearningJobs(run, options?.generateLearning)
   const tutor = readerChat(run, options)
   const token = randomBytes(32).toString('hex')
   let host
@@ -110,6 +113,10 @@ export async function startWorkspace(run, options) {
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
       if (command === 'curriculum_update' && Object.hasOwn(body ?? {}, 'completed')) return denied()
+      if (['learning_generate', 'learning_status', 'learning_cancel'].includes(command)) {
+        if (options?.demo) return denied()
+        return json(200, learning.handle(command, body))
+      }
       if (command === 'bridge_status') {
         return json(200, options?.bridge?.status() ?? { mode: 'local', host: '', state: 'idle' })
       }
@@ -140,6 +147,7 @@ export async function startWorkspace(run, options) {
   return {
     url: 'http://' + host + '/#' + token,
     close() {
+      learning.close()
       server.close()
       server.closeAllConnections()
     },

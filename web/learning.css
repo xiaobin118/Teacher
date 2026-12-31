@@ -1,0 +1,45 @@
+.learning-style,.learning-launch {
+  min-width:0; max-width:100%; margin:0 0 16px; color:#181818;
+  font-size:13px; line-height:1.6; overflow-wrap:anywhere
+}
+.learning-style { padding:10px 0; border-block:1px solid #e7e7e7 }
+.learning-style summary { font-weight:600; cursor:pointer }
+.learning-style summary small { margin-left:10px; font-weight:400 }
+.learning-style fieldset { min-width:0; border:0; padding:14px 0 4px; margin:0 }
+.learning-style .style-controls {
+  display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr))
+}
+.learning-style .style-controls label { display:grid; min-width:0; gap:4px; font-size:12px; font-weight:550 }
+.learning-style :is(select,input[type=number],textarea),.learning-launch [data-launch-goal] {
+  display:block; min-width:0; width:100%; padding:7px 10px; border-radius:6px;
+  background:white; border:1px solid #d4d4d4; font-size:13px; line-height:1.55
+}
+.learning-style :is(select,input[type=number],textarea) { font:inherit; font-weight:400 }
+.learning-style .style-auto { display:flex; gap:7px; align-items:center; margin:14px 0; font-size:13px }
+.learning-style .style-auto input { margin:0; flex:none; accent-color:#151515 }
+.learning-style textarea { margin:6px 0; resize:vertical; line-height:1.65 }
+.learning-style .style-row,.learning-launch .launch-row,.learning-launch [data-launch-actions] {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0
+}
+.learning-style .style-row:not(.style-actions) { justify-content:space-between }
+.learning-style .style-row label { font-weight:550 }
+.learning-style .style-actions { margin-top:12px }
+.learning-style .style-status:not(:empty) { padding:5px 0 }
+.learning-style button,.learning-launch button { padding:7px 12px; font-size:13px; border-radius:6px }
+.learning-style #style-import { font-size:12px; padding:4px 10px }
+.learning-launch .launch-row [data-launch-goal] { flex:1 1 200px; width:auto; font-size:14px }
+.learning-launch [data-launch-submit] { min-height:37px }
+.learning-style small,.learning-style .style-status,.learning-launch small,.learning-launch [data-launch-status] {
+  font-size:12px; color:#626262
+}
+.learning-launch > small { display:block; margin:6px 0 }
+.learning-launch [data-launch-actions]:empty,.learning-launch [data-launch-status]:empty { display:none }
+.learning-launch [data-launch-lesson],.learning-launch [data-launch-fallback] {
+  margin:10px 0 0; padding:12px 14px; border-left:2px solid #aaa; background:#f8f8f8;
+  color:#202020; font-size:14px; line-height:1.75; white-space:pre-wrap
+}
+.learning-launch [data-launch-fallback] p { user-select:all; margin:4px 0 0 }
+@media(max-width:580px) {
+  .learning-launch .launch-row [data-launch-goal] { flex-basis:100% }
+  .learning-launch .launch-row > button { flex:1 1 auto }
+}

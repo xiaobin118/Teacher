@@ -4,6 +4,8 @@
 
 ## 从这里继续
 
+已接入[个人教学风格与自动备课](docs/learning-workflow.md)。先通过 learning_plan 读取当前学习证据，再复用已有活动。主会话负责真实教学进度，浏览器按需请求独立的 Codex CLI 单步生成。尚未评估真实模型在不同学科上的生成质量和技能自动触发率。
+
 **已完成[作答证据差分](docs/dsh-evidence.md)、实际误选、显式反证、状态演进、BKT 和原版复习参考。** 下一步对照原版自适应选题、题目质量与策略回放。版本仍为 3.5.0，未发布。新出题字段与旧版回退见 [Quiz](docs/quiz.md#待验证的错因)。
 
 - 当前项目为 [xiaobin118/Teacher](https://github.com/xiaobin118/Teacher)，从原会话工作区进入 `outputs/Teacher`。不要在上级目录或相邻的 DSH 仓库提交。

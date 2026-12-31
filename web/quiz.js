@@ -1,3 +1,4 @@
+import { mountLaunch } from './learning.js'
 const drafts = new Map()
 const letter = i => String.fromCharCode(65 + i)
 const roles = { practice: '基础练习', near: '同类变式', transfer: '迁移应用', retention: '延迟复测', debug: '读码调试' }
@@ -58,7 +59,8 @@ function scoreCard(result, onLearn) {
   return score
 }
 
-export function mountQuiz(root, { request, course, onLearn }) {
+export function mountQuiz(root, { request, course, onLearn, demo, initialQuiz }) {
+  let releaseLaunch
   let alive = true, busy = false, filter = course?.courseId ?? ''
   const box = el('div', '', 'qz')
   const view = el('fieldset', '', 'qz-view')
@@ -92,11 +94,11 @@ export function mountQuiz(root, { request, course, onLearn }) {
   }
 
   function list() {
-    load(() => Promise.all([request('list', {}), request('quiz_list', {})]), ([courses, result]) => {
+    load(() => Promise.all([request('dashboard', {}), request('quiz_list', {})]), ([courses, result]) => {
       const select = el('select')
       select.setAttribute('aria-label', '按课程筛选')
       select.add(new Option('全部课程', ''))
-      for (const item of courses) select.add(new Option(item.courseId, item.courseId))
+      for (const item of courses) select.add(new Option(item.goal, item.courseId))
       if (!courses.some(item => item.courseId === filter)) filter = ''
       select.value = filter
       select.onchange = () => { filter = select.value; renderList() }
@@ -107,18 +109,14 @@ export function mountQuiz(root, { request, course, onLearn }) {
         const refresh = button('刷新题库', list)
         refresh.dataset.refreshList = ''
         view.replaceChildren(row(title, row(select, refresh)))
-        if (!decks.length) {
-          const empty = el('section', '', 'qz-empty')
-          empty.append(el('h3', '暂无课程题集'),
-            el('p', courses.length ? '请在已连接的助手对话中为课程生成题集，保存后刷新题库。' : '先在工作台创建课程，再请主会话为这门课出题。'))
-          if (courses.length) {
-            const prompt = '请用 Teacher 为课程 ' + (filter || courses[0].courseId) + ' 设计 3 道新练习，给每题配上由浅入深的提示，调用 teacher_quiz_save 保存题集。提示中不要透露答案和解析。'
-            const help = el('details')
-            help.append(el('summary', '查看给助手的指令'), el('blockquote', prompt))
-            empty.append(help)
-          }
-          view.append(empty)
+        releaseLaunch?.()
+        if (!demo) {
+          const launch = el('div')
+          view.append(launch)
+          releaseLaunch = mountLaunch(launch, { request, mode: 'quiz', courseId: filter || undefined,
+            onReady(result) { filter = result.courseId; open(result.quizId, false) } })
         }
+        if (!decks.length) view.append(el('p', '暂无课程题集', 'qz-empty'))
         for (const deck of decks) {
           const card = el('article', '', 'qz-card')
           const details = el('div')
@@ -141,6 +139,7 @@ export function mountQuiz(root, { request, course, onLearn }) {
   }
 
   function open(quizId, retry) {
+    releaseLaunch?.()
     load(() => request('quiz_open', { quizId, retry }), deck => {
       // Keep drafts across unrelated bank revisions, never across submissions.
       const key = JSON.stringify([deck.courseId, quizId, retry])
@@ -293,6 +292,7 @@ export function mountQuiz(root, { request, course, onLearn }) {
     })
   }
 
-  list()
-  return () => { alive = false; box.remove() }
+  if (initialQuiz) open(initialQuiz, false)
+  else list()
+  return () => { releaseLaunch?.(); alive = false; box.remove() }
 }

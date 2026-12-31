@@ -1,3 +1,4 @@
+import { mountLaunch, mountStyle } from './learning.js'
 import { mountStudio } from './studio.js'
 import { mountPersonal } from './personal.js'
 import { initGraph } from './graph-library.js'
@@ -58,7 +59,7 @@ function transfer(topic, label, reference, courseId = course?.courseId, preferre
       select('quiz')
       releaseQuiz?.()
       quizSession = filter
-      releaseQuiz = mountQuiz(byId('quiz-decks'), { request, course: { courseId: filter }, onLearn: openCourse })
+      releaseQuiz = mountQuiz(byId('quiz-decks'), { request, demo, course: { courseId: filter }, onLearn: openCourse })
     },
   })
 }
@@ -136,11 +137,13 @@ for (const control of quizModes.children) {
   control.onclick = () => showQuizMode(control.getAttribute('aria-controls'))
 }
 
-let releaseStudio
+let releaseStudio, releaseLesson
 function select(page) {
   if (activePage === 'studio' && page !== 'studio' && location.hash.includes('/ui/')) {
     history.replaceState(null, '', location.hash.split('/')[0])
   }
+  releaseLesson?.()
+  releaseLesson = null
   releaseStudio?.()
   releaseStudio = null
   releaseCampus?.()
@@ -177,7 +180,7 @@ function select(page) {
 function navigate(page, target) {
   if (pending) return
   select(page)
-  if (page === 'studio') releaseStudio = mountStudio(byId('studio'), { request, target, course })
+  if (page === 'studio') releaseStudio = mountStudio(byId('studio'), { request, target, course, demo })
   if (page === 'campus') openCampus(course)
   if (page === 'home') task('dashboard', {}, showCourses)
   if (page === 'map') graph.show()
@@ -202,10 +205,10 @@ function navigate(page, target) {
   } else if (page === 'lab') {
     byId('lab').querySelector('[data-refresh]')?.click()
   }
-  if (page === 'quiz' && (!releaseQuiz || course?.sessionId !== quizSession)) {
+  if (page === 'quiz' && (target?.quizId || !releaseQuiz || course?.sessionId !== quizSession)) {
     releaseQuiz?.()
     quizSession = course?.sessionId
-    releaseQuiz = mountQuiz(byId('quiz-decks'), props)
+    releaseQuiz = mountQuiz(byId('quiz-decks'), { ...props, initialQuiz: target?.quizId })
   } else if (page === 'quiz') {
     byId('quiz').querySelector('[data-refresh-list]')?.click()
   }
@@ -409,7 +412,7 @@ function openCampus(session, initialUnit, showExample = false, location = {}) {
   })
 }
 
-function showLesson(s, revisit) {
+function showLesson(s, revisit, teaching) {
   select('lesson')
   course = s
   const { courseId, revision } = s
@@ -443,16 +446,13 @@ function showLesson(s, revisit) {
   const progress = element('div', '', 'host-progress')
   progress.setAttribute('role', 'status')
   progress.append(element('strong', '当前环节 · ' + labels[s.step]),
-    element('small', '复制下方指令，粘贴到已连接 Teacher 的主会话。请在那里作答，课程进度会自动同步。'))
-  const copy = button('复制续学指令', async () => {
-    const text = '请用 teacher_open 和 teacher_context 接续课程 ' + courseId +
-      '，在本会话中教学。我作答后再用 teacher_step 更新进度。'
-    try {
-      await navigator.clipboard.writeText(text)
-      copy.textContent = '已复制'
-    } catch { copy.replaceWith(element('p', text)) }
-  })
-  progress.append(copy)
+    element('small', '在 Codex 中作答后同步进度。生成材料不会自动推进课程。'))
+  if (!demo) {
+    if (teaching) card.append(element('p', teaching, 'lesson-text'))
+    const launch = element('div')
+    card.append(launch)
+    releaseLesson = mountLaunch(launch, { request, courseId, mode: 'lesson', onReady: openGenerated })
+  }
   card.append(progress)
   root.replaceChildren(top, card)
   releaseCoach = mountCoach(card, { request, course, navigate, onLearn: openCourse, labels,
@@ -474,12 +474,17 @@ byId('first-import').onclick = () => {
   select('campus')
   openCampus({})
 }
-byId('codex-start').onclick = async () => {
-  const prompt = '请调用 teacher_home 打开我的个人学习空间，概览最近学习和待复习项。先不要创建课程或关联会话。'
-  try {
-    await navigator.clipboard.writeText(prompt)
-    byId('codex-info').textContent = '已复制。粘贴到接入 Teacher 的 Codex 对话即可。'
-  } catch { byId('codex-info').textContent = prompt }
+function openGenerated(result) {
+  task('open', { courseId: result.courseId }, session => {
+    course = session
+    if (result.open === 'quiz') navigate('quiz', result)
+    else if (result.open === 'interactive') navigate('studio', result)
+    else showLesson(session, undefined, result.lesson)
+  })
+}
+if (!demo) {
+  mountStyle(byId('learning-style'), { request })
+  mountLaunch(byId('learning-home'), { request, mode: 'lesson', onReady: openGenerated, onComplete: refreshHome })
 }
 byId('course-form').onsubmit = event => {
   event.preventDefault()
@@ -536,7 +541,8 @@ compact.onchange = () => {
   if (activePage !== 'campus') toggleRail(!compact.matches && desktopRail)
 }
 // Codex may have added materials since this tab last had focus.
-window.addEventListener('focus', async () => {
+window.addEventListener('focus', refreshHome)
+async function refreshHome() {
   if (activePage !== 'home' || pending || document.querySelector('dialog[open]')) return
   const ticket = sequence
   try {
@@ -545,7 +551,7 @@ window.addEventListener('focus', async () => {
     if (rows.length !== library.length || rows.some(row => !library.some(old =>
       old.courseId === row.courseId && old.revision === row.revision))) showCourses(rows)
   } catch { /* Keep the current view available offline. */ }
-})
+}
 toggleRail(!compact.matches)
 function followActivity() {
   const [, route, courseId, fileId] = location.hash.split('/')

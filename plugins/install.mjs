@@ -56,7 +56,7 @@ function install() {
   codex('plugin', 'add', selector, '--json')
   const { installed } = codex('plugin', 'list', '--marketplace', marketplace, '--json')
   if (!installed.some(row => row.pluginId === selector && row.enabled)) throw Error()
-  console.log('Teacher 插件已启用。请在新的 Codex CLI 会话中用 /skills 选择 teacher:home。')
+  console.log('Teacher 插件已启用。在新的 Codex 会话中说出学习目标，或用 /skills 选择 teacher:学习-learn-and-practice。')
   return true
 }
 

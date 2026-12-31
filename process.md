@@ -2,6 +2,10 @@
 
 配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
+## 个人教学流程回归
+
+运行 `node --test test/learning-*.test.js test/mcp.test.js` 和 `node scripts/onboarding-ui.mjs`。浏览器回归注入固定模型输出，使用临时学习目录。核对风格持久化、重用未答练习、取消、旧版本拒写、首页即时刷新与打开活动。测试期间不要向真实模型提交私人课程。
+
 ## 开工
 
 ```powershell

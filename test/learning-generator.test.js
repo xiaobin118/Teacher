@@ -1,0 +1,164 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { createDesktopStore } from '../src/adapters/desktop.js'
+import { createTeacher } from '../src/service.js'
+import { createLearningJobs } from '../src/learning-generator.js'
+
+const source = 'function render(state,event){return {state,blocks:[{type:"text",text:"ok"}]}}'
+const lesson = 'A cache holds recent translations. What happens on a miss?'
+const fields = { mode: 'lesson', goal: 'Translation' }
+const question = i => ({
+  prompt: 'Check ' + i, knowledgeId: 'os.vm', familyId: 'vm-' + i,
+  options: ['cached mapping', 'page fault', 'page size'], answer: 0,
+  hints: ['Consider the address.', 'Which result can be reused?'], explanation: 'PRIVATE explanation',
+})
+const sample = () => ({ source, lesson, questions: [question(1), question(2), question(3)] })
+
+// Only generation is substituted. The real planner, QuickJS preview, disk
+// revisions and job lifecycle all run against a fresh directory.
+function setup(t, generate) {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'teacher-generator-'))
+  const store = createDesktopStore(root)
+  const run = createTeacher(store)
+  const jobs = createLearningJobs(run, generate)
+  t.after(() => {
+    jobs.close()
+    rmSync(root, { recursive: true, force: true })
+  })
+  const start = args => jobs.handle('learning_generate', args)
+  const finish = async ticket => {
+    for (let i = 0; i < 1000; i++) {
+      const result = jobs.handle('learning_status', ticket)
+      if (result.status !== 'running') return result
+      await delay(10)
+    }
+    assert.fail('job did not settle')
+  }
+  return { store, run, jobs, start, finish, generate: args => finish(start(args)) }
+}
+
+test('default lesson previews the UI, saves three ungraded questions and reuses both artifacts on resume', async t => {
+  const prompts = []
+  const { generate, run, store } = setup(t, async prompt => {
+    prompts.push(prompt)
+    return prompts.length === 1 ? sample() : { lesson, source: '', questions: [] }
+  })
+  const first = await generate(fields)
+  assert.equal(first.status, 'completed')
+  assert.match(prompts[0], /exactly 3 fresh/)
+  assert.match(prompts[0], /exactly 2 progressive hints/)
+  assert.doesNotMatch(JSON.stringify(first), /PRIVATE|cached mapping|function render/)
+  const { courseId, fileId, quizId } = first
+  const before = store.read(courseId)
+  assert.equal(before.session.revision, 1)
+  const owner = { courseId, sessionId: before.session.sessionId }
+  assert.equal((await run('workspace_file', { ...owner, fileId })).content, source)
+  const quiz = await run('quiz_open', { quizId })
+  assert.equal(quiz.questions.length, 3)
+  assert.ok(quiz.questions.every(q => q.hintCount === 2 && !q.hints.length && !q.correct && !q.explanation))
+  const resumed = await generate({ mode: 'lesson', courseId })
+  assert.deepEqual(resumed, first)
+  assert.match(prompts[1], /exactly 0 fresh/)
+  assert.doesNotMatch(prompts[1], /PRIVATE|cached mapping|function render/)
+  assert.deepEqual(store.read(courseId), before)
+  assert.equal((await run('workspace_get', owner)).files.length, 1)
+  assert.deepEqual((await run('quiz_list', { courseId })).quizzes.map(q => q.attempts), [0])
+  assert.deepEqual((await run('review_queue', {})).items, [])
+})
+
+test('a custom request in the selected course does not create, rename or advance a course', async t => {
+  let prompt
+  const { run, store, generate } = setup(t, async value => {
+    prompt = value
+    return { ...sample(), source: '' }
+  })
+  const courseId = 'os'
+  const { sessionId } = await run('start', { courseId, goal: 'Systems' })
+  await run('workspace_add', { courseId, sessionId, revision: 0, title: 'Private book', kind: 'paper', content: 'SECRET' })
+  const before = store.read(courseId)
+  const result = await generate({ ...fields, courseId })
+  assert.equal(result.status, 'completed')
+  assert.equal(result.courseId, courseId)
+  assert.match(prompt, /Systems/)
+  assert.match(prompt, /Translation/)
+  assert.doesNotMatch(prompt, /SECRET|Private book/)
+  assert.deepEqual(store.read(courseId), before)
+  assert.equal((await run('list', {})).length, 1)
+  assert.equal((await run('quiz_list', { courseId })).quizzes[0].title, fields.goal)
+})
+
+test('auto off generates just the lesson while explicit quiz and interactive requests still work', async t => {
+  const outputs = [{ lesson, source: '', questions: [] }, { ...sample(), source: '' }, { lesson, source, questions: [] }]
+  const { run, generate } = setup(t, async () => outputs.shift())
+  const { revision, style } = await run('learning_style', {})
+  await run('learning_style_save', { revision, style: { ...style, auto: false, interactive: 'always' } })
+  const first = await generate(fields)
+  assert.equal(first.status, 'completed')
+  const { courseId } = first
+  assert.equal(first.quizId, undefined)
+  assert.equal(first.fileId, undefined)
+  assert.equal((await run('quiz_list', { courseId })).quizzes.length, 0)
+  assert.ok((await generate({ mode: 'quiz', courseId })).quizId)
+  assert.ok((await generate({ mode: 'interactive', courseId })).fileId)
+  assert.equal((await run('open', { courseId })).revision, 1)
+})
+
+test('cancel aborts the request and discards late output before creating a course', async t => {
+  const started = Promise.withResolvers()
+  const late = Promise.withResolvers()
+  const { start, finish, run, jobs } = setup(t, (_, signal) => {
+    started.resolve(signal)
+    return late.promise
+  })
+  const ticket = start(fields)
+  assert.throws(() => start(fields), { code: 'busy' })
+  const signal = await started.promise
+  const stopped = jobs.handle('learning_cancel', ticket)
+  assert.equal(stopped.status, 'failed')
+  assert.equal(signal.aborted, true)
+  late.resolve({ ...sample(), source: '' })
+  await delay(0)
+  assert.deepEqual(await finish(ticket), stopped)
+  assert.deepEqual(await run('list', {}), [])
+})
+
+test('bad counts, choices, hints and invalid QuickJS frames are rejected before any save', async t => {
+  let output
+  const { run, generate, store } = setup(t, async () => output)
+  for (const [name, change] of [
+    ['missing lesson', o => { o.lesson = ' ' }],
+    ['wrong count', o => o.questions.pop()],
+    ['duplicate prompt', o => { o.questions[1].prompt = ' ' + o.questions[0].prompt }],
+    ['out of range', o => { o.questions[0].answer = 3 }],
+    ['too few options', o => o.questions[0].options.pop()],
+    ['too few hints', o => o.questions[0].hints.pop()],
+    ['answer label', o => { o.questions[0].hints[0] = '正确答案是第一项' }],
+    ['answer text', o => { o.questions[0].hints[0] = ' cached mapping ' }],
+    ['solution', o => { o.questions[0].hints[1] = o.questions[0].explanation }],
+    ['invalid preview', o => { o.source = 'function render(){return {state:{},blocks:[]}}' }],
+  ]) {
+    output = { ...sample(), source: '' }
+    change(output)
+    const result = await generate(fields)
+    assert.equal(result.status, 'failed', name)
+    assert.doesNotMatch(result.message, /PRIVATE|cached mapping|render/)
+    assert.deepEqual(await run('list', {}), [], name)
+    assert.equal(store.readResource('quizzes'), null)
+  }
+})
+
+test('a course revision change during generation prevents stale writes', async t => {
+  const courseId = 'os'
+  const { run, generate } = setup(t, async () => {
+    const { revision, sessionId } = await run('open', { courseId })
+    await run('step', { courseId, sessionId, revision, action: 'hint' })
+    return { ...sample(), source: '' }
+  })
+  await run('start', { courseId, goal: 'OS' })
+  assert.equal((await generate({ courseId, mode: 'lesson' })).status, 'failed')
+  assert.equal((await run('quiz_list', { courseId })).quizzes.length, 0)
+})

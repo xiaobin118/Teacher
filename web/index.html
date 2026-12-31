@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./btw.css">
   <link rel="stylesheet" href="./interactive.css">
+  <link rel="stylesheet" href="./learning.css">
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -75,14 +76,14 @@
     <section id="home">
       <div id="library" hidden>
       <section id="welcome" aria-label="个人学习空间">
-        <div>
+        <div id="learning-home"></div>
+        <div id="learning-style"></div>
+        <div class="welcome-actions">
           <button id="first-import" class="cta">＋ 导入资料</button>
           <button class="plain" data-page="map">知识图谱</button>
           <button class="plain" data-page="review">复习计划</button>
           <button class="plain" data-page="studio">互动课</button>
-          <button id="codex-start" class="plain">复制 Codex 指令</button>
         </div>
-        <p id="codex-info" role="status">导入讲义、整理知识点，或在 Codex 中使用 Teacher。无需关联会话。</p>
       </section>
       <div id="personal"></div>
       <div class="features">
