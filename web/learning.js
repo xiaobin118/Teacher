@@ -191,7 +191,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
   const submit = launch.querySelector('[data-launch-submit]')
   launch.querySelector('[data-launch-goal]').hidden = score
   resume.hidden = true
-  function render({ courseId: id, goal, workflow, resume: details }) {
+  function render({ courseId: id, goal, workflow, resume: details, routeSize }) {
     const { stage, target, quizId, fileId, lesson } = workflow
     resumeId = id
     const review = stage === 'review' && !!target
@@ -231,6 +231,9 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
       else actions.append(button)
     }
     if (id && home) add('lesson', '打开课程', !['practice', 'interactive', 'review'].includes(stage))
+    if (id && (routeSize || details?.sources?.length > 1)) {
+      add('route', routeSize ? '学习路线 · ' + routeSize + ' 节' : '规划学习路线', false)
+    }
     if (quizId) add('quiz', modes.quiz[1], stage === 'practice')
     if (fileId) add('interactive', modes.interactive[1], stage === 'interactive')
     if (stage === 'review') add('review', '查看复习计划', true)
@@ -264,7 +267,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
   return { refresh, dispose() { pending?.abort(); release(); panel.remove(); launch.remove() } }
 }
 
-export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady, onComplete, resumeCourse }) {
+export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady, onComplete, resumeCourse, routeUnit }) {
   const controller = new AbortController()
   const { signal } = controller
   const [action, , brief] = modes[mode]
@@ -296,6 +299,11 @@ export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady,
   resume.hidden = mode !== 'lesson' || !!courseId
   goal.placeholder = courseId ? '补充学习目标（可选）' : '想学什么？'
   submit.textContent = '使用 Codex ' + action
+  if (routeUnit) {
+    goal.hidden = true
+    submit.textContent = '使用 Codex 学习本节'
+    panel.querySelector('small').textContent = '已准备好的本节可直接续学。新讲解会替换当前讲解，并通过本机 Codex CLI 发送本节目标、引用节选、教学偏好和课程摘要，可能消耗额度。'
+  }
   let timer, job, text, ticket = 0
   function controls(running) {
     goal.disabled = submit.disabled = resume.disabled = running
@@ -377,7 +385,7 @@ export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady,
     try {
       const id = latest ? resumeCourse?.() : courseId
       const result = await request('learning_generate', { mode, ...(id ? { courseId: id } : {}),
-        ...(text ? { goal: text } : {}) }, signal)
+        ...(routeUnit && { routeUnit }), ...(text ? { goal: text } : {}) }, signal)
       if (signal.aborted) return
       job = result.id
       controls(true)

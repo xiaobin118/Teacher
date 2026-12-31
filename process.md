@@ -2,6 +2,10 @@
 
 配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
+## 多来源路线回归
+
+运行 `node --test test/route-*.test.js test/mcp.test.js` 和 `node scripts/route-ui.mjs`。隔离临时数据，用模拟模型测试范围、证据、引用、取消、并发编辑、版本变化提示、按单元学习与重启续学。不得将脚本结果作为真实模型教学质量的证明。
+
 ## 资料库回归
 
 运行 `node --test test/library-*.test.js test/mcp.test.js` 和 `node scripts/library-ui.mjs`。验证零课程收藏、重复导入、跨课程固定版本、旧资料只读、版本引用、取消勾选、笔记隔离和移动端。使用临时目录和合成文本。

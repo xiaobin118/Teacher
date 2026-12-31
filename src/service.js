@@ -1,3 +1,5 @@
+import { routeCommands, runRoute } from './route-service.js'
+import { routeContextCommands, runRouteContext } from './route-context.js'
 import { researchCommands, runResearch } from './research-service.js'
 import { libraryCommands, runLibrary } from './library-service.js'
 import { librarySearchCommands, runLibrarySearch } from './library-search.js'
@@ -31,6 +33,8 @@ const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', '
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
 
 const resources = [
+  [routeCommands, runRoute],
+  [routeContextCommands, runRouteContext],
   [researchCommands, runResearch],
   [libraryCommands, runLibrary],
   [librarySearchCommands, runLibrarySearch],
@@ -45,6 +49,7 @@ const resources = [
 ]
 
 export const commands = {
+  ...routeCommands, ...routeContextCommands,
   ...researchCommands,
   ...learningCommands,
   ...libraryCommands, ...librarySearchCommands,

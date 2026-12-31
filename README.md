@@ -99,6 +99,20 @@ Codex 按学习内容生成交互逻辑。Teacher 在本机运行并保存页面
 
 [资料库用法、限制和 Codex 工具](docs/library.md)
 
+### 让 Agent 自动安排多来源学习路线
+
+在 Codex 里选好资料，直接说「用这份讲义、论文和仓库里的 attention.py 建一门课，教我理解缩放点积注意力」。开启自动教学时，Agent 会先检查课程已有的资料，分析概念、先修关系和本课练习记录，保存路线，再从合适的一节开始。已有路线会保留，不必重复描述规划步骤。
+
+在工作台打开 **资料库**，在顶部选择课程，勾选已关联的资料，展开「学习路线」。首次点击「使用 Codex 生成学习路线」会将课程目标、所选标题、正文节选和本课汇总学习证据发送给本机 Codex CLI 的默认服务，可能消耗额度。个人笔记不参与规划。
+
+![从讲义、论文和代码编排学习单元，示例使用模拟模型](docs/images/route.png)
+
+- 点引用回到原文。点「编辑」可调整顺序、先修、学习目标、独立验证方式和引用，修改后点「保存路线」。
+- 点「学习本节」可根据本节引用准备讲解。有效讲解直接复用。换会话后说「继续学习」，或点首页的「学习路线」。
+- 资料有新版时只提示相关单元。原版本仍可用时继续按原版学。解绑或改绑后需核对并更新失效引用。
+
+长资料按学习目标检索并分段抽取。路线引用能定位到行，仍需核对片段能否支持结论。路线顺序不代表掌握程度。[查看规划细节](docs/route.md)
+
 ### 这份讲义够用吗？
 
 在资料库勾选讲义，打开「资料查缺」，每行填一个想学的概念，最多 6 个。先看本地命中的原文和行号。缺少依据时，展开联网选项，填写可以公开的关键词，再点「使用 Codex 联网检索」。核对候选链接和推荐理由后，可单独收录摘要。
@@ -328,6 +342,7 @@ $s.prompt
 | `teacher_quiz_save` / `teacher_quiz_list` | quiz_save / quiz_list | 生成题集、查看进度 |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |
 | `teacher_ui_save` | — | 校验并保存自定义互动课，返回本机专用链接 |
+| `teacher_route_open` / `teacher_route_context` / `teacher_route_save` | route_open / route_context / route_save | 查看路线、读取所选版本的规划依据、保存路线 |
 | `teacher_research_plan` / `teacher_research_record` / `teacher_research_collect` | research_plan / research_record / research_collect | 查缺、登记授权检索结果、收录所选摘要 |
 | `teacher_library_save` / `teacher_library_list` | library_save / library_list | 收藏与列举资料，不创建课程 |
 | `teacher_library_link` / `teacher_library_search` | library_link / library_search | 关联指定版本、检索选定原文片段 |

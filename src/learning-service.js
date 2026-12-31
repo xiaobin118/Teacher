@@ -16,6 +16,7 @@ const style = z.strictObject({
 })
 const checkpoint = z.strictObject({
   ...resumeFields,
+  routeUnit: z.strictObject({ id: z.string().regex(/^u[1-9][0-9]?$/), revision: z.int().positive() }).optional(),
   courseId, sessionId, revision: z.int().positive(),
   lesson: z.string().max(2500).refine(text => !!text.trim() && text.isWellFormed() && !text.includes('\0')),
   quizId: sessionId.optional(), fileId: z.uuid().optional(),
@@ -65,10 +66,21 @@ async function saveCheckpoint(store, args, run, now) {
   const error = references(args, quizzes, workspace.files)
   if (error) fail(error)
   const library = store.readResource('library')?.revision ?? 0
+  const guards = {}
+  if (args.routeUnit) {
+    if (args.sources) fail('invalid')
+    const route = await run('route_open', owner)
+    const unit = route.units.find(row => row.id === args.routeUnit.id)
+    if (!unit || route.revision !== args.routeUnit.revision || unit.sources.some(s => !s.available)) fail('conflict')
+    guards['route-' + key] = route.revision
+    const sources = unit.sources.filter((s, i, rows) => rows.findIndex(r => r.id === s.id) === i)
+      .map(({ id, digest, startLine, endLine }) => ({ id, digest, startLine, endLine }))
+    args = { ...args, sources }
+  }
   const context = checkpointContext(store, args, previous.value)
   const value = { ...args, ...context, savedAt: now(), attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
   store.writeResource('checkpoint-' + key, previous.revision, value, { ...owner, revision }, {
-    library, quizzes: quizRevision, ['study-' + key]: studyRevision, ['workspace-' + key]: workspace.revision,
+    ...guards, library, quizzes: quizRevision, ['study-' + key]: studyRevision, ['workspace-' + key]: workspace.revision,
   })
   return { saved: true }
 }
@@ -199,6 +211,8 @@ export async function runLearning(store, command, args, run, now) {
     plan.study = study
     plan.profile = (await run('learner_profile', { ...owner, unitId: study.unitId })).decision
   }
+  const route = await run('route_open', owner)
+  if (route.units.length) plan.route = route
   const latest = store.read(courseId)?.session
   if (latest?.sessionId !== sessionId || latest.revision !== revision) fail('conflict')
   plan.recommendation = recommend(lesson, plan)
@@ -209,6 +223,8 @@ export async function runLearning(store, command, args, run, now) {
     && value.studyRevision === (store.readResource('study-' + key)?.revision ?? 0)
     && !references(value, quizzes, files)
   plan.resume = resumeContext(store, owner, value, study)
+  if (valid && value.routeUnit && route.revision === value.routeUnit.revision &&
+    plan.resume.sources.every(s => s.available)) route.activeUnitId = value.routeUnit.id
   plan.workflow = workflowFor(plan, valid ? value : null)
   plan.reviewFamilies = plan.workflow.stage === 'review'
     ? [...new Set(events.filter(e => e.topic === plan.workflow.target && e.familyId).map(e => e.familyId))].slice(0, 16)

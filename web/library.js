@@ -1,6 +1,8 @@
+import { sourceRange } from '/src/core/source-range.js'
 import { readMaterial } from './quick-import.js'
 import { renderDocument } from './document.js'
 import { mountResearch } from './research.js'
+import { mountRoute } from './route.js'
 
 const kinds = { text: '文稿', paper: '论文', book: '教材', slides: '课件', code: '代码', note: '笔记' }
 const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
@@ -21,21 +23,7 @@ function version(item, digest) {
   return '版本 ' + (item.versions.length - item.versions.findIndex(v => v.digest === digest))
 }
 
-// Translate the checkpoint's inclusive line range into the same UTF-16 offsets
-// used by library_search without splitting a multi-megabyte book into lines.
-function sourceRange(content, { startLine, endLine = startLine }) {
-  if (!startLine) return
-  const breaks = /\r\n?|\n/g
-  let start = 0
-  for (let line = 1; line <= endLine; line++) {
-    if (line === startLine) start = breaks.lastIndex
-    const next = breaks.exec(content)
-    if (line === endLine) return { start, end: next?.index ?? content.length, line: startLine, endLine }
-    if (!next) return
-  }
-}
-
-export function mountLibrary(root, { request, course, initial }) {
+export function mountLibrary(root, { request, course, initial, onReady }) {
   const controller = new AbortController()
   const call = (name, data) => request(name, data, controller.signal)
   root.innerHTML = `
@@ -58,6 +46,7 @@ export function mountLibrary(root, { request, course, initial }) {
           <div id="lib-list"></div>
         </aside>
         <div class="lib-main">
+          <details id="lib-route"></details>
           <details id="lib-research"></details>
           <div id="lib-hits"></div>
           <div id="lib-detail"></div>
@@ -69,6 +58,25 @@ export function mountLibrary(root, { request, course, initial }) {
   const list = get('list'), detail = get('detail'), hits = get('hits')
   const selected = new Map()
   let courses = [], items = [], active, dirty = false
+  const route = mountRoute(get('route'), { request, onReady, selectCourse() {
+    filter.focus()
+    filter.scrollIntoView({ block: 'nearest' })
+  }, openSource(ref, button) {
+    if (!discard()) return
+    run(async () => {
+      const result = await call('library_open', { id: ref.id, digest: ref.digest })
+      const range = sourceRange(result.content, ref)
+      if (!range) throw Error('not_found')
+      read(result, range)
+      const back = node('button', '返回学习路线', 'plain')
+      back.onclick = () => {
+        const target = button.isConnected ? button : get('route').querySelector('summary')
+        target.focus()
+        target.scrollIntoView({ block: 'center' })
+      }
+      get('location').append(back)
+    })
+  } })
   const research = mountResearch(get('research'), { request, excerpt, onCollected() {
     run(async () => {
       await load()
@@ -100,7 +108,9 @@ export function mountLibrary(root, { request, course, initial }) {
     hits.replaceChildren()
     get('clear').hidden = !selected.size
     const refs = sources()
-    research.setScope(refs, items.some(item => item.kind === 'note' && selected.has(item.id)))
+    const hasNote = items.some(item => item.kind === 'note' && selected.has(item.id))
+    research.setScope(refs, hasNote)
+    route.setScope({ courseId: filter.value, sources: refs, items, hasNote, courses })
     const count = refs.length
     get('scope').textContent = count > 20 ? '请勾选最多 20 份资料再搜索。' : !count ? '勾选要搜索的资料，最多 20 份。' :
       '只搜已选 ' + count + ' 份' + (filter.value ? ' · 课程关联版' : ' · 列表所示版本')
@@ -112,7 +122,7 @@ export function mountLibrary(root, { request, course, initial }) {
       const row = node('div', '', 'lib-entry')
       const checkbox = node('input')
       checkbox.type = 'checkbox'
-      checkbox.setAttribute('aria-label', '搜索范围 · ' + item.title)
+      checkbox.setAttribute('aria-label', '选择资料 · ' + item.title)
       checkbox.checked = selected.has(item.id)
       checkbox.onchange = () => {
         if (checkbox.checked) selected.set(item.id, digestOf(item))
@@ -149,10 +159,14 @@ export function mountLibrary(root, { request, course, initial }) {
   function refresh() {
     run(async () => {
       courses = await call('dashboard', {})
-      const id = filter.value
+      const id = initial?.routeCourseId ?? filter.value
       filter.replaceChildren(new Option('全部资料', ''), ...courses.map(c => new Option(c.goal, c.courseId)))
       if (courses.some(c => c.courseId === id)) filter.value = id
       await load()
+      if (initial?.routeCourseId) {
+        initial = null
+        get('route').open = true
+      }
       if (dirty) return '已刷新列表，草稿保留。'
       if (initial?.create) {
         initial = null
@@ -387,5 +401,5 @@ export function mountLibrary(root, { request, course, initial }) {
     }, '正在搜索…')
   }
   refresh()
-  return () => { research.dispose(); controller.abort(); panel.remove() }
+  return () => { route.dispose(); research.dispose(); controller.abort(); panel.remove() }
 }

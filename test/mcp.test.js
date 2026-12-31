@@ -192,6 +192,85 @@ test('MCP resume respects linked versions, paired line ranges and explicit clear
   assert.deepEqual(await resume(), { sources: [], questions: [] })
 })
 
+test('MCP builds a route from linked excerpts and reuses manual edits after an edition changes', async t => {
+  const { run, client } = await localClient(t)
+  const send = (name, args) => client.callTool({ name: 'teacher_' + name, arguments: args })
+  async function call(name, args) {
+    const result = await send(name, args)
+    assert.ok(!result.isError, result.content[0].text)
+    assert.doesNotMatch(result.content[0].text, /PRIVATE/)
+    return JSON.parse(result.content[0].text)
+  }
+  const courseId = 'waves'
+  const { sessionId, revision } = await run('start', { courseId, goal: 'Wave speed' })
+  const owner = { courseId, sessionId }
+  const initial = await call('route_open', { courseId })
+  assert.deepEqual(initial, { ...owner, revision: 0, units: [] })
+  const materials = [
+    ['Lecture', 'book', 'Wavelength measures one cycle.'],
+    ['Study', 'paper', 'In a fixed medium, wave speed stays constant.\nIncreasing frequency reduces wavelength.'],
+    ['Simulation', 'code', 'velocity = frequency * wavelength'],
+  ]
+  const sources = []
+  for (const [title, kind, content] of materials) {
+    const { item } = await run('library_save', { title, kind, content, origin: 'PRIVATE' })
+    const source = { id: item.id, digest: item.versions[0].digest }
+    sources.push(source)
+    await run('library_link', { ...owner, ...source, linked: true })
+  }
+  const context = await call('route_context', { ...owner, sources })
+  assert.equal(context.goal, 'Wave speed')
+  assert.deepEqual(context.materials.map(m => m.source), [1, 2, 3])
+  const refs = context.materials.map(({ source, excerpts: [excerpt] }) => {
+    assert.ok(excerpt.text.includes(materials[source - 1][2]))
+    return { ...sources[source - 1], startLine: excerpt.startLine, endLine: excerpt.endLine }
+  })
+  const paper = line => ({ ...sources[1], startLine: line, endLine: line })
+  const units = [
+    { id: 'u1', title: 'Cycles', objective: 'Measure one cycle.', check: 'Mark one wavelength.',
+      prerequisites: [], sources: [refs[0]] },
+    { id: 'u2', title: 'Speed', objective: 'Predict wave speed.', check: 'What if frequency doubles?',
+      prerequisites: ['u1'], sources: [paper(2), refs[2], paper(1)] },
+  ]
+  assert.ok((await send('route_save', { ...initial, units: units.toReversed() })).isError)
+  const saved = await call('route_save', { ...initial, units })
+  assert.deepEqual(saved.units.map(u => u.affected), [false, false])
+  units[0].title = 'Measured cycles'
+  await call('route_save', { ...owner, revision: saved.revision, units })
+  assert.ok((await send('route_save', { ...owner, revision: saved.revision, units })).isError)
+  await run('library_save', { title: 'Simulation', id: sources[2].id, baseDigest: sources[2].digest,
+    content: 'PRIVATE second edition' })
+  const opened = await call('route_open', owner)
+  assert.equal(opened.units[0].title, units[0].title)
+  assert.deepEqual(opened.units.map(u => u.affected), [false, true])
+  assert.equal(opened.units[1].sources[1].newer, true)
+  assert.equal(opened.units[1].sources[1].available, true)
+  assert.deepEqual((await call('learning_plan', { courseId })).route, opened)
+
+  const checkpoint = { ...owner, revision, routeUnit: { id: 'u2', revision: opened.revision },
+    lesson: 'What changes when frequency doubles in the same medium?' }
+  for (const change of [{ sources: [] }, { routeUnit: { id: 'u2', revision: saved.revision } }]) {
+    assert.ok((await send('checkpoint', { ...checkpoint, ...change })).isError)
+  }
+  await call('checkpoint', checkpoint)
+  const active = await call('learning_plan', { courseId })
+  assert.equal(active.route.activeUnitId, 'u2')
+  assert.equal(active.workflow.lesson, checkpoint.lesson)
+  assert.deepEqual(active.resume.sources, [
+    { ...paper(2), available: true, title: 'Study' },
+    { ...refs[2], available: true, title: 'Simulation' },
+  ])
+  await call('quiz_save', { courseId, quizId: 'waves-speed', title: 'Speed',
+    questions: [{ type: 'single', prompt: 'SI unit of speed?', options: ['m/s', 'Hz'], correct: [0],
+      role: 'practice', familyId: 'waves.speed.unit', explanation: 'Distance over time.', knowledgeId: 'speed' }] })
+  const expired = await call('learning_plan', { courseId })
+  assert.equal(expired.route.activeUnitId, undefined)
+  assert.equal(expired.workflow.lesson, undefined)
+  assert.deepEqual(expired.resume, active.resume)
+  await run('library_link', { ...owner, ...sources[1], linked: false })
+  assert.ok((await send('checkpoint', checkpoint)).isError)
+})
+
 test('MCP clients and a local CLI share one course across process restarts', async t => {
   const env = workspace(t)
   async function connect() {
@@ -212,12 +291,17 @@ test('MCP clients and a local CLI share one course across process restarts', asy
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'home', 'import', 'learner_profile', 'learning_plan', 'library_link', 'library_list', 'library_save', 'library_search',
       'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
-      'research_collect', 'research_plan', 'research_record',
+      'research_collect', 'research_plan', 'research_record', 'route_context', 'route_open', 'route_save',
       'source_search', 'start', 'step', 'style', 'style_save', 'teach', 'topic_memory', 'ui_save', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_learning_plan').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_checkpoint').annotations.readOnlyHint, false)
+  for (const name of ['route_context', 'route_open', 'route_save']) {
+    const { readOnlyHint, destructiveHint } = tools.find(t => t.name === 'teacher_' + name).annotations
+    assert.equal(readOnlyHint, name !== 'route_save')
+    assert.equal(destructiveHint, name === 'route_save')
+  }
   for (const name of ['research_plan', 'research_record', 'research_collect']) {
     const { readOnlyHint, openWorldHint } = tools.find(t => t.name === 'teacher_' + name).annotations
     assert.equal(readOnlyHint, name === 'research_plan')

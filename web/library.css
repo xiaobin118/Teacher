@@ -24,6 +24,35 @@
 .lib-entry strong,.lib-hit span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
 .lib-entry small { display:block; margin-top:3px }
 .lib-main { min-width:0 }
+#lib-route { border-top:1px solid var(--line); padding:10px 0 }
+#lib-route summary { font-weight:600; cursor:pointer }
+#route-brief { margin-left:8px; font-weight:400 }
+#lib-route[open] summary { margin-bottom:12px }
+#route-heading,.route-unit > .lib-row > strong { flex:1 1 140px }
+#lib-route :is(.plain,.cta) { font-size:12px; padding:6px 10px }
+#route-generate small { display:block; margin:7px 0 }
+#route-status:not(:empty) { margin:8px 0; font-size:12px; color:#555 }
+#route-units { max-height:57vh; overflow:auto; scrollbar-width:thin; margin:10px 0 }
+#route-units:empty { display:none }
+.route-unit {
+  position:relative; line-height:1.6; padding:8px 10px 12px 14px;
+  border-left:2px solid #ddd; background:var(--base)
+}
+.route-unit + .route-unit { margin-top:7px }
+.route-unit[data-affected] { border-color:#222 }
+.route-unit[data-affected] > .lib-row small { font-weight:600; color:#181818 }
+.route-unit > p { margin:4px 0 }
+.route-refs { display:flex; flex-wrap:wrap; gap:5px 12px; margin-top:7px }
+.route-cite { font-size:12px; text-align:left; color:#464646; text-decoration:underline; text-underline-offset:3px }
+.route-cite:disabled { opacity:1; color:#707070; text-decoration:none }
+.route-editor { display:grid; gap:8px; margin:8px 0; grid-template-columns:minmax(0,1fr) }
+.route-editor > label,.route-editor .lib-row label { display:flex; align-items:center; gap:10px }
+.route-editor > label input { flex:1 }
+.route-editor > button { justify-self:start }
+.route-reference select { flex:1 1 130px }
+.route-reference input { width:76px }
+.route-lesson { margin-top:12px; padding:10px; background:white; border-radius:6px }
+.route-lesson .learning-launch { margin-bottom:0 }
 #lib-research { border-block:1px solid var(--line); padding:10px 0; margin-bottom:16px }
 #lib-research summary { font-weight:600; cursor:pointer }
 #lib-research summary small { display:inline; margin-left:8px; font-weight:400 }

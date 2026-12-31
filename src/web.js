@@ -1,3 +1,4 @@
+import { createRouteJobs } from './route-jobs.js'
 import { createResearchJobs } from './research-jobs.js'
 import { readerLibrary } from './library-search.js'
 import { createLearningJobs } from './learning-generator.js'
@@ -11,12 +12,12 @@ import { addPdfAssets } from './pdf-assets.js'
 import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
-const assets = new Map(['/index.html', '/app.js', '/research.js', '/library.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
+const assets = new Map(['/index.html', '/app.js', '/route.js', '/research.js', '/library.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
   '/learning.js', '/learning.css', '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
   '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
-  '/personal.js', '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js',
+  '/personal.js', '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js', '/src/core/source-range.js',
   '/interactive.js', '/interactive.css', '/studio.js', '/interactive-worker.js', '/src/core/interactive.js', '/src/core/ui-schema.js',
   '/quick-import.js', '/checkpoint.js', '/slides.js',
   '/transfer.js', '/recall.js', '/recall.css',
@@ -45,6 +46,7 @@ addPdfAssets(assets)
 addPracticeAssets(assets)
 const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
+  'route_open', 'route_save', 'route_start', 'route_status', 'route_cancel',
   'research_plan', 'research_collect', 'research_start', 'research_status', 'research_cancel',
   'library_list', 'library_open', 'library_link', 'library_save', 'library_search',
   'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
@@ -65,7 +67,7 @@ async function input(req, command) {
   const limit = ['library_save', 'curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
     : command === 'workspace_note' ? 256 * 1024
     : command.startsWith('material_') ? 2 * 1024 * 1024
-    : ['experiment_save', 'graph_save'].includes(command) ? 1024 * 1024 : 65536
+    : ['experiment_save', 'graph_save', 'route_save'].includes(command) ? 1024 * 1024 : 65536
   const chunks = []
   let size = 0
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
@@ -81,6 +83,7 @@ async function input(req, command) {
 
 // A new capability per listener. A URL fragment never enters HTTP access logs.
 export async function startWorkspace(run, options) {
+  const route = createRouteJobs(run, options?.generateRoute)
   const research = createResearchJobs(run, options?.research)
   const learning = createLearningJobs(run, options?.generateLearning)
   const tutor = readerChat(run, options)
@@ -118,6 +121,11 @@ export async function startWorkspace(run, options) {
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
       if (command === 'curriculum_update' && Object.hasOwn(body ?? {}, 'completed')) return denied()
+      if (command.startsWith('route_')) {
+        if (options?.demo) return denied()
+        if (command === 'route_open' || command === 'route_save') return json(200, await run(command, body))
+        return json(200, route.handle(command, body))
+      }
       if (['research_start', 'research_status', 'research_cancel'].includes(command)) {
         if (options?.demo) return denied()
         return json(200, research.handle(command, body))
@@ -125,8 +133,8 @@ export async function startWorkspace(run, options) {
       if (command.startsWith('library_')) return json(200, await readerLibrary(run, command, body))
       if (command === 'learning_flow') {
         if (options?.demo) return denied()
-        const { courseId, goal, workflow, resume } = await run('learning_plan', body)
-        return json(200, { courseId, goal, workflow, resume })
+        const { courseId, goal, workflow, resume, route: saved } = await run('learning_plan', body)
+        return json(200, { courseId, goal, workflow, resume, routeSize: saved?.units.length })
       }
       if (['learning_generate', 'learning_status', 'learning_cancel'].includes(command)) {
         if (options?.demo) return denied()
@@ -162,6 +170,7 @@ export async function startWorkspace(run, options) {
   return {
     url: 'http://' + host + '/#' + token,
     close() {
+      route.close()
       research.close()
       learning.close()
       server.close()

@@ -8,7 +8,7 @@
 
 P0.4 跨会话续学见 `src/learning-resume.js`、`src/learning-service.js` 和 `web/learning.js`。检查点的 sources 和 questions 省略时保留，空数组清空。首次默认取当前课程的前 20 个关联版本，主讲义优先。最多保存 6 个公开学习问题。不要把资料正文、聊天记录或笔记发给网页生成器。
 
-先读 [NextStep.md](NextStep.md)。下一步 P1 先审计 DSH、现有课程大纲与学习路线实现，再接入多来源的可编辑路线。下文原版自适应选题、题目质量与策略回放归入 P2，保留既有 DSH 对照要求。
+先读 [NextStep.md](NextStep.md)。P1 [多来源路线](docs/route.md) 使用独立路线修订号。见 `src/route-context.js`、`src/route-service.js`、`src/route-jobs.js` 和 `web/route.js`。下一步 P2 先对照 DSH 审计已有未答卷选择。下文原版自适应选题、题目质量与策略回放归入 P2，保留既有 DSH 对照要求。
 
 续学由 `src/core/orchestrator.js` 根据当前证据和每门课的有效检查点决定。浏览器只读取 `learning_flow` 返回的下一步，Codex 通过 `teacher_learning_plan` 读取同一结果。交卷后重新规划，复习生成检查目标和近期题族。
 

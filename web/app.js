@@ -183,7 +183,7 @@ function select(page) {
 function navigate(page, target) {
   if (pending) return
   select(page)
-  if (page === 'collection') releaseLibrary = mountLibrary(byId('collection'), { request, course, initial: target })
+  if (page === 'collection') releaseLibrary = mountLibrary(byId('collection'), { request, course, initial: target, onReady: openGenerated })
   if (page === 'studio') releaseStudio = mountStudio(byId('studio'), { request, target, course, demo })
   if (page === 'campus') openCampus(course)
   if (page === 'home') {
@@ -490,7 +490,8 @@ function openGenerated(result) {
   if (result.open === 'review') return navigate('review')
   task('open', { courseId: result.courseId }, session => {
     course = session
-    if (result.open === 'source') navigate('collection', result.source)
+    if (result.open === 'route') navigate('collection', { routeCourseId: result.courseId })
+    else if (result.open === 'source') navigate('collection', result.source)
     else if (result.open === 'quiz') navigate('quiz', result)
     else if (result.open === 'interactive') navigate('studio', result)
     else showLesson(session)
