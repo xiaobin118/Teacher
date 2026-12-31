@@ -53,7 +53,7 @@ const routes = new Map([
   'route_open', 'route_save', 'route_start', 'route_status', 'route_cancel',
   'research_plan', 'research_collect', 'research_start', 'research_status', 'research_cancel',
   'library_list', 'library_open', 'library_compare', 'library_link', 'library_save', 'library_search',
-  'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
+  'learning_sync', 'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
   'bridge_status', 'bridge_ask',
   'reader_chat', 'reader_chat_status',
   'workspace_get', 'workspace_file', 'workspace_add', 'workspace_note', 'workspace_thread', 'workspace_remove',
@@ -136,10 +136,14 @@ export async function startWorkspace(run, options) {
         return json(200, research.handle(command, body))
       }
       if (command.startsWith('library_')) return json(200, await readerLibrary(run, command, body))
+      if (command === 'learning_sync') return json(200, { revision: options?.hostRevision?.() ?? null })
       if (command === 'learning_flow') {
         if (options?.demo) return denied()
-        const { courseId, goal, workflow, resume, memory, route: saved, recommendation } = await run('learning_plan', body)
-        return json(200, { courseId, goal, workflow, resume, memory, routeSize: saved?.units.length,
+        const { courseId, goal, workflow, resume, memory, guide, route: saved, recommendation } = await run('learning_plan', body)
+        const activity = guide?.checkpointRevision ? {
+          turns: guide.pace?.turns ?? 0, sources: guide.sources, quizSets: guide.quizSets, submittedSets: guide.submittedSets,
+        } : undefined
+        return json(200, { courseId, goal, workflow, resume, memory, activity, routeSize: saved?.units.length,
           selectionReason: recommendation?.selectionReason })
       }
       if (['learning_generate', 'learning_status', 'learning_cancel'].includes(command)) {

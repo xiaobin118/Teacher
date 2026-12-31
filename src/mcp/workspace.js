@@ -5,13 +5,14 @@ import { startWorkspace } from '../web.js'
 // operate on the same data directory. Resolve client identity after handshake.
 export function createWorkspace(run, clientName) {
   let workspace, bridge
+  let revision = 0
   function open() {
     if (!workspace) {
       const client = clientName()
       // Client names are self-reported and may include paths. Never echo them verbatim.
       const host = /chatgpt/i.test(client) ? 'ChatGPT' : /codex/i.test(client) ? 'Codex' : 'MCP'
       bridge = createAgentBridge(host)
-      workspace = startWorkspace(run, { bridge }).catch(error => {
+      workspace = startWorkspace(run, { bridge, hostRevision: () => revision }).catch(error => {
         bridge.close()
         bridge = workspace = undefined
         throw error
@@ -27,5 +28,5 @@ export function createWorkspace(run, clientName) {
     bridge?.close()
     workspace?.then(w => w.close(), () => {})
   }
-  return { open, currentBridge, close }
+  return { open, currentBridge, close, changed() { revision++ } }
 }

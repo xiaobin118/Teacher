@@ -29,7 +29,7 @@ try {
   local = await startWorkspace(localTeacher(), { env: {} })
   browser = await chromium.launch({ channel })
   const page = await browser.newPage({ viewport: { width: 1320, height: 850 }, serviceWorkers: 'block' })
-  page.setDefaultTimeout(10000)
+  page.setDefaultTimeout(18000)
   const errors = []
   const origins = [url, local.url].map(link => new URL(link).origin)
   page.on('pageerror', e => errors.push(e.message))
@@ -46,7 +46,7 @@ try {
   }
   const courseId = 'host'
   const lesson = await call('start', { courseId, goal: 'Host lesson', language: 'zh' })
-  await page.reload()
+  // This tab stays visible alongside Codex. No focus change or manual refresh.
   await page.click('.course-link')
   await page.waitForSelector('.host-progress')
   assert.equal(await page.locator('.lesson-actions, [data-action=respond]').count(), 0)
@@ -54,6 +54,15 @@ try {
   const next = await call('step', { courseId, sessionId, revision, action: 'explain', language: 'zh' })
   await page.waitForSelector('.host-progress:has-text("讲解")')
   assert.equal((await call('open', { courseId, language: 'zh' })).revision, next.revision)
+  const base = { courseId, sessionId, revision: next.revision }
+  await call('checkpoint', { ...base, point: '进程状态', lesson: '磁盘就绪后呢？' })
+  await page.waitForSelector('#lesson [data-launch-lesson]:has-text("磁盘就绪")')
+  const plan = await call('learning_plan', { courseId })
+  await call('checkpoint', { ...base, point: '调度', lesson: 'FCFS 周转时间',
+    turn: { checkpointRevision: plan.guide.checkpointRevision, feedback: 'advance' } })
+  await page.waitForSelector('#lesson [data-launch-lesson]:has-text("FCFS")')
+  assert.match(await page.innerText('#lesson .flow-activity'), /对话反馈 1 轮/)
+  assert.equal((await call('open', { courseId })).revision, next.revision)
   assert.deepEqual(errors, [])
   console.log('Passed host-driven progress via stdio MCP and read-only lesson UI')
 } finally {

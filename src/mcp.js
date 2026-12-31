@@ -15,7 +15,11 @@ export function createServer(run) {
   for (const tool of tools) {
     server.registerTool('teacher_' + tool.name, tool.config, async (args, extra) => {
       try {
-        return { content: content(await invoke(tool, args, extra.signal)) }
+        const result = await invoke(tool, args, extra.signal)
+        if (!tool.config.annotations.readOnlyHint && !['home', 'workspace', 'bridge_reply'].includes(tool.name)) {
+          workspace.changed()
+        }
+        return { content: content(result) }
       } catch (error) {
         return { isError: true, content: content(publicError(error)) }
       }

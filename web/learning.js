@@ -67,7 +67,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
   const submit = launch.querySelector('[data-launch-submit]')
   launch.querySelector('[data-launch-goal]').hidden = score
   resume.hidden = true
-  function render({ courseId: id, goal, workflow, resume: details, routeSize, selectionReason, memory }) {
+  function render({ courseId: id, goal, workflow, resume: details, routeSize, selectionReason, memory, activity }) {
     const { stage, target, quizId, fileId, lesson } = workflow
     resumeId = id
     const review = stage === 'review' && !!target
@@ -94,6 +94,17 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
         memory.topics?.length && '学过 · ' + memory.topics.join('、'),
         memory.current && '上次学到 · ' + memory.current,
       ].filter(Boolean).join('　')
+      panel.querySelector('.flow-title').after(summary)
+    }
+    if (!score && activity) {
+      const summary = document.createElement('small')
+      summary.className = 'flow-activity'
+      summary.textContent = [
+        '对话反馈 ' + activity.turns + ' 轮', '本次资料 ' + activity.sources + ' 份',
+        '路线 ' + (routeSize || 0) + ' 节',
+        activity.quizSets ? '测验已交 ' + activity.submittedSets + ' / ' + activity.quizSets + ' 套' : '尚无测验',
+        !activity.submittedSets && '交卷后生成练习统计和复习安排',
+      ].filter(Boolean).join(' · ')
       panel.querySelector('.flow-title').after(summary)
     }
     if (lesson) {

@@ -48,7 +48,7 @@
   display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap
 }
 .learning-flow .flow-title small { color:#606060; font-size:12px }
-.learning-flow .flow-memory { display:block; color:#606060; font-size:12px; margin-top:4px; line-height:1.65 }
+.learning-flow .flow-activity, .learning-flow .flow-memory { display:block; color:#606060; font-size:12px; margin-top:4px; line-height:1.65 }
 .learning-flow [data-launch-lesson] {
   margin-top:8px; font-size:14px; line-height:1.75; white-space:pre-wrap;
   max-height:17em; overflow:auto

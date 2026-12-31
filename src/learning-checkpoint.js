@@ -6,8 +6,15 @@ import { studyContext } from './curriculum-service.js'
 import { checkpointContext, resumeFields } from './learning-resume.js'
 
 const point = z.string().trim().max(32).refine(validPoint)
+// Feedback is a navigation signal only. Never persist a learner reply or
+// translate chat activity into an independent quiz observation.
+const feedback = z.enum(['answered', 'needs_help', 'advance', 'practice'])
+const turn = z.strictObject({ checkpointRevision: z.int().positive(), feedback })
+const pace = z.strictObject({
+  feedback, turns: z.int().nonnegative(), onPoint: z.int().nonnegative(),
+})
 export const checkpoint = z.strictObject({
-  point: point.optional(),
+  point: point.optional(), turn: turn.optional(),
   covered: z.array(point).max(3).optional(),
   ...resumeFields,
   routeUnit: z.strictObject({ id: z.string().regex(/^u[1-9][0-9]?$/), revision: z.int().positive() }).optional(),
@@ -16,7 +23,8 @@ export const checkpoint = z.strictObject({
   quizId: sessionId.optional(), fileId: z.uuid().optional(),
 })
 const cleared = z.strictObject({ courseId, sessionId, cleared: z.literal(true) })
-const stored = checkpoint.omit({ covered: true }).extend({
+const stored = checkpoint.omit({ covered: true, turn: true }).extend({
+  pace: pace.optional(),
   recentPoints: z.array(z.strictObject({ point, at: z.int().nonnegative() })).max(maxTopics).optional(),
   resetRevision: z.int().positive().optional(),
   savedAt: z.int().nonnegative(),
@@ -66,12 +74,26 @@ function references(row, quizzes, files) {
   }
 }
 
+function nextPace(previous, point, turn) {
+  const last = previous.value
+  if (turn && (!last || previous.revision !== turn.checkpointRevision)) fail('conflict')
+  if (turn && (!point || !last.point)) fail('invalid')
+  if (!turn && !last?.pace) return
+  const same = point && last?.point && point.normalize('NFKC').toLowerCase() === last.point.normalize('NFKC').toLowerCase()
+  if (same && turn?.feedback === 'advance') fail('invalid')
+  const turns = last?.pace?.turns ?? 0
+  const onPoint = last?.pace?.onPoint ?? 0
+  if (!turn) return { ...last.pace, onPoint: same ? onPoint : 0 }
+  return { feedback: turn.feedback, turns: turns + 1, onPoint: same ? onPoint + 1 : 0 }
+}
+
 export async function saveCheckpoint(store, args, run, now) {
   const { owner, key } = scope(store, args)
   const { revision, courseId } = args
   const session = store.read(courseId)?.session
   if (session?.status !== 'active' || session.revision !== revision) fail('conflict')
   const previous = openCheckpoint(store, owner, key)
+  const pace = nextPace(previous, args.point, args.turn)
   const { revision: studyRevision, resource } = studyContext(store, owner)
   const { quizzes, revision: quizRevision, resetRevision } = await run('quiz_list', { courseId })
   const workspace = await run('workspace_get', owner)
@@ -90,23 +112,23 @@ export async function saveCheckpoint(store, args, run, now) {
     args = { ...args, sources }
   }
   const context = checkpointContext(store, args, previous.cleared ? { sources: [] } : previous.value)
-  const { covered = [], ...fields } = args
+  const { covered = [], turn, ...fields } = args
   const savedAt = now()
   const recentPoints = rememberPoints(previous.value?.recentPoints ?? [], covered, savedAt)
-  const value = { ...fields, ...context, ...(resetRevision && { resetRevision }), savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
+  const value = { ...fields, ...context, ...(pace && { pace }), ...(resetRevision && { resetRevision }), savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
   previous.save(value, { ...owner, revision }, {
     ...guards, library, quizzes: quizRevision, [resource]: studyRevision, ['workspace-' + key]: workspace.revision,
   })
-  return { saved: true }
+  return turn ? { saved: true, pace } : { saved: true }
 }
 
 export function loadCheckpoint(store, owner, { status, revision, quizzes, files, resetRevision }) {
   const { key } = scope(store, owner)
-  const { value, cleared } = openCheckpoint(store, owner, key)
+  const { value, cleared, revision: checkpointRevision } = openCheckpoint(store, owner, key)
   const valid = value && status === 'active' && value.revision === revision
     && value.resetRevision === resetRevision
     && value.deckCount === quizzes.length && value.attempts === attempts(quizzes)
     && value.studyRevision === studyContext(store, owner).revision
     && !references(value, quizzes, files)
-  return { value, valid, cleared }
+  return { value, valid, cleared, checkpointRevision }
 }

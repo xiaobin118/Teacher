@@ -32,6 +32,18 @@ export function selectPendingQuiz(store, courseId, now) {
   if (pending.length) return selectPending(pending, bank.observed(), courseId, now)
 }
 
+// Inspect identifiers on unattempted decks for graph coverage without
+// treating their questions as observations or reading the bank twice.
+export function studyEvidence(store, owner) {
+  const bank = openBank(store)
+  const topics = new Set()
+  for (const deck of bank.decks) {
+    if (deck.courseId !== owner.courseId || deck.sessionId !== owner.sessionId) continue
+    for (const question of effectiveDeck(deck).questions) topics.add(question.knowledgeId)
+  }
+  return { topics, events: collectEvidence(exposureIndex(bank.observed()), owner.courseId) }
+}
+
 export function readEvidence(store, onlyCourse) {
   return collectEvidence(exposureIndex(openBank(store).observed()), onlyCourse)
 }

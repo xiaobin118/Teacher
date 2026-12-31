@@ -1,9 +1,10 @@
+import { studyGuide } from './core/study-guide.js'
 import { shortMemory } from './core/learning-memory.js'
 import { z } from 'zod'
 import { courseId, fail, scope } from './shared/contracts.js'
 import { resumeContext } from './learning-resume.js'
 import { workflowFor } from './core/orchestrator.js'
-import { readEvidence, selectPendingQuiz } from './quiz-service.js'
+import { readEvidence, selectPendingQuiz, studyEvidence } from './quiz-service.js'
 import { dailyPlan } from './core/daily.js'
 import { recommend, summarize } from './core/learning-policy.js'
 import { checkpoint, readCheckpoint, loadCheckpoint, saveCheckpoint } from './learning-checkpoint.js'
@@ -88,7 +89,7 @@ export async function runLearning(store, command, args, run, now) {
   const experiments = await run('experiment_list', { courseId })
   const { files } = await run('workspace_get', owner)
   const { nodes } = await run('graph_get', {})
-  const events = readEvidence(store, courseId)
+  const { events, topics } = studyEvidence(store, owner)
   const time = now()
   const plan = {
     style, courseId, goal, status, step,
@@ -106,7 +107,7 @@ export async function runLearning(store, command, args, run, now) {
   if (route.units.length) plan.route = route
   const latest = store.read(courseId)?.session
   if (latest?.sessionId !== sessionId || latest.revision !== revision) fail('conflict')
-  const { value, valid, cleared } = loadCheckpoint(store, owner, { status, revision, quizzes, files, resetRevision })
+  const { value, valid, cleared, checkpointRevision } = loadCheckpoint(store, owner, { status, revision, quizzes, files, resetRevision })
   // Choose across the entire course before projecting the compact activity list.
   // An explicit checkpoint, learner request or response always takes precedence.
   const pending = !valid && style.questions && lesson.suggestion?.reason === 'untried' &&
@@ -127,6 +128,7 @@ export async function runLearning(store, command, args, run, now) {
     if (args.includeLesson === false) delete workflow.lesson
     return { courseId, goal, status, memory: plan.memory, workflow }
   }
+  plan.guide = studyGuide({ plan, route, quizzes, nodes, topics, checkpoint: value, checkpointRevision })
   plan.reviewFamilies = plan.workflow.stage === 'review'
     ? [...new Set(events.filter(e => e.topic === plan.workflow.target && e.familyId).map(e => e.familyId))].slice(0, 16)
     : []

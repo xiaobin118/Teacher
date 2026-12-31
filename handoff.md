@@ -4,6 +4,8 @@
 
 ## 从这里继续
 
+备考回归见 [学习流程](docs/learning-workflow.md#用工作区课件备考) 和 `test/exam-session.test.js`。完整计划新增 `guide`，检查点可带版本化的 `turn`。MCP 工作台在连接内检查变更，更新首页和课堂。仅记录节奏，不保存回答，不将口头反馈换算为测验成绩。真实宿主仍需核对自动选择工具、课件提取和切换考点的体验。
+
 已接入[独立资料库与限定检索](docs/library.md)。先看 `src/library-service.js`、`src/library-search.js`、`web/library.js`。新会话区分“收藏”和“导入课程”。已接入 P0.3 [按需补源](docs/research.md)，见 `src/research-service.js`、`src/research-jobs.js`、`web/research.js`。
 
 P0.4 跨会话续学见 `src/learning-resume.js`、`src/learning-service.js` 和 `web/learning.js`。检查点的 sources 和 questions 省略时保留，空数组清空。首次默认取当前课程的前 20 个关联版本，主讲义优先。最多保存 6 个公开学习问题。不要把资料正文、聊天记录或笔记发给网页生成器。

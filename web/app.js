@@ -147,13 +147,13 @@ for (const control of quizModes.children) {
   control.onclick = () => showQuizMode(control.getAttribute('aria-controls'))
 }
 
-let releaseLibrary, releaseStudio, releaseLesson, homeFlow
+let releaseLibrary, releaseStudio, lessonFlow, homeFlow
 function select(page) {
   if (activePage === 'studio' && page !== 'studio' && location.hash.includes('/ui/')) {
     history.replaceState(null, '', location.hash.split('/')[0])
   }
-  releaseLesson?.()
-  releaseLesson = null
+  lessonFlow?.dispose()
+  lessonFlow = null
   releaseLibrary?.()
   releaseLibrary = null
   releaseStudio?.()
@@ -471,7 +471,7 @@ function showLesson(s, revisit) {
   if (!demo) {
     const launch = element('div')
     card.append(launch)
-    releaseLesson = mountFlow(launch, { request, courseId, surface: 'course', onReady: openGenerated }).dispose
+    lessonFlow = mountFlow(launch, { request, courseId, surface: 'course', onReady: openGenerated })
   }
   card.append(progress)
   root.replaceChildren(top, card)
@@ -569,6 +569,29 @@ grip.onkeydown = e => {
 }
 compact.onchange = () => {
   if (activePage !== 'campus') toggleRail(!compact.matches && desktopRail)
+}
+// A same-connection change counter keeps a visible, side-by-side lesson
+// current without polling student data or replacing drafts or quiz answers.
+if (!demo) {
+  let revision = 0
+  async function watchHost() {
+    try {
+      if (!document.hidden && ['home', 'lesson'].includes(activePage) && !pending &&
+          !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
+        const change = await request('learning_sync')
+        if (change.revision == null) return
+        if (revision !== change.revision && !pending && !document.querySelector('dialog[open]')) {
+          if (activePage === 'home') {
+            homeFlow?.refresh()
+            refreshHome()
+          } else if (activePage === 'lesson') lessonFlow?.refresh()
+          revision = change.revision
+        }
+      }
+    } catch { /* Retain the last lesson across a transient connection failure. */ }
+    setTimeout(watchHost, 2500)
+  }
+  setTimeout(watchHost, 2500)
 }
 // Codex may have added materials since this tab last had focus.
 window.addEventListener('focus', () => {
