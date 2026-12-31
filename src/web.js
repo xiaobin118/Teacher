@@ -13,7 +13,7 @@ import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
 const assets = new Map(['/index.html', '/app.js', '/route.js', '/research.js', '/library.js', '/library-compare.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
-  '/learning.js', '/learning-style.js', '/learning-launch.js', '/learning.css', '/src/core/parse-json.js',
+  '/worksheet.js', '/learning.js', '/learning-style.js', '/learning-launch.js', '/learning.css', '/src/core/parse-json.js',
   '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js', '/src/core/experiment-trial.js', '/experiment-view.js', '/experiment-api.js',
@@ -141,6 +141,7 @@ export async function startWorkspace(run, options) {
         if (options?.demo) return denied()
         const { courseId, goal, workflow, resume, memory, guide, route: saved, recommendation } = await run('learning_plan', body)
         const activity = guide?.checkpointRevision ? {
+          graphNodes: guide.graphNodes, diagnosis: guide.teaching.diagnosis, revision: guide.checkpointRevision,
           turns: guide.pace?.turns ?? 0, sources: guide.sources, quizSets: guide.quizSets, submittedSets: guide.submittedSets,
         } : undefined
         return json(200, { courseId, goal, workflow, resume, memory, activity, routeSize: saved?.units.length,

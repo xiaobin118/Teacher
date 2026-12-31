@@ -1,3 +1,4 @@
+import { reviewSheet } from './core/diagnostic.js'
 import { validPoint, maxTopics, rememberPoints } from './core/learning-memory.js'
 import { z } from 'zod'
 import { courseId, sessionId, fail, scope } from './shared/contracts.js'
@@ -9,12 +10,24 @@ const point = z.string().trim().max(32).refine(validPoint)
 // Feedback is a navigation signal only. Never persist a learner reply or
 // translate chat activity into an independent quiz observation.
 const feedback = z.enum(['answered', 'needs_help', 'advance', 'practice'])
-const turn = z.strictObject({ checkpointRevision: z.int().positive(), feedback })
+const result = z.enum(['independent', 'partial', 'gap', 'assisted', 'carried', 'unclear', 'skipped'])
+const turn = z.strictObject({
+  checkpointRevision: z.int().positive(), feedback, review: z.array(result).min(1).max(10).optional(),
+})
+const item = z.strictObject({
+  skill: point, prompt: z.string().trim().min(1).max(600).refine(s => s.isWellFormed() && !s.includes('\0')),
+})
+const worksheet = z.array(item).min(1).max(10)
+  .refine(rows => new Set(rows.map(row => row.prompt)).size === rows.length)
+const diagnosis = z.strictObject({
+  items: z.array(z.strictObject({ skill: point, result })).min(1).max(10),
+  retest: z.array(point).max(8),
+})
 const pace = z.strictObject({
   feedback, turns: z.int().nonnegative(), onPoint: z.int().nonnegative(),
 })
 export const checkpoint = z.strictObject({
-  point: point.optional(), turn: turn.optional(),
+  point: point.optional(), turn: turn.optional(), worksheet: worksheet.optional(),
   covered: z.array(point).max(3).optional(),
   ...resumeFields,
   routeUnit: z.strictObject({ id: z.string().regex(/^u[1-9][0-9]?$/), revision: z.int().positive() }).optional(),
@@ -24,7 +37,7 @@ export const checkpoint = z.strictObject({
 })
 const cleared = z.strictObject({ courseId, sessionId, cleared: z.literal(true) })
 const stored = checkpoint.omit({ covered: true, turn: true }).extend({
-  pace: pace.optional(),
+  pace: pace.optional(), diagnosis: diagnosis.optional(),
   recentPoints: z.array(z.strictObject({ point, at: z.int().nonnegative() })).max(maxTopics).optional(),
   resetRevision: z.int().positive().optional(),
   savedAt: z.int().nonnegative(),
@@ -94,6 +107,9 @@ export async function saveCheckpoint(store, args, run, now) {
   if (session?.status !== 'active' || session.revision !== revision) fail('conflict')
   const previous = openCheckpoint(store, owner, key)
   const pace = nextPace(previous, args.point, args.turn)
+  if (args.worksheet && !args.point) fail('invalid')
+  if (args.turn?.review && args.turn.review.length !== previous.value?.worksheet?.length) fail('invalid')
+  const reviewed = reviewSheet(previous.value, args.turn?.review)
   const { revision: studyRevision, resource } = studyContext(store, owner)
   const { quizzes, revision: quizRevision, resetRevision } = await run('quiz_list', { courseId })
   const workspace = await run('workspace_get', owner)
@@ -115,7 +131,7 @@ export async function saveCheckpoint(store, args, run, now) {
   const { covered = [], turn, ...fields } = args
   const savedAt = now()
   const recentPoints = rememberPoints(previous.value?.recentPoints ?? [], covered, savedAt)
-  const value = { ...fields, ...context, ...(pace && { pace }), ...(resetRevision && { resetRevision }), savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
+  const value = { ...fields, ...context, ...(reviewed && { diagnosis: reviewed }), ...(pace && { pace }), ...(resetRevision && { resetRevision }), savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
   previous.save(value, { ...owner, revision }, {
     ...guards, library, quizzes: quizRevision, [resource]: studyRevision, ['workspace-' + key]: workspace.revision,
   })

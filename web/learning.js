@@ -1,3 +1,4 @@
+import { showDiagnosis, showWorksheet } from './worksheet.js'
 import { launchLabel, mountLaunch } from './learning-launch.js'
 
 export { mountLaunch }
@@ -107,10 +108,15 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
       ].filter(Boolean).join(' · ')
       panel.querySelector('.flow-title').after(summary)
     }
+    if (!score) showDiagnosis(panel, activity?.diagnosis)
     if (lesson) {
       const text = panel.querySelector('[data-launch-lesson]')
       text.hidden = false
       text.textContent = lesson
+    }
+    if (!score && workflow.worksheet) {
+      panel.querySelector('.flow-title strong').textContent = '下一步 · 独立推演，再对照讲评'
+      showWorksheet(panel, id, activity?.revision, lesson, workflow.worksheet)
     }
     if (details) resumeDetails(panel, details, source => onReady({ courseId: id, open: 'source', source }))
     const actions = document.createElement('div')
@@ -130,6 +136,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
     if (id && (routeSize || details?.sources?.length > 1)) {
       add('route', routeSize ? '学习路线 · ' + routeSize + ' 节' : '规划学习路线', false)
     }
+    if (!score && activity?.graphNodes) add('map', '知识图谱', false)
     if (quizId) add('quiz', launchLabel('quiz'), stage === 'practice')
     if (fileId) add('interactive', launchLabel('interactive'), stage === 'interactive')
     if (stage === 'review') add('review', '查看复习计划', true)

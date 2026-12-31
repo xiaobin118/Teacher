@@ -229,3 +229,21 @@ test('an unattempted deck or selected interactive activity alone resumes without
   assert.equal((await resume()).quizId, quizId)
   assert.equal(calls, 0)
 })
+
+test('automatic exam generation validates the open case before any writes and restores it with the lesson', async t => {
+  const worksheet = ['predict', 'justify', 'vary'].map(skill => ({ skill, prompt: skill + ' this outcome' }))
+  const args = { mode: 'lesson', goal: 'Prepare for the networks exam' }
+  let valid = false
+  const { generate, run } = setup(t, async prompt => {
+    assert.match(prompt, /exactly 3 open tasks/)
+    return { ...sample(), worksheet: valid ? worksheet : [worksheet[0], worksheet[0], worksheet[1]] }
+  })
+  assert.equal((await generate(args)).status, 'failed')
+  assert.deepEqual(await run('dashboard', {}), [])
+  valid = true
+  const result = await generate(args)
+  assert.equal(result.status, 'completed')
+  const plan = await run('learning_plan', { courseId: result.courseId })
+  assert.deepEqual(plan.workflow.worksheet, worksheet)
+  assert.equal(plan.evidence.independent.total, 0)
+})

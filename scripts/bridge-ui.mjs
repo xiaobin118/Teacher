@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -25,7 +25,7 @@ try {
   await client.connect(new StdioClientTransport({
     command: process.execPath, args: [resolve('bin/mcp.js')], env: { TEACHER_DATA_DIR: root },
   }))
-  const { url } = await call('workspace')
+  const { url } = await call('home')
   local = await startWorkspace(localTeacher(), { env: {} })
   browser = await chromium.launch({ channel })
   const page = await browser.newPage({ viewport: { width: 1320, height: 850 }, serviceWorkers: 'block' })
@@ -55,14 +55,54 @@ try {
   await page.waitForSelector('.host-progress:has-text("讲解")')
   assert.equal((await call('open', { courseId, language: 'zh' })).revision, next.revision)
   const base = { courseId, sessionId, revision: next.revision }
-  await call('checkpoint', { ...base, point: '进程状态', lesson: '磁盘就绪后呢？' })
-  await page.waitForSelector('#lesson [data-launch-lesson]:has-text("磁盘就绪")')
+  await call('graph_save', { revision: 0, nodes: [{ id: 'os.event', label: '事件顺序' }] })
+  const worksheet = [
+    { skill: '事件顺序', prompt: '画出两个进程的时间线。' },
+    { skill: '抢占条件', prompt: '换成非抢占策略，哪些时刻会不同？' },
+    { skill: '等待时间', prompt: '分别求两种策略下的平均等待时间。' },
+  ]
+  await call('checkpoint', { ...base, point: '进程状态', lesson: '单核 CPU 上，A 在 0 ms 到达，需要运行 6 ms。B 在 2 ms 到达，需要运行 2 ms。采用最短剩余时间优先策略，忽略切换开销。', worksheet })
+  await page.waitForSelector('#lesson [data-launch-lesson]:has-text("单核 CPU")')
+  const form = page.locator('#lesson .worksheet')
+  const fields = form.locator('label textarea')
+  assert.equal(await fields.count(), 3)
+  if (process.env.TEACHER_GUIDE) {
+    mkdirSync(process.env.TEACHER_GUIDE, { recursive: true })
+    await page.locator('#lesson .learning-flow').screenshot({
+      path: join(process.env.TEACHER_GUIDE, 'exam-sheet.png'), animations: 'disabled',
+    })
+  }
+  await fields.first().fill('一次推演')
+  await fields.nth(1).fill('只改变后段')
+  // Exercise the copy action without touching the desktop clipboard.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async text => { window.copiedSheet = text }
+  })
+  await form.getByText('复制整组作答').click()
+  await form.getByText(/已复制/).waitFor()
+  const copied = await page.evaluate(() => window.copiedSheet)
+  assert.match(copied, /Q1.*时间线。\n我的作答\u3000一次推演/)
+  assert.match(copied, /Q3.*等待时间。\n我的作答\u3000（未作答）/)
   const plan = await call('learning_plan', { courseId })
-  await call('checkpoint', { ...base, point: '调度', lesson: 'FCFS 周转时间',
-    turn: { checkpointRevision: plan.guide.checkpointRevision, feedback: 'advance' } })
+  assert.doesNotMatch(JSON.stringify(plan), /一次推演/)
+  assert.deepEqual(plan.workflow.worksheet, worksheet)
+  await call('checkpoint', { ...base, point: '调度', lesson: 'FCFS 周转时间 · 先按到达顺序排队，再比较两种策略下各进程的完成时刻。',
+    turn: { checkpointRevision: plan.guide.checkpointRevision, feedback: 'advance', review: ['independent', 'partial', 'skipped'] } })
   await page.waitForSelector('#lesson [data-launch-lesson]:has-text("FCFS")')
+  assert.equal(await form.count(), 0)
+  const feedback = await page.innerText('#lesson .sheet-review')
+  assert.match(feedback, /待变式复测\u3000抢占条件/)
+  assert.match(feedback, /事件顺序 · 独立完成/)
+  assert.match(feedback, /等待时间 · 未作答/)
   assert.match(await page.innerText('#lesson .flow-activity'), /对话反馈 1 轮/)
   assert.equal((await call('open', { courseId })).revision, next.revision)
+  if (process.env.TEACHER_GUIDE) {
+    await page.locator('#lesson .learning-flow').screenshot({
+      path: join(process.env.TEACHER_GUIDE, 'exam-review.png'), animations: 'disabled',
+    })
+  }
+  await page.click('#lesson [data-launch-open=map]')
+  await page.waitForSelector('#map:visible')
   assert.deepEqual(errors, [])
   console.log('Passed host-driven progress via stdio MCP and read-only lesson UI')
 } finally {

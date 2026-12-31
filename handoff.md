@@ -4,7 +4,7 @@
 
 ## 从这里继续
 
-备考回归见 [学习流程](docs/learning-workflow.md#用工作区课件备考) 和 `test/exam-session.test.js`。完整计划新增 `guide`，检查点可带版本化的 `turn`。MCP 工作台在连接内检查变更，更新首页和课堂。仅记录节奏，不保存回答，不将口头反馈换算为测验成绩。真实宿主仍需核对自动选择工具、课件提取和切换考点的体验。
+备考回归见 [学习流程](docs/learning-workflow.md#用工作区课件备考) 和 `test/exam-session.test.js`。完整计划新增 `guide`，检查点可带版本化的 `turn`。MCP 工作台在连接内检查变更，更新首页和课堂。备考使用 `worksheet` 和 `turn.review`。检查点保存公开题面、上轮概念标签和最多八项待复测概念。浏览器草稿只在页面内存保留，讲评不计入测验。看 `src/core/diagnostic.js`、`web/worksheet.js` 与 [题组示例](docs/learning-workflow.md#综合练习与讲评)。`teacher_home({openBrowser:true})` 每个连接可请求一次桌面启动，远程环境需单独核实。真实宿主仍需核对自动选择工具、课件提取和切换考点的体验。
 
 已接入[独立资料库与限定检索](docs/library.md)。先看 `src/library-service.js`、`src/library-search.js`、`web/library.js`。新会话区分“收藏”和“导入课程”。已接入 P0.3 [按需补源](docs/research.md)，见 `src/research-service.js`、`src/research-jobs.js`、`web/research.js`。
 

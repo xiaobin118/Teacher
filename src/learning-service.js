@@ -125,7 +125,10 @@ export async function runLearning(store, command, args, run, now) {
   plan.memory = shortMemory({ checkpoint: value, valid, events, nodes, study, route, now: time })
   if (args.compact) {
     const workflow = { ...plan.workflow }
-    if (args.includeLesson === false) delete workflow.lesson
+    if (args.includeLesson === false) {
+      delete workflow.lesson
+      delete workflow.worksheet
+    }
     return { courseId, goal, status, memory: plan.memory, workflow }
   }
   plan.guide = studyGuide({ plan, route, quizzes, nodes, topics, checkpoint: value, checkpointRevision })

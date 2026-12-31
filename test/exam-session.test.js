@@ -110,3 +110,53 @@ test('turn pacing survives restart, rejects repeats and stale feedback, and clea
   assert.equal((await plan()).guide.pace, undefined)
   await assert.rejects(save(6, 'answered'), { code: 'conflict' })
 })
+
+test('open responses use the previous sheet, carry gaps across topics and retire them on a new independent attempt', async t => {
+  const { owner, revision, run, restart, call, plan } = await setup(t)
+  const base = { ...owner, revision, point: '文件寻址', lesson: '分析缓存配置变化。' }
+  const worksheet = [
+    { skill: '地址项数', prompt: '求每块容纳的地址数并说明单位。' },
+    { skill: '区域边界', prompt: '列出两种寻址区域的首尾块。' },
+    { skill: '相对位置', prompt: '求给定块在区域中的位置。' },
+    { skill: '访问次数', prompt: '改变缓存条件后还需读几次？' },
+    { skill: '开销', prompt: '文件增长后如何估算额外空间？' },
+  ]
+  assert.equal((await plan()).guide.teaching.mode, 'diagnose')
+  await call('checkpoint', { ...base, worksheet })
+  const current = await plan()
+  assert.equal(current.guide.teaching.mode, 'await_response')
+  assert.deepEqual(current.workflow.worksheet, worksheet)
+  const recall = await call('learning_plan', { courseId, compact: true, includeLesson: false })
+  assert.equal(recall.workflow.worksheet, undefined)
+  const next = { ...base, point: '目录', lesson: '换一种目录结构。' }
+  const turn = { checkpointRevision: 1, feedback: 'advance',
+    review: ['independent', 'gap', 'carried', 'assisted', 'unclear'] }
+  for (const review of [['gap'], [...turn.review, 'gap'], ['PRIVATE', ...turn.review.slice(1)]]) {
+    await assert.rejects(run('learning_checkpoint', { ...next, turn: { ...turn, review } }), { code: 'invalid' })
+  }
+  await call('checkpoint', { ...next, turn })
+  await assert.rejects(run('learning_checkpoint', { ...next, turn }), { code: 'conflict' })
+  const { guide, workflow } = await restart()('learning_plan', { courseId })
+  assert.equal(workflow.worksheet, undefined)
+  assert.equal(guide.teaching.mode, 'next_topic')
+  assert.deepEqual(guide.teaching.diagnosis.retest, ['区域边界', '访问次数'])
+  assert.equal(guide.teaching.diagnosis.items[2].result, 'carried')
+  assert.equal(guide.teaching.tasks[0], 'retest_in_new_context')
+  await call('checkpoint', { ...next, worksheet: [
+    { skill: '区域边界', prompt: '新增一个直接项，重求范围。' },
+    { skill: '访问次数', prompt: '若只缓存目录块，重新推导访问次数。' },
+  ] })
+  await call('checkpoint', { ...next, turn: { checkpointRevision: 3,
+    feedback: 'answered', review: ['independent', 'partial'] } })
+  const final = await plan()
+  assert.deepEqual(final.guide.teaching.diagnosis.retest, ['访问次数'])
+  assert.equal(final.guide.teaching.mode, 'repair')
+  assert.equal(final.evidence.independent.total, 0)
+  assert.deepEqual((await run('review_queue', {})).items, [])
+  await assert.rejects(run('learning_checkpoint', { ...next,
+    turn: { checkpointRevision: 4, feedback: 'answered', review: ['gap'] } }), { code: 'invalid' })
+  const selection = { courseId, kind: 'checkpoint' }
+  const { token } = await run('records_preview', selection)
+  await run('records_clear', { ...selection, token, confirmed: true })
+  assert.equal((await plan()).guide.teaching.diagnosis, undefined)
+})

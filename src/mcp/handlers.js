@@ -18,7 +18,7 @@ export function createHandler(run, workspace) {
       case 'home': {
         const overview = name === 'home' ? await homeOverview(run) : {}
         const { url } = await workspace.open()
-        return { url, ...overview }
+        return { url, ...overview, ...(args.openBrowser && { browser: await workspace.show() }) }
       }
       default: throw new Error('Unknown MCP tool')
     }

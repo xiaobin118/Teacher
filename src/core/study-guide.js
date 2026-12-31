@@ -1,3 +1,5 @@
+import { teachingPlan } from './diagnostic.js'
+
 // A full plan tells the host which parts of the learning loop are connected.
 // No extra reads, transcripts, inferred grades or changes to the compact plan.
 export function studyGuide({ plan, route, quizzes, nodes, topics, checkpoint, checkpointRevision }) {
@@ -16,6 +18,7 @@ export function studyGuide({ plan, route, quizzes, nodes, topics, checkpoint, ch
   if (plan.style.auto && plan.style.questions && !quizzes.length) checks.push('prepare_practice')
   if (quizzes.length && !submitted) checks.push('await_learner_submission')
   return {
+    teaching: teachingPlan(plan, checkpoint, repeated),
     checkpointRevision, ...(point && { point }), ...(pace && { pace }),
     direction: repeated ? 'offer_next' : 'follow_learner',
     ...(next && { nextUnitId: next.id }),

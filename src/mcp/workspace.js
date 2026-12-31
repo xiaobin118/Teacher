@@ -1,9 +1,10 @@
+import { launchBrowser } from './browser.js'
 import { createAgentBridge } from '../agent-bridge.js'
 import { startWorkspace } from '../web.js'
 
 // One workspace and question bridge per connection, even when the clients
 // operate on the same data directory. Resolve client identity after handshake.
-export function createWorkspace(run, clientName) {
+export function createWorkspace(run, clientName, launch = launchBrowser) {
   let workspace, bridge
   let revision = 0
   function open() {
@@ -20,6 +21,13 @@ export function createWorkspace(run, clientName) {
     }
     return workspace
   }
+  let launched
+  async function show() {
+    const { url } = await open()
+    if (launched) return await launched ? 'already_requested' : 'unavailable'
+    launched = Promise.resolve().then(() => launch(url)).catch(() => false)
+    return await launched ? 'requested' : 'unavailable'
+  }
   function currentBridge() {
     if (!bridge) throw new Error('unavailable')
     return bridge
@@ -28,5 +36,5 @@ export function createWorkspace(run, clientName) {
     bridge?.close()
     workspace?.then(w => w.close(), () => {})
   }
-  return { open, currentBridge, close, changed() { revision++ } }
+  return { open, show, currentBridge, close, changed() { revision++ } }
 }

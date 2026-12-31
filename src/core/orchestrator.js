@@ -5,9 +5,9 @@ export function workflowFor(plan, checkpoint) {
   const next = stage => ({ stage, reason, ...(target && { target }) })
   if (['start', 'clarify', 'resume'].includes(action)) return next(action)
   if (checkpoint) {
-    const { lesson, quizId, fileId } = checkpoint
+    const { lesson, quizId, fileId, worksheet } = checkpoint
     return { stage: quizId ? 'practice' : fileId ? 'interactive' : 'lesson', reason: 'checkpoint',
-      lesson, ...(quizId && { quizId }), ...(fileId && { fileId }) }
+      lesson, ...(worksheet && { worksheet }), ...(quizId && { quizId }), ...(fileId && { fileId }) }
   }
   if (action === 'discuss') return next('discuss')
   // A fresh deck for an outstanding review takes precedence over the old miss.

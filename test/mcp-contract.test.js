@@ -4,8 +4,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createServer } from '../src/mcp.js'
 
-async function connect(t, run) {
-  const server = createServer(run)
+async function connect(t, run, launch) {
+  const server = createServer(run, { launch })
   const client = new Client({ name: 'Codex PRIVATE', version: '1' })
   const [a, b] = InMemoryTransport.createLinkedPair()
   await server.connect(a)
@@ -44,7 +44,7 @@ test('the SDK publishes explicit local permissions and strict input boundaries',
   fields('bridge_wait', [], ['timeoutSeconds'])
   fields('bridge_reply', ['id', 'answer'])
   fields('library_compare', ['id', 'fromDigest', 'toDigest'], ['courseId'])
-  fields('home', [])
+  fields('home', [], ['openBrowser'])
   fields('workspace', [])
 })
 
@@ -91,4 +91,17 @@ test('each connection owns its workspace and can only use its own bridge', async
   assert.notEqual(secondUrl, url)
   await first.client.close()
   assert.equal(await open(second), secondUrl)
+})
+
+test('home only asks to open its own browser once per connection and accepts no external URL', async t => {
+  const launches = []
+  const { call } = await connect(t, async name => name === 'dashboard' ? [] : { items: [] },
+    url => { launches.push(url); return true })
+  const home = async args => JSON.parse((await call('home', args)).content[0].text)
+  const { url } = await home({})
+  assert.equal(launches.length, 0)
+  assert.ok((await call('home', { openBrowser: true, url: 'https://example.org' })).isError)
+  const results = await Promise.all([home({ openBrowser: true }), home({ openBrowser: true })])
+  assert.deepEqual(results.map(row => row.browser).sort(), ['already_requested', 'requested'])
+  assert.deepEqual(launches, [url])
 })
