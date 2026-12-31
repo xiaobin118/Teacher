@@ -43,7 +43,7 @@ function count(metric, correct) {
   if (correct) metric.correct++
 }
 
-export function topicMemory(events, nodes, topic, now) {
+export function topicMemory(events, nodes, topic, now, offset = 0) {
   const independent = { total: 0, correct: 0 }
   const retention = { total: 0, correct: 0 }
   const transfer = { total: 0, correct: 0 }
@@ -54,6 +54,7 @@ export function topicMemory(events, nodes, topic, now) {
     if (event.topic !== topic || typeof event.correct !== 'boolean') continue
     const { timestamp, courseId, correct, quizId, index, familyId } = event
     const row = { timestamp, courseId, kind: outcome, correct }
+    if (event.corrected) row.corrected = true
     if (quizId) row.quizId = quizId
     if (Number.isSafeInteger(index) && index >= 0) row.number = index + 1
     if (familyId) row.familyId = familyId
@@ -67,13 +68,13 @@ export function topicMemory(events, nodes, topic, now) {
   }
   rows.sort(newestFirst)
   const checks = rows.filter(row => roles.has(row.kind))
-  const history = rows.slice(0, historyLimit)
+  const history = rows.slice(offset, offset + historyLimit)
   // Scheduling has its own eligibility rules, independent of measured outcomes.
   const [review] = reviewQueue(events.filter(e => e.topic === topic), now)
   return {
     topic, state: rows.length ? memoryState(checks) : 'empty', independent, retention, transfer,
     courses: [...courses.values()].sort((a, b) => compare(a.courseId, b.courseId)),
     lastAt: rows[0]?.timestamp ?? null, lastIndependentAt: checks[0]?.timestamp ?? null,
-    dueAt: review?.dueAt ?? null, review: reviewSource(review), history, omitted: rows.length - history.length,
+    dueAt: review?.dueAt ?? null, review: reviewSource(review), history, omitted: Math.max(0, rows.length - offset - history.length),
   }
 }

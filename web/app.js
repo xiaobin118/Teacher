@@ -49,7 +49,15 @@ function memory(topic, label) {
   if (pending) return
   sequence++ // A delayed course-open response must not replace the modal's page.
   openMemory({ request, topic, label, onLearn: openCourse,
-    onTransfer: id => transfer(topic, label, false, id) })
+    onTransfer: (id, target, name) => transfer(target, name, false, id),
+    onChanged() {
+      if (activePage === 'review') {
+        const refresh = byId('review').querySelector('[data-review-refresh]')
+        if (refresh && !refresh.disabled) refresh.click()
+        else navigate('review')
+      }
+    },
+  })
 }
 
 function transfer(topic, label, reference, courseId = course?.courseId, preferred) {

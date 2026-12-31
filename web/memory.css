@@ -33,8 +33,22 @@
 #memory .memory-review small { display:block; margin-top:4px }
 #memory .memory-source :is(small,button) { display:block; font-size:12px; color:var(--muted) }
 #memory .memory-source button {
-  max-width:100%; text-decoration:underline; text-underline-offset:3px; text-align:left; overflow-wrap:anywhere
+  display:inline-block; max-width:100%; margin:2px 12px 0 0; padding:3px 0; text-align:left;
+  text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere
 }
+#memory [data-topic-edit][aria-expanded=true] { color:#111; font-weight:600 }
+#memory [data-topic-notice] { margin:0 0 12px; color:#222 }
+#memory .memory-editor {
+  grid-column:1/-1; min-width:0; margin:6px 0 0; padding:12px; border:1px solid #ddd; border-radius:10px;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:6px; color:#181818; background:#fafafa
+}
+#memory [data-topic-prompt] { white-space:pre-wrap; line-height:1.6 }
+#memory .memory-editor p { margin:0; font-size:12px }
+#memory .memory-editor label { min-width:0; margin-top:4px }
+#memory [data-topic-target] { min-width:0; flex:1; border:1px solid #ccc; border-radius:6px; padding:7px 9px; background:white }
+#memory .memory-edit-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end }
+#memory .memory-editor button { padding:6px 10px; font-size:12px; justify-self:end }
+#memory .memory-editor [data-topic-restore] { margin-right:auto }
 #memory .memory-metrics { border-block:1px solid var(--line); padding:12px 0 }
 #memory .memory-results dd { display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 10px }
 #memory .memory-metrics b { color:var(--accent); font-size:21px }
@@ -55,10 +69,10 @@
 #memory li b { color:var(--result) }
 #memory li::before {
   content:""; background:var(--result); width:8px; height:8px; border-radius:50%; position:absolute; left:3px;
-  top:calc(50% - 4px); box-shadow:0 0 0 4px #fff; z-index:1
+  top:22px; box-shadow:0 0 0 4px #fff; z-index:1
 }
 #memory li:not(:last-child)::after {
-  content:""; position:absolute; top:50%; left:6px; height:100%; border-left:2px solid var(--line)
+  content:""; position:absolute; top:26px; left:6px; height:100%; border-left:2px solid var(--line)
 }
 #memory footer { border-top:1px solid var(--line) }
 #memory footer :is(label,small) { margin-right:auto; min-width:0 }

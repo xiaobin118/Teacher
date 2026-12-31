@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { validOverrides } from './topics.js'
 import { courseId, sessionId as id, fail } from '../shared/contracts.js'
 
 const shape = fields => z.strictObject(fields, { error: 'invalid' })
@@ -28,7 +29,10 @@ const deck = { courseId, quizId: id, title: text(100), questions: z.array(questi
 const open = { quizId: id, retry: z.boolean().optional() }
 const revision = z.int().positive()
 
+const topicRef = { courseId, quizId: id, index: z.int().min(0).max(23), topic: id }
 export const quizCommands = {
+  quiz_topic: shape(topicRef),
+  quiz_topic_save: shape({ ...topicRef, sessionId: id, revision, target: id.nullable() }),
   quiz_save: shape(deck),
   quiz_list: shape({ courseId: courseId.optional() }),
   quiz_open: shape(open),
@@ -110,6 +114,7 @@ function validHistory(q) {
 }
 
 const record = shape({
+  topicOverrides: z.array(id.nullable()).min(1).max(24).optional(),
   ...deck, sessionId: id, attempts: z.int().nonnegative(),
   pending: z.string().regex(/^[0-3]{1,24}$/).optional(),
   exposed: z.array(revision.nullable()).min(1).max(24).optional(),
@@ -119,7 +124,7 @@ const record = shape({
 }).refine(q => q.missed.every(i => i < q.questions.length) && (q.attempts
   ? q.latest && q.latest.total <= q.questions.length && q.latest.correct + q.missed.length === q.latest.total
     && (q.latest.retry || q.latest.total === q.questions.length)
-  : !q.latest && !q.missed.length)).refine(validHistory)
+  : !q.latest && !q.missed.length)).refine(validHistory).refine(validOverrides)
 export const stored = shape({ revision, value: z.array(record).max(128).refine(a => unique(a.map(q => q.quizId))) })
   .refine(data => data.value.every(q => !q.exposed?.some(v => v > data.revision)))
 

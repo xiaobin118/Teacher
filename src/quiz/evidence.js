@@ -65,7 +65,7 @@ export function selectPending(pending, observed, courseId, now) {
 // one course. A legacy score by itself never generates a synthetic result.
 export function collectEvidence({ decks, familiar }, onlyCourse) {
   const events = []
-  for (const { courseId, sessionId, quizId, questions, history } of decks) {
+  for (const { courseId, sessionId, quizId, questions, history, topicOverrides } of decks) {
     if (!history || (onlyCourse && courseId !== onlyCourse)) continue
     for (const { attempt, assisted, timestamp, outcomes, hits } of history.toReversed()) {
       for (const [index, question] of questions.entries()) {
@@ -74,6 +74,7 @@ export function collectEvidence({ decks, familiar }, onlyCourse) {
         const retry = attempt > 1
         const event = { courseId, sessionId, quizId, topic: question.knowledgeId, index, attempt,
           correct, retry, timestamp, ...help(assisted, index, retry) }
+        if (topicOverrides?.[index]) event.corrected = true
         for (const key of ['familyId', 'sourceTopic', 'role']) {
           if (question[key]) event[key] = question[key]
         }

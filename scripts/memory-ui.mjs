@@ -15,6 +15,7 @@ const channel = process.env.TEACHER_BROWSER || (process.platform === 'win32' ? '
 let browser, server
 try {
   const topic = 'os.tlb'
+  const prompt = '一个虚拟页可以映射到哪个物理页框？'
   await run('graph_save', { revision: 0, nodes: [
     { id: 'os.page', label: '虚拟页与物理页框' },
     { id: topic, label: '地址转换缓存', prerequisites: ['os.page'] },
@@ -22,7 +23,8 @@ try {
   await run('start', { courseId: 'systems', goal: '操作系统中的分页机制' })
   async function attempt(courseId, quizId, role, correct, knowledgeId = topic) {
     const { revision } = await run('quiz_save', { courseId, quizId, title: 'PRIVATE title', questions: [{
-      type: 'single', prompt: 'PRIVATE ' + quizId, options: ['PRIVATE A', 'PRIVATE B'], correct: [0],
+      type: 'single', prompt: quizId === 'page-check' ? prompt : 'PRIVATE ' + quizId,
+      options: ['PRIVATE A', 'PRIVATE B'], correct: [0],
       explanation: 'PRIVATE explanation', role, familyId: 'family.' + quizId, knowledgeId,
     }] })
     await run('quiz_submit', { quizId, revision, answers: [[correct ? 0 : 1]], assisted: false })
@@ -86,8 +88,82 @@ try {
   await page.reload()
   await page.waitForSelector(home)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
+
+  const edits = []
+  page.on('request', req => {
+    if (req.url().endsWith('/api/quiz_topic_save')) edits.push(req.postDataJSON())
+  })
+  const desktop = { width: 1320, height: 1100 }
+  const mobile = { width: 360, height: 740 }
+  const check = page.locator('#memory .memory-history li').filter({ hasText: 'page-check' })
+  const target = page.locator('#memory input[data-topic-target]')
+  async function reviewTopic(id, state) {
+    await page.setViewportSize(desktop)
+    await page.click('nav [data-page=review]')
+    await page.click('.rv-item[data-topic="' + id + '"] [data-review-action=memory]')
+    await page.waitForSelector('#memory[data-topic="' + id + '"][data-memory-state=' + state + ']')
+  }
+  async function editMapping() {
+    await check.locator('[data-topic-edit]').click()
+    await page.locator('#memory [data-topic-prompt]').filter({ hasText: prompt }).waitFor()
+    assert.doesNotMatch(await page.innerText('#memory'), /PRIVATE/)
+  }
+  await reviewTopic(topic, 'lapsed')
+  await page.setViewportSize(mobile)
+  await editMapping()
+  await target.fill('os.page')
+  for (const selector of ['#memory', '.memory-body']) {
+    assert.ok(await page.locator(selector).evaluate(node => node.scrollWidth <= node.clientWidth))
+  }
+  await page.click('#memory [data-topic-cancel]')
+  await target.waitFor({ state: 'hidden' })
+  assert.deepEqual(edits, [])
+  await editMapping()
+  await target.fill('os.page')
+  await page.setViewportSize(desktop)
+  await target.scrollIntoViewIfNeeded()
+  await capture('memory-correction')
+  await page.click('#memory [data-topic-save]')
+  await page.waitForSelector('#memory[data-topic="os.page"][data-memory-state=initial]')
+  assert.equal(edits.length, 1)
+  // The new baseline is one minute old, so the miss is no longer a delayed test.
+  assert.match(await check.innerText(), /复测间隔不足/)
+  assert.match(await page.innerText('.memory-history'), /mapping/)
+  assert.equal((await run('topic_memory', { topic })).history.length, 1)
+  await page.reload()
+  await page.waitForSelector(home)
+  assert.match(await page.innerText(home), /上次学到.*虚拟页与物理页框/)
+  assert.doesNotMatch(await page.innerText(home), /地址转换缓存|PRIVATE/)
+
+  await reviewTopic('os.page', 'initial')
+  await page.setViewportSize(mobile)
+  await editMapping()
+  await page.click('#memory [data-topic-restore]')
+  await page.waitForSelector('#memory[data-topic="os.tlb"][data-memory-state=lapsed]')
+  assert.equal(edits.length, 2)
+  assert.match(await check.innerText(), /延迟复测/)
+  assert.equal(await page.locator('.memory-history li').count(), 2)
+  assert.equal((await run('topic_memory', { topic: 'os.page' })).history.length, 1)
+  await page.reload()
+  await page.waitForSelector(home)
+  assert.equal(await page.innerText(home), summary)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
+  // More than one page of evidence. Even an older item can still be edited,
+  // but an intervening write must force the learner to recheck the mapping.
+  clock += day
+  for (let i = 0; i < 12; i++) await attempt('architecture', 'recent-' + i, 'practice', true)
+  await reviewTopic(topic, 'initial')
+  assert.equal(await check.count(), 0)
+  await page.click('#memory [data-history-more]')
+  await editMapping()
+  await target.fill('虚拟页与物理页框')
+  await attempt('architecture', 'other-tab', 'practice', true, 'os.bus')
+  await page.click('#memory [data-topic-save]')
+  await page.waitForSelector('#memory [data-topic-notice]:has-text("已重新读取")')
+  assert.equal(edits.at(-1).target, 'os.page')
+  assert.equal((await run('topic_memory', { topic: 'os.page' })).history.length, 1)
   assert.deepEqual(errors, [])
-  console.log('Passed lightweight learning history and on-demand evidence, review rationale and source dates')
+  console.log('Passed learning history, evidence, review rationale and topic correction, cancellation and restoration')
 } finally {
   await browser?.close()
   server?.close()

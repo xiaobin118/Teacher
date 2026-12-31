@@ -1,3 +1,4 @@
+import { changeTopic, effectiveDeck, topicDetails } from './quiz/topics.js'
 import { fail } from './shared/contracts.js'
 import { quizCommands, checkCapacity } from './quiz/schema.js'
 import { openBank, currentSession } from './quiz/repository.js'
@@ -39,7 +40,7 @@ export function quizSummary(store, courseId) {
 export function quizSignals(store, courseId, sessionId) {
   const bank = openBank(store)
   const decks = bank.decks.filter(q => q.courseId === courseId && q.sessionId === sessionId)
-  return { ...deckSignals(decks), evidence: () => collectEvidence(exposureIndex(bank.observed())) }
+  return { ...deckSignals(decks.map(effectiveDeck)), evidence: () => collectEvidence(exposureIndex(bank.observed())) }
 }
 
 export function runQuiz(store, command, args, now = Date.now) {
@@ -63,9 +64,21 @@ export function runQuiz(store, command, args, now = Date.now) {
     return { revision: save(deck, value), ...describe(deck) }
   }
   if (!current || session(current.courseId) !== current.sessionId) fail('not_found')
+  if (input.courseId && input.courseId !== current.courseId) fail('not_found')
+  if (command === 'quiz_topic') return topicDetails(current, input, revision)
   if (command !== 'quiz_open' && input.revision !== revision) fail('conflict')
+  if (command === 'quiz_topic_save') {
+    if (input.sessionId !== current.sessionId) fail('conflict')
+    const { originalTopic } = topicDetails(current, input, revision)
+    const topic = input.target ?? originalTopic
+    if (topic === input.topic) return { revision, topic, originalTopic }
+    const updated = changeTopic(current, input.index, input.target)
+    const value = decks.map(deck => deck === current ? updated : deck)
+    checkCapacity(value, revision)
+    return { revision: save(current, value), topic, originalTopic }
+  }
   const timestamp = command === 'quiz_submit' ? now() : undefined
-  const { updated, result } = applyAttempt(current, command, input, revision, timestamp)
+  const { updated, result } = applyAttempt(command === 'quiz_open' ? effectiveDeck(current) : current, command, input, revision, timestamp)
   if (!updated) return result
   // Keep the most recent scored attempt first. Hints never reorder the bank.
   const value = command === 'quiz_submit' ? [updated, ...decks.filter(q => q !== current)]

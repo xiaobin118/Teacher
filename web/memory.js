@@ -1,4 +1,5 @@
 import { percent } from './percent.js'
+import { topicEditor } from './memory-editor.js'
 
 const states = {
   empty: ['还没有作答记录', '先独立做一道新题，看看自己会怎么解。'],
@@ -106,11 +107,11 @@ function results(data) {
   return panel
 }
 
-function timeline({ history, omitted }) {
+function timeline({ history, omitted, topic }, edit, request) {
   const panel = el('section', '', 'memory-history')
   panel.append(el('h3', '最近作答'))
   const list = el('ol')
-  for (const { timestamp, courseId, quizId, number, familyId, kind, correct } of history) {
+  function append({ timestamp, courseId, quizId, number, familyId, kind, correct, corrected }) {
     const item = el('li')
     const counted = Object.hasOwn(kinds, kind)
     const name = counted ? kinds[kind] : '未计入 · ' + (Object.hasOwn(excluded, kind) ? excluded[kind] : '信息不足')
@@ -128,15 +129,42 @@ function timeline({ history, omitted }) {
       }
       source.append(toggle)
     }
+    if (courseId && quizId && Number.isInteger(number) && number > 0) {
+      const button = el('button', corrected ? '已纠正 · 修改或恢复' : '纠正知识点')
+      button.type = 'button'
+      button.dataset.topicEdit = ''
+      button.setAttribute('aria-expanded', 'false')
+      button.onclick = () => edit(button, { courseId, quizId, number })
+      source.append(button)
+    }
     item.append(time(timestamp), source, el('span', name), el('b', correct ? '答对' : '答错'))
     list.append(item)
   }
+  history.forEach(append)
   panel.append(list)
-  if (omitted) panel.append(el('p', '另有 ' + omitted + ' 条更早的作答记录未展示。'))
+  if (!omitted) return panel
+  const more = el('button', '查看更早作答（剩余 ' + omitted + ' 条）', 'plain')
+  more.type = 'button'
+  more.dataset.historyMore = ''
+  more.onclick = async () => {
+    more.disabled = true
+    const offset = list.childElementCount
+    try {
+      const page = await request('topic_history', { topic, offset })
+      if (!panel.isConnected) return
+      page.history.forEach(append)
+      if (!page.omitted) more.remove()
+      else more.textContent = '查看更早作答（剩余 ' + page.omitted + ' 条）'
+      list.children[offset]?.querySelector('[data-topic-edit]')?.focus()
+    } catch {
+      more.textContent = '读取失败，重试'
+    } finally { more.disabled = false }
+  }
+  panel.append(more)
   return panel
 }
 
-export function openMemory({ request, topic, label, onTransfer, onLearn }) {
+export function openMemory({ request, topic, label, onTransfer, onLearn, onChanged = () => {} }) {
   const opener = document.activeElement
   const dialog = el('dialog', '', 'desk-dialog')
   dialog.id = 'memory'
@@ -158,10 +186,8 @@ export function openMemory({ request, topic, label, onTransfer, onLearn }) {
   const find = selector => dialog.querySelector(selector)
   const body = find('.memory-body'), close = find('[data-memory-close]')
   const select = find('select'), learn = find('[data-memory-learn]'), transfer = find('[data-memory-transfer]')
-  find('h2 span').textContent = label || topic
-  if (label && label !== topic) find('h2 small').append(' · ' + topic)
-
   function actions(courses) {
+    select.replaceChildren()
     const empty = courses.length === 0
     find('label').hidden = learn.hidden = empty
     find('footer small').hidden = !empty
@@ -173,22 +199,37 @@ export function openMemory({ request, topic, label, onTransfer, onLearn }) {
     }
     select.onchange()
     learn.onclick = () => { dialog.close(); onLearn(select.value) }
-    transfer.onclick = () => { dialog.close(); onTransfer(select.value, topic) }
+    transfer.onclick = () => { dialog.close(); onTransfer(select.value, topic, label) }
     find('footer').hidden = false
   }
 
   const summary = find('[role=status]')
-  async function load() {
+  async function load(notice = '', next = topic, title = label) {
+    topic = next
+    label = title
+    find('h2 span').textContent = label || topic
+    find('h2 small').textContent = '知识点记录' + (label && label !== topic ? ' · ' + topic : '')
+    find('footer').hidden = true
+    delete dialog.dataset.topic
+    delete dialog.dataset.memoryState
     close.focus()
     body.replaceChildren(summary)
+    body.scrollTop = 0
+    if (notice) {
+      const message = el('p', notice)
+      message.dataset.topicNotice = ''
+      message.setAttribute('role', 'status')
+      body.prepend(message)
+    }
     summary.textContent = '正在读取作答记录…'
     try {
       const data = await request('topic_memory', { topic })
       if (!dialog.open) return
       overview(summary, data)
       body.append(results(data))
-      if (data.history.length) body.append(timeline(data))
+      if (data.history.length) body.append(timeline(data, topicEditor({ el, request, topic, reload: load, changed: onChanged }), request))
       actions(data.courses)
+      dialog.dataset.topic = topic
       dialog.dataset.memoryState = data.state
     } catch {
       if (!dialog.open) return
@@ -196,7 +237,7 @@ export function openMemory({ request, topic, label, onTransfer, onLearn }) {
       error.setAttribute('role', 'alert')
       const retry = el('button', '重试', 'plain')
       retry.type = 'button'
-      retry.onclick = load
+      retry.onclick = () => load(notice)
       body.replaceChildren(error, retry)
     }
   }

@@ -46,7 +46,9 @@ test('workspace serves only approved assets and authenticated same-origin comman
     assert.equal((await fetch(origin + name)).status, 404)
   }
   for (const fields of [{origin:'https://example.org'}, {'x-teacher':'1'}, {'content-type':'text/plain'}]) {
-    assert.equal((await post('list', fields)).status, 403)
+    for (const name of ['list', 'quiz_topic', 'quiz_topic_save', 'topic_history']) {
+      assert.equal((await post(name, fields)).status, 403)
+    }
   }
   for (const cmd of ['step','curriculum_progress','archive','review','teach','constructor']) assert.equal((await post(cmd)).status, 404)
   assert.equal((await post('curriculum_update', {}, '{"completed":true}')).status, 403)

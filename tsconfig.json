@@ -20,6 +20,7 @@
   },
   "files": [
     "src/command-registry.js",
+    "src/quiz/topics.js",
     "src/core/learning-memory.js",
     "src/core/query-parts.js",
     "src/core/source-range.js",
