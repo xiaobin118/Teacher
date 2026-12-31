@@ -116,7 +116,7 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units =
   scope.hidden = !!file
   const status = el('small')
   status.setAttribute('role', 'status')
-  let ready = false, host, pending, disposed = false
+  let ready = false, host, pending, disposed = false, waiting = false
 
   function attach(text) {
     status.textContent = text.length > 600 ? '选段超过 600 字，未引用。请缩短选段。' : ''
@@ -155,7 +155,12 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units =
   }
   async function submit() {
     const ask = question.value.trim()
-    if (!ready || !ask || pending || disposed || box.hidden) return
+    if (!ask || pending || disposed || box.hidden) return
+    if (!ready) {
+      waiting = true
+      status.textContent = mode.textContent
+      return
+    }
     if (!file && body.dataset.offset === undefined) return status.textContent = '讲义未加载完成，请稍后再试。'
     const offset = Number(body.dataset.offset ?? 0)
     const selected = quote.textContent
@@ -258,11 +263,16 @@ export function mountChat(root, { call, icon, courseId, sessionId, unit, units =
     if (disposed) return
     host = info.host
     ready = true
+    if (waiting) status.textContent = '连接已就绪，请确认发送方式后再按回车。'
     mode.textContent = host ? 'AI · ' + host : '本机查读 · 未连接 AI'
     note.textContent = host ? '会发送本次问题、选段、单元标题和相关原文。选择本课时可附加最多两段本课资料。服务商可能收费。'
       : (info.invalid ? '模型配置无效。' : '') + '当前仅查找讲义原文。如需 AI 解释，请按课程指南配置独立模型。'
     update()
-  }).catch(() => { if (!disposed) mode.textContent = '连接失败，暂时无法侧问。' })
+  }).catch(() => {
+    if (disposed) return
+    mode.textContent = '连接失败，暂时无法侧问。'
+    if (waiting) status.textContent = mode.textContent
+  })
   return () => {
     disposed = true
     result = null

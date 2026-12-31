@@ -505,9 +505,21 @@ try {
   assert.ok(stopped.has('停止测试'))
   const footer = await page.locator('.unit-switch').boundingBox()
   assert.ok(Math.abs(footer.y + footer.height - 920) < 2)
+  // Hold readiness so a fast Enter cannot silently send to an unknown provider.
+  const readyGate = Promise.withResolvers()
+  await page.route('**/api/reader_chat_status', async route => {
+    await readyGate.promise
+    await route.continue()
+  }, { times: 1 })
   await ask.click()
   await page.route('**/api/reader_chat', route => route.fulfill({ json: { error: 'unavailable' } }), { times: 1 })
   await question.fill('请解释这一节')
+  await question.press('Enter')
+  await page.waitForSelector('.tutor-composer:has-text("正在检查连接")')
+  readyGate.resolve()
+  await page.waitForSelector('.chat-help:has-text("demo.example.test")')
+  await page.waitForSelector('.tutor-composer:has-text("连接已就绪")')
+  assert.equal(await question.inputValue(), '请解释这一节')
   await question.press('Enter')
   await page.waitForSelector('.tutor-composer:has-text("未能获取回答")')
   assert.equal(await question.inputValue(), '请解释这一节')
