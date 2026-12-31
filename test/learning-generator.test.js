@@ -62,8 +62,9 @@ test('default lesson previews the UI, saves three ungraded questions and reuses 
   assert.ok(quiz.questions.every(q => q.hintCount === 2 && !q.hints.length && !q.correct && !q.explanation))
   const resumed = await generate({ mode: 'lesson', courseId })
   assert.deepEqual(resumed, first)
-  assert.match(prompts[1], /exactly 0 fresh/)
-  assert.doesNotMatch(prompts[1], /PRIVATE|cached mapping|function render/)
+  assert.equal(prompts.length, 1, 'continuation must not trigger a second model call')
+  assert.deepEqual(await generate({ mode: 'lesson' }), first)
+  assert.equal(prompts.length, 1)
   assert.deepEqual(store.read(courseId), before)
   assert.equal((await run('workspace_get', owner)).files.length, 1)
   assert.deepEqual((await run('quiz_list', { courseId })).quizzes.map(q => q.attempts), [0])
@@ -161,4 +162,50 @@ test('a course revision change during generation prevents stale writes', async t
   await run('start', { courseId, goal: 'OS' })
   assert.equal((await generate({ courseId, mode: 'lesson' })).status, 'failed')
   assert.equal((await run('quiz_list', { courseId })).quizzes.length, 0)
+})
+
+test('review targets a missed topic with a new family and resumes that set without regeneration', async t => {
+  const prompts = []
+  let output = { ...sample(), source: '' }
+  const { generate, run } = setup(t, async prompt => { prompts.push(prompt); return output })
+  const { courseId, quizId } = await generate(fields)
+  const { revision } = await run('quiz_open', { quizId })
+  await run('quiz_submit', { quizId, revision, answers: [[1], [1], [1]], assisted: false })
+  const args = { mode: 'lesson', courseId }
+  assert.equal((await generate(args)).status, 'failed', 'reject a recycled family')
+  const { focus } = JSON.parse(prompts[1].split('LEARNER DATA: ').at(-1))
+  assert.equal(focus.topic, 'os.vm')
+  assert.equal(focus.role, 'near')
+  assert.ok(focus.priorFamilies.includes('vm-1'))
+  assert.doesNotMatch(prompts[1], /cached mapping|PRIVATE|A cache holds/)
+  for (const q of output.questions) {
+    q.familyId = 'new-' + q.familyId
+    q.prompt = 'Compare two cases: ' + q.prompt
+  }
+  output.lesson = 'Contrast two address translations. What can be reused?'
+  const prepared = await generate(args)
+  assert.equal(prepared.status, 'completed')
+  assert.notEqual(prepared.quizId, quizId)
+  const review = await run('quiz_open', { quizId: prepared.quizId })
+  assert.ok(review.questions.every(q => q.role === 'near' && q.knowledgeId === 'os.vm'))
+  assert.deepEqual(await generate(args), prepared)
+  assert.equal(prompts.length, 3)
+})
+
+test('a submission while preparing a new topic invalidates the outgoing generation', async t => {
+  let before
+  const { generate, run } = setup(t, async () => {
+    if (before) {
+      const { revision } = await run('quiz_open', { quizId: before.quizId })
+      await run('quiz_submit', { quizId: before.quizId, revision, answers: [[1],[1],[1]], assisted: false })
+    }
+    return { ...sample(), source: '' }
+  })
+  before = await generate(fields)
+  const { courseId } = before
+  const stale = await generate({ courseId, mode: 'lesson', goal: 'Additional lesson' })
+  assert.equal(stale.status, 'failed')
+  assert.match(stale.message, /变化/)
+  assert.equal((await run('quiz_list', { courseId })).quizzes.length, 1)
+  assert.equal((await run('learning_plan', { courseId })).workflow.stage, 'review')
 })

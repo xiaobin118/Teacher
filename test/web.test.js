@@ -81,3 +81,21 @@ test('local formula fonts are served with their binary media type under the exis
     assert.ok((await font.arrayBuffer()).byteLength > 0)
   }
 })
+
+test('only authenticated workspace clients can read the projected next step, never publish one', async t => {
+  const workflow = { stage: 'practice', quizId: 'q1', lesson: 'Try this.' }
+  const server = await startWorkspace(async (cmd, args) => {
+    assert.equal(cmd, 'learning_plan')
+    assert.deepEqual(args, { courseId: 'os' })
+    return { ...args, goal: 'OS', workflow, style: { instructions: 'PRIVATE' }, evidence: {} }
+  })
+  t.after(() => server.close())
+  const { origin, hash } = new URL(server.url)
+  const post = (name, token) => fetch(origin + '/api/' + name, { method: 'POST',
+    headers: { origin, 'content-type': 'application/json', 'x-teacher': token },
+    body: JSON.stringify({ courseId: 'os' }) })
+  assert.equal((await post('learning_flow', 'wrong')).status, 403)
+  assert.equal((await post('learning_checkpoint', hash.slice(1))).status, 404)
+  const result = await post('learning_flow', hash.slice(1))
+  assert.deepEqual(await result.json(), { courseId: 'os', goal: 'OS', workflow })
+})

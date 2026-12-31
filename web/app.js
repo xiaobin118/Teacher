@@ -1,4 +1,4 @@
-import { mountLaunch, mountStyle } from './learning.js'
+import { mountFlow, mountStyle } from './learning.js'
 import { mountStudio } from './studio.js'
 import { mountPersonal } from './personal.js'
 import { initGraph } from './graph-library.js'
@@ -59,7 +59,7 @@ function transfer(topic, label, reference, courseId = course?.courseId, preferre
       select('quiz')
       releaseQuiz?.()
       quizSession = filter
-      releaseQuiz = mountQuiz(byId('quiz-decks'), { request, demo, course: { courseId: filter }, onLearn: openCourse })
+      releaseQuiz = mountQuiz(byId('quiz-decks'), { request, demo, course: { courseId: filter }, onLearn: openCourse, onReady: openGenerated })
     },
   })
 }
@@ -137,7 +137,7 @@ for (const control of quizModes.children) {
   control.onclick = () => showQuizMode(control.getAttribute('aria-controls'))
 }
 
-let releaseStudio, releaseLesson
+let releaseStudio, releaseLesson, homeFlow
 function select(page) {
   if (activePage === 'studio' && page !== 'studio' && location.hash.includes('/ui/')) {
     history.replaceState(null, '', location.hash.split('/')[0])
@@ -182,7 +182,13 @@ function navigate(page, target) {
   select(page)
   if (page === 'studio') releaseStudio = mountStudio(byId('studio'), { request, target, course, demo })
   if (page === 'campus') openCampus(course)
-  if (page === 'home') task('dashboard', {}, showCourses)
+  if (page === 'home') {
+    if (!demo) {
+      if (homeFlow) homeFlow.refresh()
+      else homeFlow = mountFlow(byId('learning-home'), { request, surface: 'home', onReady: openGenerated, onComplete: refreshHome })
+    }
+    task('dashboard', {}, showCourses)
+  }
   if (page === 'map') graph.show()
   if (page === 'outcomes') releaseOutcomes = mountOutcomes(byId('outcomes'), { request })
   if (page === 'review') releaseReview = mountReview(byId('review'), {
@@ -208,7 +214,7 @@ function navigate(page, target) {
   if (page === 'quiz' && (target?.quizId || !releaseQuiz || course?.sessionId !== quizSession)) {
     releaseQuiz?.()
     quizSession = course?.sessionId
-    releaseQuiz = mountQuiz(byId('quiz-decks'), { ...props, initialQuiz: target?.quizId })
+    releaseQuiz = mountQuiz(byId('quiz-decks'), { ...props, initialQuiz: target?.quizId, onReady: openGenerated })
   } else if (page === 'quiz') {
     byId('quiz').querySelector('[data-refresh-list]')?.click()
   }
@@ -412,7 +418,7 @@ function openCampus(session, initialUnit, showExample = false, location = {}) {
   })
 }
 
-function showLesson(s, revisit, teaching) {
+function showLesson(s, revisit) {
   select('lesson')
   course = s
   const { courseId, revision } = s
@@ -448,10 +454,9 @@ function showLesson(s, revisit, teaching) {
   progress.append(element('strong', '当前环节 · ' + labels[s.step]),
     element('small', '在 Codex 中作答后同步进度。生成材料不会自动推进课程。'))
   if (!demo) {
-    if (teaching) card.append(element('p', teaching, 'lesson-text'))
     const launch = element('div')
     card.append(launch)
-    releaseLesson = mountLaunch(launch, { request, courseId, mode: 'lesson', onReady: openGenerated })
+    releaseLesson = mountFlow(launch, { request, courseId, surface: 'course', onReady: openGenerated }).dispose
   }
   card.append(progress)
   root.replaceChildren(top, card)
@@ -475,16 +480,16 @@ byId('first-import').onclick = () => {
   openCampus({})
 }
 function openGenerated(result) {
+  if (result.open === 'review') return navigate('review')
   task('open', { courseId: result.courseId }, session => {
     course = session
     if (result.open === 'quiz') navigate('quiz', result)
     else if (result.open === 'interactive') navigate('studio', result)
-    else showLesson(session, undefined, result.lesson)
+    else showLesson(session)
   })
 }
 if (!demo) {
   mountStyle(byId('learning-style'), { request })
-  mountLaunch(byId('learning-home'), { request, mode: 'lesson', onReady: openGenerated, onComplete: refreshHome })
 }
 byId('course-form').onsubmit = event => {
   event.preventDefault()
@@ -541,7 +546,10 @@ compact.onchange = () => {
   if (activePage !== 'campus') toggleRail(!compact.matches && desktopRail)
 }
 // Codex may have added materials since this tab last had focus.
-window.addEventListener('focus', refreshHome)
+window.addEventListener('focus', () => {
+  if (activePage === 'home') homeFlow?.refresh()
+  refreshHome()
+})
 async function refreshHome() {
   if (activePage !== 'home' || pending || document.querySelector('dialog[open]')) return
   const ticket = sequence

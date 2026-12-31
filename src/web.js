@@ -43,7 +43,7 @@ addPdfAssets(assets)
 addPracticeAssets(assets)
 const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
-  'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
+  'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
   'bridge_status', 'bridge_ask',
   'reader_chat', 'reader_chat_status',
   'workspace_get', 'workspace_file', 'workspace_add', 'workspace_note', 'workspace_thread', 'workspace_remove',
@@ -113,6 +113,11 @@ export async function startWorkspace(run, options) {
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
       if (command === 'curriculum_update' && Object.hasOwn(body ?? {}, 'completed')) return denied()
+      if (command === 'learning_flow') {
+        if (options?.demo) return denied()
+        const { courseId, goal, workflow } = await run('learning_plan', body)
+        return json(200, { courseId, goal, workflow })
+      }
       if (['learning_generate', 'learning_status', 'learning_cancel'].includes(command)) {
         if (options?.demo) return denied()
         return json(200, learning.handle(command, body))

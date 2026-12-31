@@ -232,13 +232,19 @@ try {
     requests.push(data)
     const n = data.mode === 'lesson' ? 3 : 4
     return {
-      lesson: '把阶乘看成拆小问题。比如 3! = 3 × 2!，再把 2! 拆成 2 × 1!。如果继续拆下去，该在哪里停下？',
+      lesson: data.focus ? '把递归换成求和问题。每次调用怎样靠近终止条件？'
+        : '把阶乘看成拆小问题。比如 3! = 3 × 2!，再把 2! 拆成 2 × 1!。如果继续拆下去，该在哪里停下？',
       source: data.mode === 'quiz' ? '' : `function render(state, event) {
         const n = Math.max(0, (state.n ?? ${n}) - (event.id === 'next' ? 1 : 0))
         return { state: {n}, blocks: [{type:'text', text:'当前阶乘 ' + n + '!'},
           {type:'button', id:'next', label:'递归一步'}] }
       }`,
-      questions: data.mode === 'interactive' ? [] : [{
+      questions: data.mode === 'interactive' ? [] : data.focus ? [{
+        prompt: '已知 S(0)=0，如何递归求 1 到 n 的和？',
+        options: ['n + S(n-1)', 'n + S(n)', 'n + S(n+1)'],
+        answer: 0, explanation: '先取出最后一项，加上此前所有项的和。',
+        knowledgeId: 'recursion.step', familyId: 'sum', hints: ['剩余项有多少个？'],
+      }] : [{
         prompt: '递归展开 ' + n + '! 的第一步是什么？',
         options: [n + ' × ' + (n - 1) + '!', n + ' × ' + n + '!', n + ' × ' + (n + 1) + '!'],
         answer: 0, explanation: '阶乘递归时，下一次调用的参数减一。',
@@ -277,28 +283,57 @@ try {
   assert.match(await page.innerText('#learning-home [data-launch-lesson]'), /拆小问题/)
   assert.equal(requests[0].style.instructions, instructions)
   assert.equal(requests[0].style.method, 'example')
-  await page.click('#learning-home [data-launch-open=quiz]')
-  await page.waitForSelector('.qz input[type=radio]')
-  assert.match(await page.innerText('.qz'), /展开 3!/)
-  await page.click('.qz button:has-text("← 题库")')
-  await generate('#quiz', '再练习一次阶乘展开')
-  await page.click('#quiz [data-launch-open=quiz]')
-  await page.waitForSelector('.qz input[type=radio]')
-  assert.match(await page.innerText('.qz'), /展开 4!/)
-  await visit('home')
+  await page.reload()
+  await page.waitForSelector('#learning-home [data-flow-stage=practice]')
   await page.waitForSelector('.course-link:has-text("用阶乘理解递归")')
+  assert.equal(await page.locator('#learning-home [data-launch-lesson]:visible').count(), 1)
   await capture('learning')
   await page.click('#learning-home [data-launch-open=interactive]')
   await page.waitForSelector('.studio-stage :text("当前阶乘 3!")')
   await page.click('[data-interactive-id=next]')
   await page.waitForSelector('.studio-stage :text("当前阶乘 2!")')
+  await visit('home')
+  await page.click('#learning-home [data-launch-open=lesson]')
+  await page.waitForSelector('#lesson [data-flow-stage=practice]')
+  assert.match(await page.innerText('#lesson [data-launch-lesson]'), /拆小问题/)
+  await page.click('#lesson [data-launch-submit]')
+  await page.waitForSelector('#lesson [data-launch-status]:has-text("请先输入学习目标")')
+  assert.equal(requests.length, 1)
+  await page.click('#lesson [data-launch-open=quiz]')
+  await page.waitForSelector('.qz input[type=radio]')
+  assert.match(await page.innerText('.qz'), /展开 3!/)
+  await page.check('.qz input[type=radio] >> nth=1')
+  await page.selectOption('.qz [name=assistance]', 'alone')
+  await page.click('.qz [type=submit]')
+  await page.waitForSelector('.qz-score [data-flow-stage=review]')
+  await page.waitForSelector('.qz-score [data-launch-submit]:has-text("针对性复习")')
+  assert.match(await page.innerText('.qz-score'), /可能消耗额度/)
+  await visit('home')
+  await page.waitForSelector('#learning-home [data-flow-stage=review]')
+  await page.waitForSelector('#learning-home [data-launch-resume]:has-text("针对性复习")')
+  assert.equal(await page.locator('#learning-home [data-launch-lesson]:visible').count(), 0)
+  assert.equal(requests.length, 1)
+  await visit('quiz')
+  await page.click('.qz-score [data-launch-submit]')
+  await page.waitForSelector('.qz-score [data-flow-stage=practice]')
+  assert.equal(requests[1].focus.topic, 'recursion.step')
+  await page.click('.qz-score [data-launch-open=quiz]')
+  await page.waitForSelector('.qz form:has-text("如何递归求")')
+  await page.locator('.qz button:has-text("← 题库")').first().click()
+  await generate('#quiz', '再练习一次阶乘展开')
+  await page.click('#quiz [data-launch-open=quiz]')
+  await page.waitForSelector('.qz input[type=radio]')
+  assert.match(await page.innerText('.qz'), /展开 4!/)
+  await visit('studio')
+  await page.waitForSelector('.studio-stage :text("当前阶乘 3!")')
   await page.click('#ui-new')
   await generate('#studio', '逐步展开四的阶乘')
   await page.click('#studio [data-launch-open=interactive]')
   await page.waitForSelector('.studio-stage :text("当前阶乘 4!")')
-  assert.deepEqual(requests.map(item => item.mode), ['lesson', 'quiz', 'interactive'])
+  assert.deepEqual(requests.map(item => item.mode), ['lesson', 'lesson', 'quiz', 'interactive'])
   assert.equal((await learning('list', {})).length, 1)
-  assert.equal((await learning('quiz_list', {})).quizzes.length, 2)
+  assert.equal((await learning('quiz_list', {})).quizzes.length, 3)
+  // The review reused the exact same activity. Only the standalone variant adds a file.
   assert.equal(await page.locator('#ui-file option').count(), 3)
   assert.deepEqual(errors, [])
   console.log('Passed first launch, personal graph, lab, import, resume, teaching style and generated lessons, quizzes and interactions')

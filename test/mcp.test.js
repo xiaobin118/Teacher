@@ -66,12 +66,14 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const first = await connect()
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
-    ['bridge_reply', 'bridge_wait', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
+    ['bridge_reply', 'bridge_wait', 'checkpoint', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'home', 'import', 'learner_profile', 'learning_plan', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
       'source_search', 'start', 'step', 'style', 'style_save', 'teach', 'topic_memory', 'ui_save', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
+  assert.equal(tools.find(t => t.name === 'teacher_learning_plan').annotations.readOnlyHint, true)
+  assert.equal(tools.find(t => t.name === 'teacher_checkpoint').annotations.readOnlyHint, false)
   const focus = tools.find(tool => tool.name === 'teacher_graph_focus')
   assert.deepEqual(focus.annotations, {
     readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
@@ -207,14 +209,15 @@ test('explicit text imports create or fill a course, then append without replaci
 
 test('an MCP host closing stdin also closes the workspace without a kill signal', async t => {
   const child = spawn(process.execPath, [script('mcp')], { env: { ...process.env, ...workspace(t) } })
-  const exit = once(child, 'exit', { signal: AbortSignal.timeout(6000) })
   t.after(() => { if (child.exitCode === null) child.kill() })
   const lines = createInterface({ input: child.stdout })
-  const response = once(lines, 'line', { signal: AbortSignal.timeout(5000) })
+  const response = once(lines, 'line', { signal: AbortSignal.timeout(30000) })
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'teacher_workspace', arguments: {} } }) + '\n')
   const [line] = await response
   assert.ok(JSON.parse(JSON.parse(line).result.content[0].text).url)
+  // Measure shutdown independently of cold startup under parallel test load.
+  const exit = once(child, 'exit', { signal: AbortSignal.timeout(6000) })
   child.stdin.end()
   assert.deepEqual(await exit, [0, null])
 })
@@ -287,8 +290,25 @@ test('real MCP and browser endpoints exchange learning data across a server rest
       role: 'practice', familyId: 'gradient.direction', hints: ['想想局部变化。', '二级提示。'],
       explanation: 'hidden until grading', knowledgeId: 'gradient' },
   ] })
+  const checkpoint = { courseId, sessionId, revision, quizId,
+    lesson: '先看起点处的斜率。若只沿水平方向移动一小步，往哪边会让函数值下降？' }
+  for (const patch of [{ lesson: 'x'.repeat(2501) }, { lesson: ' ' }, { reply: 'PRIVATE' },
+    { revision: revision + 1 }, { quizId: 'missing' }]) {
+    const failed = await client.callTool({ name: 'teacher_checkpoint', arguments: { ...checkpoint, ...patch } })
+    assert.ok(failed.isError)
+    assert.doesNotMatch(JSON.stringify(failed.content), /PRIVATE/)
+  }
+  assert.equal((await post('learning_flow', { courseId })).workflow.lesson, undefined)
+  assert.deepEqual(await tool('checkpoint', checkpoint), { saved: true })
   await client.close()
   const other = await connect()
+  const resumed = await other.tool('learning_plan', { courseId })
+  assert.equal(resumed.workflow.lesson, checkpoint.lesson)
+  assert.equal(resumed.workflow.quizId, quizId)
+  assert.equal(resumed.evidence.independent.total, 0)
+  assert.equal((await other.tool('open', { courseId })).revision, revision)
+  assert.deepEqual((await other.post('learning_flow', { courseId })).workflow, resumed.workflow)
+  assert.doesNotMatch(JSON.stringify(resumed), /hidden until grading|二级提示|PRIVATE/)
   assert.deepEqual(await other.tool('graph_focus', { goalId: 'gradient', startId: 'slope' }),
     { ...focus, path: ['slope', 'gradient'] })
   assert.deepEqual((await other.post('graph_get', {})).nodes, nodes)
@@ -302,6 +322,9 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   assert.doesNotMatch(JSON.stringify(hint), /二级提示|hidden until grading/)
   const graded = await other.post('quiz_submit', { quizId, revision: hint.revision, answers: [[0]], assistance: [false] })
   assert.equal(graded.feedback[0].assisted, true)
+  const afterFeedback = await other.tool('learning_plan', { courseId })
+  assert.equal(afterFeedback.workflow.lesson, undefined)
+  assert.equal(afterFeedback.evidence.assisted, 1)
   const ctx = await other.tool('context', { courseId })
   const brief = await other.tool('context', { courseId, brief: true })
   const { actions, goal, prompt, ...expected } = ctx

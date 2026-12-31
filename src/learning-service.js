@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { courseId, fail } from './source-service.js'
+import { courseId, sessionId, fail, scope } from './source-service.js'
+import { workflowFor } from './core/orchestrator.js'
 import { readEvidence } from './quiz-service.js'
 import { dailyPlan } from './core/daily.js'
 import { dimensions } from './core/dimensions.js'
@@ -12,24 +13,73 @@ const style = z.strictObject({
   interactive: z.enum(['auto', 'always', 'never']), questions: z.int().min(0).max(8),
   hints: z.int().min(1).max(3), auto: z.boolean(),
 })
+const checkpoint = z.strictObject({
+  courseId, sessionId, revision: z.int().positive(),
+  lesson: z.string().max(2500).refine(text => !!text.trim() && text.isWellFormed() && !text.includes('\0')),
+  quizId: sessionId.optional(), fileId: z.uuid().optional(),
+})
+const stored = checkpoint.extend({
+  savedAt: z.int().nonnegative(),
+  attempts: z.int().nonnegative(), deckCount: z.int().nonnegative(), studyRevision: z.int().nonnegative(),
+})
 export const learningCommands = {
+  learning_checkpoint: checkpoint,
   learning_style: z.strictObject({}),
   learning_style_save: z.strictObject({ revision: z.int().nonnegative(), style }),
   learning_plan: z.strictObject({ courseId: courseId.optional(), goal: z.string().trim().min(1).max(240).optional(),
     language: z.enum(['zh', 'en']).optional() }),
 }
 
-const key = 'learning-style'
+// A hint leaves a lesson resumable. A submission or a newly prepared deck
+// supersedes it, even after a reboot or a pruned history tail.
+const attempts = quizzes => quizzes.reduce((sum, quiz) => sum + quiz.attempts, 0)
+
+function readCheckpoint(store, owner, key) {
+  const saved = store.readResource('checkpoint-' + key)
+  if (!saved) return { revision: 0 }
+  const parsed = stored.safeParse(saved.value)
+  if (!parsed.success || parsed.data.courseId !== owner.courseId || parsed.data.sessionId !== owner.sessionId) fail('corrupt')
+  return { revision: saved.revision, value: parsed.data }
+}
+
+function references(row, quizzes, files) {
+  if (row.fileId && !files.some(f => f.kind === 'interactive' && f.id === row.fileId)) return 'not_found'
+  if (row.quizId) {
+    const quiz = quizzes.find(q => q.quizId === row.quizId)
+    if (!quiz) return 'not_found'
+    if (quiz.attempts) return 'conflict'
+  }
+}
+
+async function saveCheckpoint(store, args, run, now) {
+  const { owner, key } = scope(store, args)
+  const { revision, courseId } = args
+  const session = store.read(courseId)?.session
+  if (session?.status !== 'active' || session.revision !== revision) fail('conflict')
+  const previous = readCheckpoint(store, owner, key)
+  const studyRevision = store.readResource('study-' + key)?.revision ?? 0
+  const { quizzes, revision: quizRevision } = await run('quiz_list', { courseId })
+  const workspace = await run('workspace_get', owner)
+  const error = references(args, quizzes, workspace.files)
+  if (error) fail(error)
+  const value = { ...args, savedAt: now(), attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
+  store.writeResource('checkpoint-' + key, previous.revision, value, { ...owner, revision }, {
+    quizzes: quizRevision, ['study-' + key]: studyRevision, ['workspace-' + key]: workspace.revision,
+  })
+  return { saved: true }
+}
+
+const styleKey = 'learning-style'
 function preferences(store) {
   if (!store.readResource) fail('unsupported')
-  const saved = store.readResource(key)
+  const saved = store.readResource(styleKey)
   if (!saved) return { revision: 0, style: { ...defaults } }
   const parsed = style.safeParse(saved.value)
   if (!parsed.success || !Number.isSafeInteger(saved.revision) || saved.revision < 1) fail('corrupt')
   return { revision: saved.revision, style: parsed.data }
 }
 
-function resolveCourse(rows, { courseId, goal }) {
+function resolveCourse(rows, { courseId, goal }, store) {
   if (courseId) {
     const row = rows.find(r => r.courseId === courseId)
     if (!row) fail('not_found')
@@ -38,8 +88,20 @@ function resolveCourse(rows, { courseId, goal }) {
   }
   if (goal) return rows.filter(row => row.goal === goal)
   const active = rows.filter(row => row.status === 'active')
-  const latest = Math.max(...active.map(row => row.updatedAt))
-  return active.filter(row => row.updatedAt === latest)
+  if (active.length < 2) return active
+  // A quiz submission or checkpoint does not advance the tutorial clock.
+  // Compare actual activity across active courses, preserving ties for clarification.
+  const activity = new Map()
+  for (const row of active) {
+    const { owner, key } = scope(store, row)
+    const saved = readCheckpoint(store, owner, key).value
+    activity.set(row.courseId, Math.max(row.updatedAt, saved?.savedAt ?? 0))
+  }
+  for (const { courseId, timestamp } of readEvidence(store)) {
+    if (activity.has(courseId)) activity.set(courseId, Math.max(activity.get(courseId), timestamp))
+  }
+  const latest = Math.max(...activity.values())
+  return active.filter(row => activity.get(row.courseId) === latest)
 }
 
 // Follow DSH teachingAction's single-step approach. Desktop context owns
@@ -91,20 +153,22 @@ function summarize(events, nodes, time) {
 }
 
 export async function runLearning(store, command, args, run, now) {
+  if (command === 'learning_checkpoint') return saveCheckpoint(store, args, run, now)
   const current = preferences(store)
   if (command === 'learning_style') return current
   if (command === 'learning_style_save') {
     if (args.revision !== current.revision) fail('conflict')
     if (!store.writeResource) fail('unsupported')
-    const saved = store.writeResource(key, current.revision, args.style)
+    const saved = store.writeResource(styleKey, current.revision, args.style)
     return { revision: saved.revision, style: saved.value }
   }
   const { style } = current
-  const matches = resolveCourse(await run('dashboard', {}), args)
+  const matches = resolveCourse(await run('dashboard', {}), args, store)
   if (matches.length !== 1) {
     const fresh = !matches.length && args.goal
-    return { style, goal: args.goal ?? '', candidates: matches.map(({ courseId, goal }) => ({ courseId, goal })),
+    const plan = { style, goal: args.goal ?? '', candidates: matches.map(({ courseId, goal }) => ({ courseId, goal })),
       recommendation: { action: fresh ? 'start' : 'clarify', reason: fresh ? 'new' : matches.length ? 'ambiguous' : 'missing' } }
+    return { ...plan, workflow: workflowFor(plan), reviewFamilies: [] }
   }
   const [{ courseId, goal, revision }] = matches
   const lesson = await run('context', { courseId, language: args.language })
@@ -134,5 +198,15 @@ export async function runLearning(store, command, args, run, now) {
   const latest = store.read(courseId)?.session
   if (latest?.sessionId !== sessionId || latest.revision !== revision) fail('conflict')
   plan.recommendation = recommend(lesson, plan)
+  const { key } = scope(store, owner)
+  const { value } = readCheckpoint(store, owner, key)
+  const valid = value && status === 'active' && value.revision === revision
+    && value.deckCount === quizzes.length && value.attempts === attempts(quizzes)
+    && value.studyRevision === (store.readResource('study-' + key)?.revision ?? 0)
+    && !references(value, quizzes, files)
+  plan.workflow = workflowFor(plan, valid ? value : null)
+  plan.reviewFamilies = plan.workflow.stage === 'review'
+    ? [...new Set(events.filter(e => e.topic === plan.workflow.target && e.familyId).map(e => e.familyId))].slice(0, 16)
+    : []
   return plan
 }

@@ -39,6 +39,21 @@
   color:#202020; font-size:14px; line-height:1.75; white-space:pre-wrap
 }
 .learning-launch [data-launch-fallback] p { user-select:all; margin:4px 0 0 }
+.learning-flow {
+  background:#f7f7f7; border-radius:9px; padding:12px 14px; margin:0 0 14px;
+  overflow-wrap:anywhere; font-size:13px; line-height:1.6
+}
+.qz-score .learning-flow { padding:10px 0 0; margin:10px 0 0; border-top:1px solid #ddd }
+.learning-flow .flow-title,.learning-flow [data-launch-actions] {
+  display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap
+}
+.learning-flow .flow-title small { color:#606060; font-size:12px }
+.learning-flow [data-launch-lesson] {
+  margin-top:8px; font-size:14px; line-height:1.75; white-space:pre-wrap;
+  max-height:17em; overflow:auto
+}
+.learning-flow [data-launch-actions]:not(:empty) { margin-top:10px; gap:8px }
+.learning-flow button { padding:6px 12px; font-size:13px; border-radius:6px }
 @media(max-width:580px) {
   .learning-launch .launch-row [data-launch-goal] { flex-basis:100% }
   .learning-launch .launch-row > button { flex:1 1 auto }

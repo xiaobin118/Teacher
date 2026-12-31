@@ -1,4 +1,4 @@
-import { mountLaunch } from './learning.js'
+import { mountFlow, mountLaunch } from './learning.js'
 const drafts = new Map()
 const letter = i => String.fromCharCode(65 + i)
 const roles = { practice: '基础练习', near: '同类变式', transfer: '迁移应用', retention: '延迟复测', debug: '读码调试' }
@@ -59,7 +59,7 @@ function scoreCard(result, onLearn) {
   return score
 }
 
-export function mountQuiz(root, { request, course, onLearn, demo, initialQuiz }) {
+export function mountQuiz(root, { request, course, onLearn, demo, initialQuiz, onReady }) {
   let releaseLaunch
   let alive = true, busy = false, filter = course?.courseId ?? ''
   const box = el('div', '', 'qz')
@@ -94,6 +94,7 @@ export function mountQuiz(root, { request, course, onLearn, demo, initialQuiz })
   }
 
   function list() {
+    releaseLaunch?.()
     load(() => Promise.all([request('dashboard', {}), request('quiz_list', {})]), ([courses, result]) => {
       const select = el('select')
       select.setAttribute('aria-label', '按课程筛选')
@@ -285,6 +286,11 @@ export function mountQuiz(root, { request, course, onLearn, demo, initialQuiz })
           })
           const score = scoreCard(result, onLearn)
           defaults.replaceWith(score)
+          if (!demo && onReady) {
+            const next = el('div')
+            score.append(next)
+            releaseLaunch = mountFlow(next, { request, courseId: result.courseId, surface: 'score', onReady }).dispose
+          }
           foot.replaceChildren(button('← 题库', list), controls(result))
           score.scrollIntoView({ block: 'nearest' })
         })

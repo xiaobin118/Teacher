@@ -55,7 +55,8 @@ npm run workspace
 
 1. **在 Codex 里**说「我想学递归」，在同一会话里作答、追问。老师根据回答调整下一步，并同步课程进度。
 2. **在浏览器里**也可以输入主题直接开始。点击生成才会另起一次本机 Codex CLI 请求，需登录，会发送主题、风格和课程摘要，可能消耗额度。浏览器不读取主会话或自动上传讲义。
-3. 单步讲解显示在当前页面。生成的题集和互动课保存在本机，可从对应入口再次打开。生成材料不会推进课程进度。
+3. **离开后再回来**，首页「下一步」会恢复本机保存的当前讲解，以及关联的未答练习和互动课。打开已有内容无需重新请求模型。保存讲解不会推进课程进度。
+4. **交卷后**，Teacher 重新计算下一步。需要回顾时可直接查看复习计划，或点「使用 Codex 生成针对性复习」，针对这一知识点举例并准备变式。自动题量为 0 或关闭自动准备时，只生成讲解。
 
 ![使用教学风格准备一节课，选择打开课程、互动课或练习](docs/images/learning.png)
 
@@ -163,7 +164,7 @@ TLB 缓存最近使用的地址映射。
 
 ### 下次继续
 
-重新打开工作台，点击 **继续学习** 回到最近课程，或点 **课程路线** 直接读讲义。主会话里用 Resume 接着原来的讨论。换了对话，直接说「继续学习」，或在首页点「使用 Codex 续学最近课程」。
+重新打开工作台，点击 **继续学习** 回到最近课程，或点 **课程路线** 直接读讲义。主会话里用 Resume 接着原来的讨论。换了对话，直接说「继续学习」，或从首页「下一步」打开已保存的材料。多门进行中的课程按教学进度更新时间、保存讲解和实际交卷时间选择，时间相同请自行选课。
 
 ![个人工作台只显示自己的课程，顶部有继续学习和课程路线两个入口](docs/images/resume.png)
 
@@ -287,6 +288,7 @@ $s.prompt
 | `teacher_graph_get` / `teacher_graph_save` | graph_get / graph_save | 读取和按版本保存全局图谱 |
 | `teacher_graph_focus` | graph_focus | 只读查询个人图谱中一个目标的上下游与先修分支，传 goalId 和可选 startId |
 | `teacher_experiment_save` / `teacher_experiment_list` / `teacher_experiment_open` | 对应的 experiment_* 命令 | 设计、保存、查找或查看实验 |
+| `teacher_checkpoint` | learning_checkpoint | 保存本课当前公开讲解及活动引用，供跨端续学 |
 | `teacher_learning_plan` / `teacher_style` / `teacher_style_save` | learning_plan / learning_style / learning_style_save | 生成只读计划、读取与保存个人教学偏好 |
 | `teacher_quiz_save` / `teacher_quiz_list` | quiz_save / quiz_list | 生成题集、查看进度 |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |

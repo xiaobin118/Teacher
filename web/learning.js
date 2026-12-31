@@ -133,7 +133,105 @@ const modes = {
   interactive: ['生成互动课', '打开互动课', '制作一节互动课'],
 }
 
-export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady, onComplete }) {
+const steps = {
+  start: '输入想学的主题', clarify: '选择一门课程或说明学习目标', resume: '回到课程，恢复学习',
+  lesson: '继续学习', practice: '独立完成练习', interactive: '动手试一试',
+  review: '回顾关键步骤，再独立练习', discuss: '用自己的话解释思路，在 Codex 中接着讨论',
+}
+
+// Flow is read-only. Only mountLaunch's explicit buttons can start generation.
+export function mountFlow(root, { request, courseId, surface, onReady, onComplete }) {
+  const panel = document.createElement('section')
+  panel.className = 'learning-flow'
+  panel.hidden = true
+  panel.setAttribute('aria-label', '下一步')
+  root.replaceChildren(panel)
+  const launch = document.createElement('div')
+  let pending, resumeId
+  const home = surface === 'home'
+  const score = surface === 'score'
+  root.append(launch)
+  launch.hidden = score
+  const release = mountLaunch(launch, { request, courseId, resumeCourse: () => resumeId,
+    onComplete(result) {
+      refresh(result)
+      onComplete?.()
+    } })
+  const resume = launch.querySelector('[data-launch-resume]')
+  const submit = launch.querySelector('[data-launch-submit]')
+  launch.querySelector('[data-launch-goal]').hidden = score
+  resume.hidden = true
+  function render({ courseId: id, goal, workflow }) {
+    const { stage, target, quizId, fileId, lesson } = workflow
+    resumeId = id
+    const review = stage === 'review' && !!target
+    const available = !!(quizId || fileId || lesson)
+    resume.hidden = !home || !id || available || !['lesson', 'review', 'practice', 'interactive'].includes(stage)
+    resume.textContent = review ? '使用 Codex 生成针对性复习' : '使用 Codex 续学本课'
+    launch.hidden = score ? !review : !home && ['resume', 'clarify'].includes(stage)
+    if (surface === 'course') {
+      const goalInput = launch.querySelector('[data-launch-goal]')
+      goalInput.required = !!lesson
+      goalInput.placeholder = lesson ? '还想了解哪一步？' : '补充学习目标（可选）'
+    }
+    if (!home) submit.textContent = review ? resume.textContent : available ? '使用 Codex 补充讲解' : '使用 Codex 开始学习'
+    panel.hidden = !id && !goal
+    panel.dataset.flowStage = stage
+    panel.innerHTML = `<div class="flow-title"><strong></strong><small></small></div>
+      <div data-launch-lesson hidden></div><div data-launch-actions></div>`
+    panel.querySelector('strong').textContent = '下一步 · ' + (stage === 'lesson' && lesson ? '阅读讲解，试着回答' : steps[stage])
+    panel.querySelector('small').textContent = [home && goal, target].filter(Boolean).join(' · ')
+    if (lesson) {
+      const text = panel.querySelector('[data-launch-lesson]')
+      text.hidden = false
+      text.textContent = lesson
+    }
+    const actions = panel.querySelector('[data-launch-actions]')
+    function add(open, label, primary) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = primary ? 'cta' : 'plain'
+      button.dataset.launchOpen = open
+      button.textContent = label
+      button.onclick = () => onReady({ courseId: id, quizId, fileId, open })
+      if (primary) actions.prepend(button)
+      else actions.append(button)
+    }
+    if (id && home) add('lesson', '打开课程', !['practice', 'interactive', 'review'].includes(stage))
+    if (quizId) add('quiz', modes.quiz[1], stage === 'practice')
+    if (fileId) add('interactive', modes.interactive[1], stage === 'interactive')
+    if (stage === 'review') add('review', '查看复习计划', true)
+  }
+  async function refresh(result) {
+    pending?.abort()
+    const { signal } = pending = new AbortController()
+    const id = result?.courseId ?? courseId
+    try {
+      const flow = await request('learning_flow', id ? { courseId: id } : {}, signal)
+      if (!signal.aborted) render(flow)
+    } catch {
+      if (signal.aborted) return
+      if (result) {
+        render({ courseId: id, workflow: { ...result,
+          stage: result.quizId ? 'practice' : result.fileId ? 'interactive' : 'lesson' } })
+        return
+      }
+      resume.hidden = true
+      launch.hidden = score
+      panel.hidden = false
+      panel.textContent = '暂时无法读取学习进度。'
+      const retry = document.createElement('button')
+      retry.className = 'plain'
+      retry.textContent = '重试'
+      retry.onclick = () => refresh()
+      panel.append(retry)
+    }
+  }
+  refresh()
+  return { refresh, dispose() { pending?.abort(); release(); panel.remove(); launch.remove() } }
+}
+
+export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady, onComplete, resumeCourse }) {
   const controller = new AbortController()
   const { signal } = controller
   const [action, , brief] = modes[mode]
@@ -199,10 +297,15 @@ export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady,
       job = null
       controls(false)
       if (result.status === 'completed') {
+        if (onComplete) {
+          status.textContent = result.message || ''
+          goal.value = ''
+          onComplete(result)
+          return
+        }
         status.textContent = result.message || '已准备好。'
         lesson.hidden = !result.lesson
         lesson.textContent = result.lesson ?? ''
-        onComplete?.()
         if (!onReady) return
         const available = { lesson: result.courseId, quiz: result.quizId, interactive: result.fileId }
         for (const target of mode === 'lesson' ? Object.keys(available) : [mode]) {
@@ -229,7 +332,7 @@ export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady,
   resume.onclick = () => start(true)
   async function start(latest) {
     text = latest ? '' : goal.value.trim()
-    if (!latest && !courseId && !text) {
+    if (!latest && (!courseId || goal.required) && !text) {
       status.textContent = '请先输入学习目标。'
       goal.focus()
       return
@@ -239,7 +342,8 @@ export function mountLaunch(root, { request, courseId, mode = 'lesson', onReady,
     lesson.hidden = fallback.hidden = true
     status.textContent = '正在启动 Codex…'
     try {
-      const result = await request('learning_generate', { mode, ...(courseId ? { courseId } : {}),
+      const id = latest ? resumeCourse?.() : courseId
+      const result = await request('learning_generate', { mode, ...(id ? { courseId: id } : {}),
         ...(text ? { goal: text } : {}) }, signal)
       if (signal.aborted) return
       job = result.id
