@@ -34,7 +34,7 @@ export function showDiagnosis(panel, activity) {
 // Preserve the current draft across host refreshes, including switching from
 // home to the course. Only an explicit review click sends answers.
 let draft
-export function showWorksheet(panel, id, { sessionId, revision }, lesson, worksheet, request, refresh) {
+export function showWorksheet(panel, id, { sessionId, revision }, lesson, worksheet, request, refresh, papers) {
   const key = JSON.stringify([id, sessionId, revision, lesson, worksheet])
   if (draft?.key !== key) draft = { key, answers: worksheet.map(() => '') }
   const state = draft
@@ -42,9 +42,18 @@ export function showWorksheet(panel, id, { sessionId, revision }, lesson, worksh
   const box = line(panel, 'section', '')
   box.className = 'worksheet'
   line(box, 'strong', '综合练习 · ' + worksheet.length + ' 题')
-  line(box, 'p', '可直接写推导，也可在主会话发照片。点讲评会把本组题面和作答发送给本机 Codex CLI，使用模型额度。刷新会清空草稿。')
+  const hostOnly = worksheet.some((item, i) => item.paperId && !papers?.[i]?.prompt)
+  if (hostOnly) line(box, 'p', '请在主会话结合原卷讲评。作答可复制，刷新会清空草稿。')
+  else line(box, 'p', '可直接写推导，也可在主会话发照片。点讲评会把本组题面和作答发送给本机 Codex CLI，使用模型额度。刷新会清空草稿。')
   const inputs = worksheet.map(({ prompt }, i) => {
-    const label = line(box, 'label', 'Q' + (i + 1) + '　' + prompt)
+    const paper = papers?.[i]
+    if (paper?.url) {
+      const link = line(box, 'a', paper.title)
+      link.href = paper.url
+      link.rel = 'noopener noreferrer'
+      link.target = '_blank'
+    } else if (worksheet[i].paperId && !paper) line(box, 'small', '题库条目已失效，请重新选题。')
+    const label = line(box, 'label', 'Q' + (i + 1) + '　' + (paper?.prompt ? paper.prompt + '\n' : '') + prompt)
     const input = line(label, 'textarea', '')
     input.rows = 2
     input.maxLength = 3000
@@ -59,6 +68,7 @@ export function showWorksheet(panel, id, { sessionId, revision }, lesson, worksh
     return input
   })
   const review = line(box, 'button', '用 Codex 讲评')
+  review.hidden = hostOnly
   review.type = 'button'
   review.className = 'cta'
   const cancel = line(box, 'button', '停止')
@@ -128,7 +138,7 @@ export function showWorksheet(panel, id, { sessionId, revision }, lesson, worksh
     const text = [
       '请逐题讲评我的作答，区分最早出错的一步与连带错误。针对薄弱点补讲，换情境复测，再继续下一节。',
       lesson,
-      ...worksheet.map(({ prompt }, i) => 'Q' + (i + 1) + '　' + prompt + '\n我的作答　' + (inputs[i].value.trim() || '（未作答）')),
+      ...worksheet.map(({ prompt }, i) => 'Q' + (i + 1) + '　' + (papers?.[i]?.prompt || papers?.[i]?.title || '') + ' ' + prompt + '\n我的作答　' + (inputs[i].value.trim() || '（未作答）')),
     ].join('\n\n')
     try {
       await navigator.clipboard.writeText(text)

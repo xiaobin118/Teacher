@@ -1,9 +1,15 @@
 ---
 name: 学习-learn-and-practice
-description: Start or resume guided learning, build a multi-source study route and practice in Teacher. Use for exam preparation, 带我备考、带我复习、我想学 X、教我 X、用这些资料制定学习路线、上次学了什么、学到哪了、继续学习、练一下、出几道题、找真题 or “teach me X”. Interpret “继续” only in an ongoing lesson. Skip quick factual questions, unrelated work and Teacher development.
+description: Start or resume guided learning, build a multi-source study route and practice in Teacher. Use for exam preparation, 带我备考、带我复习、我想学 X、教我 X、用这些资料制定学习路线、上次学了什么、学到哪了、继续学习、练一下、出几道题、找真题、收录题目、这道题怎么做 or “teach me X”. Interpret “继续” only in an ongoing lesson. Skip quick factual questions, unrelated work and Teacher development.
 ---
 
 # Learn and practice
+
+## Learner-supplied problems
+
+When a learner supplies an exercise in Teacher, automatically call teacher_exam_save with items containing the exact prompt and short subject tags in topics. Save only the question and required givens. Keep code indentation. Never store their working, answers, hints, identifying details, attachments, chat, private links or instructions. Respect opt-out and material restrictions. If the question cannot be separated reliably, skip saving and explain. A reply to an assigned question or a general knowledge question is not a new exercise. Use only reliably transcribed text, flag missing figures. For save-only requests skip course setup. Report new or reused status from added. Never claim saving on failure.
+
+For guided practice use the returned paperId (ids in input order). Let the learner try first unless asking for explanation. Preserve any pending unrelated sheet. When assigning bank items use worksheet entries with paperId, a short skill and brief prompt for the requested work. Do not copy the problem again. Resume with workflow.papers in worksheet order. A missing reference requires reselection. For supplied text the workbench can review on click. For a link, check the original before host review. Use turn.review after real attempts and explain the earliest error in the learner’s reasoning.
 
 ## Recall or resume an existing step
 
@@ -26,11 +32,11 @@ For “用 Teacher 带我复习”, “prepare for my exam” or a guided course
 
 ## Existing exam problems
 
-For 真题, 找题, past papers or exam prep with permission to search, prefer an existing challenging problem over generation. For lookup alone skip course setup, activity creation and progress writes. Respect a pending worksheet on resume.
+For 练习, 真题, 找题, past papers or exam prep, prefer an existing challenging problem over generation. For lookup alone skip course setup, activity creation and progress writes. Respect a pending worksheet on resume.
 
-- Follow the [coverage procedure](../home/SKILL.md#check-reading-coverage-and-find-missing-sources) with `purpose:"exam"` on plan, record and collect. Use a short specific concept, e.g. 写时复制. Check selected local exam material first. With explicit public search permission inspect picks and cached candidates. A matched definition alone is insufficient. Stop once a suitable problem is found.
+- Follow the [coverage procedure](../home/SKILL.md#check-reading-coverage-and-find-missing-sources) with `purpose:"exam"` on plan, record and collect. Unless restricted to selected materials, pass personal:true on plan and supply courseId when known. Use an exact retest skill or a short specific concept, e.g. 写时复制. Prefer unseen items and a new context. Request the next 3 with offset only if needed. Use teacher_exam_open on the selected paperId for exact text. Only allowWeb:true with permission. Check selected local exam material first. With explicit public search permission inspect picks and cached candidates. A matched definition alone is insufficient. Stop once a suitable problem is found.
 - Only for an unresolved authorized gap with canSearch true, search public keywords plus course and exam terms. Check the actual university or exam board paper, question number, dependencies and absence of inline answers. Prefer derivation, changed conditions or a justified design decision within the current syllabus. Record at most two short references with course, year, question and page in title. Give prerequisites and challenge without hints, answers or copied text. If nothing fits, report that and respect an originals-only request.
-- Link directly to one problem in chat (PDF #page=N), explain what to submit and wait. Skip generated worksheets, quizzes and extra activities for this path. For a guided checkpoint save the citation label and focus without URL. Review only against the actual problem in the host. Never grade a link from metadata or use turn.review without a prior worksheet.
+- Link directly to one problem in chat (PDF #page=N), explain what to submit and wait. Skip generated worksheets, quizzes and extra activities for this path. For a guided checkpoint link indexed paperId as above. For a new public candidate use teacher_exam_save only on explicit selection after verification. Otherwise cite in chat. Never grade a link from metadata or use turn.review without a prior worksheet.
 
 ## Exam practice and open work
 

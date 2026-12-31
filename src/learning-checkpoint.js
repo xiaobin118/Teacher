@@ -1,3 +1,4 @@
+import { openBank, paperId, resolvePapers } from './exam-bank.js'
 import { reviewSheet } from './core/diagnostic.js'
 import { validPoint, maxTopics, rememberPoints } from './core/learning-memory.js'
 import { z } from 'zod'
@@ -15,10 +16,10 @@ const turn = z.strictObject({
   checkpointRevision: z.int().positive(), feedback, review: z.array(sheetResult).min(1).max(10).optional(),
 })
 const item = z.strictObject({
-  skill: point, prompt: z.string().trim().min(1).max(600).refine(s => s.isWellFormed() && !s.includes('\0')),
+  paperId: paperId.optional(), skill: point, prompt: z.string().trim().min(1).max(600).refine(s => s.isWellFormed() && !s.includes('\0')),
 })
 const worksheet = z.array(item).min(1).max(10)
-  .refine(rows => new Set(rows.map(row => row.prompt)).size === rows.length)
+  .refine(rows => new Set(rows.map(row => row.paperId ? 'paper:' + row.paperId : 'text:' + row.prompt)).size === rows.length)
 const diagnosis = z.strictObject({
   items: z.array(z.strictObject({ skill: point, result: sheetResult })).min(1).max(10),
   retest: z.array(point).max(8),
@@ -37,6 +38,7 @@ export const checkpoint = z.strictObject({
 })
 const cleared = z.strictObject({ courseId, sessionId, cleared: z.literal(true) })
 const stored = checkpoint.omit({ covered: true, turn: true }).extend({
+  recentPapers: z.array(paperId).max(40).optional(),
   pace: pace.optional(), diagnosis: diagnosis.optional(),
   recentPoints: z.array(z.strictObject({ point, at: z.int().nonnegative() })).max(maxTopics).optional(),
   resetRevision: z.int().positive().optional(),
@@ -100,12 +102,13 @@ function nextPace(previous, point, turn) {
   return { feedback: turn.feedback, turns: turns + 1, onPoint: same ? onPoint + 1 : 0 }
 }
 
-export async function saveCheckpoint(store, args, run, now) {
+export async function saveCheckpoint(store, args, run, now, expectedRevision) {
   const { owner, key } = scope(store, args)
   const { revision, courseId } = args
   const session = store.read(courseId)?.session
   if (session?.status !== 'active' || session.revision !== revision) fail('conflict')
   const previous = openCheckpoint(store, owner, key)
+  if (expectedRevision !== undefined && previous.revision !== expectedRevision) fail('conflict')
   const pace = nextPace(previous, args.point, args.turn)
   if (args.worksheet && !args.point) fail('invalid')
   if (args.turn?.review && args.turn.review.length !== previous.value?.worksheet?.length) fail('invalid')
@@ -117,6 +120,14 @@ export async function saveCheckpoint(store, args, run, now) {
   if (error) fail(error)
   const library = store.readResource('library')?.revision ?? 0
   const guards = {}
+  const assigned = args.worksheet?.flatMap(item => item.paperId ? [item.paperId] : []) ?? []
+  if (assigned.length) {
+    const bank = openBank(store)
+    if (resolvePapers(bank, assigned).some(item => !item)) fail('not_found')
+    guards['exam-bank'] = bank.revision
+  }
+  const recentPapers = [...new Set([...(previous.value?.recentPapers ?? [])
+    .filter(id => !assigned.includes(id)), ...assigned])].slice(-40)
   if (args.routeUnit) {
     if (args.sources) fail('invalid')
     const route = await run('route_open', owner)
@@ -131,7 +142,7 @@ export async function saveCheckpoint(store, args, run, now) {
   const { covered = [], turn, ...fields } = args
   const savedAt = now()
   const recentPoints = rememberPoints(previous.value?.recentPoints ?? [], covered, savedAt)
-  const value = { ...fields, ...context, ...(reviewed && { diagnosis: reviewed }), ...(pace && { pace }), ...(resetRevision && { resetRevision }), savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
+  const value = { ...fields, ...context, ...(recentPapers.length && { recentPapers }), ...(reviewed && { diagnosis: reviewed }), ...(pace && { pace }), ...(resetRevision && { resetRevision }), savedAt, recentPoints, attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
   previous.save(value, { ...owner, revision }, {
     ...guards, library, quizzes: quizRevision, [resource]: studyRevision, ['workspace-' + key]: workspace.revision,
   })

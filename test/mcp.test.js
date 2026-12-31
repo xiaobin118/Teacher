@@ -350,7 +350,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   const { tools } = await first.listTools()
   assert.deepEqual(tools.map(tool => tool.name).sort(),
     ['bridge_reply', 'bridge_wait', 'checkpoint', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
-      'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
+      'exam_open', 'exam_save', 'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
       'home', 'import', 'learner_profile', 'learning_plan', 'library_compare', 'library_link', 'library_list', 'library_save', 'library_search',
       'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
       'research_collect', 'research_plan', 'research_record', 'route_context', 'route_open', 'route_save',

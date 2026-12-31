@@ -1,7 +1,8 @@
+import { openBank, resolvePapers, paperId } from './exam-bank.js'
 import { studyGuide } from './core/study-guide.js'
-import { shortMemory } from './core/learning-memory.js'
+import { shortMemory, validPoint } from './core/learning-memory.js'
 import { z } from 'zod'
-import { courseId, fail, scope } from './shared/contracts.js'
+import { courseId, sessionId, fail, scope } from './shared/contracts.js'
 import { resumeContext } from './learning-resume.js'
 import { workflowFor } from './core/orchestrator.js'
 import { readEvidence, selectPendingQuiz, studyEvidence } from './quiz-service.js'
@@ -18,6 +19,7 @@ const style = z.strictObject({
   hints: z.int().min(1).max(3), auto: z.boolean(),
 })
 export const learningCommands = {
+  exam_practice: z.strictObject({ courseId, sessionId, revision: z.int().positive(), paperId }),
   learning_checkpoint: checkpoint,
   learning_style: z.strictObject({}),
   learning_style_save: z.strictObject({ revision: z.int().nonnegative(), style }),
@@ -62,6 +64,26 @@ function resolveCourse(rows, { courseId, goal }, store) {
 }
 
 export async function runLearning(store, command, args, run, now) {
+  if (command === 'exam_practice') {
+    const { courseId, sessionId, revision, paperId } = args
+    scope(store, args)
+    const { workflow, guide, route } = await run('learning_plan', { courseId })
+    if (workflow.worksheet) {
+      if (workflow.worksheet.some(item => item.paperId === paperId)) return { saved: false }
+      if (!workflow.worksheet.every((item, i) => item.paperId && !workflow.papers?.[i])) fail('conflict')
+    }
+    const paper = await run('exam_open', { paperId })
+    if (!paper.prompt) fail('invalid')
+    const tags = paper.topics.filter(validPoint)
+    const point = guide.teaching.diagnosis?.retest.find(skill => tags.includes(skill)) ?? tags[0] ?? '自备题'
+    const { quizId, fileId } = workflow
+    return saveCheckpoint(store, {
+      courseId, sessionId, revision, point, lesson: '请独立作答，写出依据和关键推导。',
+      worksheet: [{ skill: point, prompt: '请给出你的解答。', paperId }],
+      ...(quizId && { quizId }), ...(fileId && { fileId }),
+      ...(route?.activeUnitId && { routeUnit: { id: route.activeUnitId, revision: route.revision } }),
+    }, run, now, guide.checkpointRevision)
+  }
   if (command === 'learning_checkpoint') return saveCheckpoint(store, args, run, now)
   const current = preferences(store)
   if (command === 'learning_style') return current
@@ -122,6 +144,10 @@ export async function runLearning(store, command, args, run, now) {
   if (valid && value.routeUnit && route.revision === value.routeUnit.revision &&
     plan.resume.sources.every(s => s.available)) route.activeUnitId = value.routeUnit.id
   plan.workflow = workflowFor(plan, valid ? value : null)
+  const sheet = plan.workflow.worksheet
+  if ((!args.compact || args.includeLesson !== false) && sheet?.some(item => item.paperId)) {
+    plan.workflow.papers = resolvePapers(openBank(store), sheet.map(item => item.paperId))
+  }
   plan.memory = shortMemory({ checkpoint: value, valid, events, nodes, study, route, now: time })
   if (args.compact) {
     const workflow = { ...plan.workflow }

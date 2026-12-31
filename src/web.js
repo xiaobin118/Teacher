@@ -52,6 +52,7 @@ const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; 
 const routes = new Map([
   'records_preview', 'records_export', 'records_clear',
   'route_open', 'route_save', 'route_start', 'route_status', 'route_cancel',
+  'exam_practice', 'exam_list', 'exam_save', 'exam_remove',
   'research_plan', 'research_collect', 'research_start', 'research_status', 'research_cancel',
   'library_list', 'library_open', 'library_compare', 'library_link', 'library_save', 'library_search',
   'learning_sync', 'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
@@ -70,7 +71,8 @@ const routes = new Map([
 const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 async function input(req, command) {
-  const limit = ['library_save', 'curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
+  const limit = command === 'exam_save' ? 4 * 1024 * 1024
+    : ['library_save', 'curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
     : ['workspace_note', 'worksheet_review'].includes(command) ? 256 * 1024
     : command.startsWith('material_') ? 2 * 1024 * 1024
     : ['experiment_save', 'graph_save', 'route_save'].includes(command) ? 1024 * 1024 : 65536
@@ -127,7 +129,7 @@ export async function startWorkspace(run, options) {
         !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'])) return denied()
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
-      if (options?.demo && command.startsWith('records_')) return denied()
+      if (options?.demo && (command.startsWith('records_') || command.startsWith('exam_'))) return denied()
       if (command === 'curriculum_update' && Object.hasOwn(body ?? {}, 'completed')) return denied()
       if (command.startsWith('route_')) {
         if (options?.demo) return denied()

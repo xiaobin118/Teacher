@@ -103,3 +103,23 @@ test('mismatched responses and changes during inference cannot update another wo
   assert.equal((await plan()).workflow.lesson, '新题面')
   assert.equal((await plan()).guide.teaching.diagnosis, undefined)
 })
+
+test('review uses the full supplied problem, and refuses to judge a linked paper from metadata', async t => {
+  const prompts = []
+  const { run, base, submit, plan } = await setup(t, async prompt => {
+    prompts.push(prompt)
+    return { items: [{ number: 1, result: 'gap', comment: '检查约束。' }] }
+  })
+  const { ids } = await run('exam_save', { items: [{ prompt: 'FULL_PROBLEM' }, { prompt: 'UNRELATED' }] })
+  const assign = paperId => run('learning_checkpoint', { ...base,
+    worksheet: [{ skill: '页表', prompt: '写出推导。', paperId }] })
+  await assign(ids[0])
+  assert.equal((await submit({ revision: 2, answers: ['attempt'] })).status, 'completed')
+  assert.match(prompts[0], /FULL_PROBLEM/)
+  assert.doesNotMatch(prompts[0], /UNRELATED/)
+  assert.deepEqual((await plan()).guide.teaching.diagnosis.retest, ['页表'])
+  const { rows } = await run('research_plan', { sources: [], purpose: 'exam', topics: ['页表'], allowWeb: true })
+  await assign(rows[0].picks[0].paperId)
+  assert.equal((await submit({ revision: 4, answers: ['attempt'] })).status, 'failed')
+  assert.equal(prompts.length, 1)
+})

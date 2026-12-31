@@ -79,7 +79,27 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
       if (compare) get('compare')?.scrollIntoView({ block: 'start' })
     })
   } })
-  const research = mountResearch(get('research'), { request, excerpt, onCollected() {
+  function practiceButton({ paperId }) {
+    const courseId = filter.value
+    if (!courseId) return
+    const button = node('button', '用本题练习', 'plain')
+    button.type = 'button'
+    button.onclick = () => {
+      if (filter.value !== courseId || !discard()) return
+      run(async () => {
+        const { sessionId, revision } = await call('open', { courseId })
+        try {
+          await call('exam_practice', { courseId, sessionId, revision, paperId })
+        } catch (error) {
+          if (error.message === 'conflict') return '请先完成当前题组，或刷新后确认课程状态。'
+          throw error
+        }
+        if (!controller.signal.aborted) onReady({ courseId, open: 'lesson' })
+      })
+    }
+    return button
+  }
+  const research = mountResearch(get('research'), { request, excerpt, practiceButton, onCollected() {
     run(async () => {
       await load()
       return filter.value ? '摘要已保存到全部资料，未自动关联课程。' : '摘要已保存到资料库。'
@@ -111,7 +131,7 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
     get('clear').hidden = !selected.size
     const refs = sources()
     const hasNote = items.some(item => item.kind === 'note' && selected.has(item.id))
-    research.setScope(refs, hasNote)
+    research.setScope(refs, hasNote, filter.value)
     route.setScope({ courseId: filter.value, sources: refs, items, hasNote, courses })
     const count = refs.length
     get('scope').textContent = count > 20 ? '请勾选最多 20 份资料再搜索。' : !count ? '勾选要搜索的资料，最多 20 份。' :
@@ -168,7 +188,7 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
       if (initial?.examTopic !== undefined) {
         const { examTopic } = initial
         initial = null
-        await research.findExam(examTopic)
+        await research.findExam(examTopic, filter.value)
         get('research').scrollIntoView({ block: 'nearest' })
         return
       }

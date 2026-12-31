@@ -10,6 +10,8 @@ Teacher 是你的个人知识库和学习助手。在本机整理讲义、笔记
 
 有课件准备考试时，在课程工作区说 **「用 Teacher 带我复习这门课，使用这里的课件」**。插件会引导 Codex 打开工作台、核对原文和课程路线，按偏好准备正式练习。说「这个我会了，继续下一节」可切换重点。对话反馈与交卷分开显示。[如何核对一次复习是否同步](docs/learning-workflow.md#用工作区课件备考)
 
+**可以直接把题发给 Teacher。** 在学习对话中发一道完整习题，Teacher 会把题面和考点放进本机个人题库。只想讨论时说「这题不要保存」。也可以点「找考试题」，在「已有题目」粘贴后保存。选定课程后可点「用本题练习」，无需先生成一套新题。[题库、复测与批量导入](docs/research.md#个人题库)
+
 **想做大学真题时，点「找考试题」。** 在首页或课程的学习目标中输入「虚拟内存」或「最小二乘」，点「找考试题」查看原卷、题号和页码。索引查找和「网页搜题」都不调用模型。也可以对 Codex 说「允许联网，找一道写时复制真题，我先独立做，不要提示」。[题源与用量](docs/research.md#找考试题)
 
 **备考时可以直接做综合题。** 默认一组 7 题，有旧错点时最多 9 题。你可以直接在 Codex 里作答或发手写照片。也可以在工作台分题写思路，点「用 Codex 讲评」调用本机 Codex CLI，按题查看反馈。刷新会清空草稿。[查看题组与讲评示例](docs/learning-workflow.md#综合练习与讲评)
@@ -372,6 +374,7 @@ $s.prompt
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |
 | `teacher_ui_save` | — | 校验并保存自定义互动课，返回本机专用链接 |
 | `teacher_route_open` / `teacher_route_context` / `teacher_route_save` | route_open / route_context / route_save | 查看路线、读取所选版本的规划依据、保存路线 |
+| `teacher_exam_save` / `teacher_exam_open` | exam_save / exam_open | 收录题面或试卷定位，按 ID 读取单题 |
 | `teacher_research_plan` / `teacher_research_record` / `teacher_research_collect` | research_plan / research_record / research_collect | 查缺、登记授权检索结果、收录所选摘要 |
 | `teacher_library_save` / `teacher_library_list` | library_save / library_list | 收藏与列举资料，不创建课程 |
 | `teacher_library_compare` | library_compare | 对比同一资料的两个版本，按课程核对路线与续学引用 |

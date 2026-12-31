@@ -116,7 +116,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
     }
     if (!score && workflow.worksheet) {
       panel.querySelector('.flow-title strong').textContent = '下一步 · 独立推演，再对照讲评'
-      showWorksheet(panel, id, activity, lesson, workflow.worksheet, request, refresh)
+      showWorksheet(panel, id, activity, lesson, workflow.worksheet, request, refresh, workflow.papers)
     }
     if (details) resumeDetails(panel, details, source => onReady({ courseId: id, open: 'source', source }))
     const actions = document.createElement('div')
@@ -140,7 +140,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
       find.dataset.findExam = ''
       find.onclick = () => {
         const typed = launch.querySelector('[data-launch-goal]').value.trim()
-        const focus = typed || target || memory?.current || goal || ''
+        const focus = typed || activity?.diagnosis?.retest?.[0] || target || memory?.current || goal || ''
         onReady({ open: 'exam', courseId: id, topic: focus.length <= 100 ? focus : '' })
       }
       actions.append(find)

@@ -11,8 +11,9 @@ function libraryHits(hits) {
     ({ id, title, digest, text, start, end, line, semantic }))
 }
 
-function researchRow({ topic, status, hits, candidates, canSearch, picks }) {
-  return { topic, status, hits: libraryHits(hits), canSearch, ...(picks && { picks }),
+function researchRow({ topic, status, hits, candidates, canSearch, picks, total, bankRevision }) {
+  return { topic, status, hits: libraryHits(hits), canSearch, ...(picks && { total, bankRevision,
+    picks: picks.map(({ paperId, title, reason, summary, url, seen }) => ({ paperId, title, reason, summary, url, seen })) }),
     candidates: candidates.map(({ title, url, reason, summary }) => ({ title, url, reason, summary })) }
 }
 
@@ -20,6 +21,7 @@ export function toolView(name, result, args) {
   if (name === 'curriculum_progress') {
     return { revision: result.revision, unitId: args.unitId, completed: args.completed }
   }
+  if (name === 'exam_save') return { revision: result.revision, added: result.added, ids: result.ids }
   if (name === 'research_plan') return { rows: result.rows.map(researchRow) }
   if (name === 'research_record') return { row: researchRow(result.row) }
   if (name === 'library_list') return { items: result.items.map(item => libraryItem(item, args.courseId)) }

@@ -104,7 +104,7 @@ try {
   await page.click('#lesson [data-find-exam]')
   await page.waitForSelector('#lib-research a[href$="#page=2"]')
   assert.equal(await page.inputValue('#research-topics'), '最小二乘')
-  assert.equal(await page.inputValue('#lib-research input'), '')
+  assert.equal(await page.inputValue('#research-rows input'), '')
   assert.deepEqual(generations, [])
   assert.deepEqual(errors, [])
   console.log('Passed activity-only resume, pinned source lines, open questions and stale references without generation')

@@ -18,7 +18,7 @@ async function connect(t, run, launch) {
 test('the SDK publishes explicit local permissions and strict input boundaries', async t => {
   const { client } = await connect(t, assert.fail)
   const { tools } = await client.listTools()
-  const writes = new Set(['research_record', 'research_collect', 'library_save', 'reasoning_propose',
+  const writes = new Set(['exam_save', 'research_record', 'research_collect', 'library_save', 'reasoning_propose',
     'style_save', 'checkpoint', 'curriculum_progress', 'experiment_save', 'quiz_save', 'start',
     'import', 'bridge_wait', 'bridge_reply', 'ui_save'])
   const destructive = new Set(['library_link', 'route_save', 'teach', 'graph_save', 'step'])

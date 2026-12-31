@@ -2,6 +2,7 @@ import { recordCommands, runRecords } from './records-service.js'
 import { insightsCommands, runInsights } from './insights-service.js'
 import { routeCommands, runRoute } from './route-service.js'
 import { routeContextCommands, runRouteContext } from './route-context.js'
+import { examCommands, runExam } from './exam-bank.js'
 import { researchCommands, runResearch } from './research-service.js'
 import { comparisonCommands, runComparison } from './library-compare.js'
 import { libraryCommands, runLibrary } from './library-service.js'
@@ -25,6 +26,7 @@ const { commands, dispatch } = register([
   resource(insightsCommands, runInsights),
   resource(routeCommands, runRoute),
   resource(routeContextCommands, runRouteContext),
+  validated(examCommands, runExam),
   resource(researchCommands, runResearch),
   resource(libraryCommands, runLibrary),
   validated(comparisonCommands, runComparison),

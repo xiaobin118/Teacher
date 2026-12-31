@@ -160,3 +160,30 @@ test('open responses use the previous sheet, carry gaps across topics and retire
   await run('records_clear', { ...selection, token, confirmed: true })
   assert.equal((await plan()).guide.teaching.diagnosis, undefined)
 })
+
+test('MCP saves only supplied problems and resolves the selected bank ID without returning the entire bank', async t => {
+  const { call, plan, revision, owner } = await setup(t)
+  const prompt = '解释共享页的回收。' + '条件'.repeat(110) + 'PRIVATE_END'
+  const skill = '写时复制'
+  const items = [{ prompt, topics: [skill] }]
+  const first = await call('exam_save', { items })
+  assert.equal(first.added, 1)
+  assert.equal((await call('exam_save', { items })).added, 0)
+  assert.doesNotMatch(JSON.stringify(first), /PRIVATE_END/)
+  const { rows: [row] } = await call('research_plan', {
+    sources: [], topics: [skill], courseId, purpose: 'exam', personal: true,
+  })
+  assert.doesNotMatch(JSON.stringify(row), /PRIVATE_END/)
+  const paperId = row.picks[0].paperId
+  assert.equal((await call('exam_open', { paperId })).prompt, prompt)
+  await call('checkpoint', { ...owner, revision, lesson: '先独立推导', point: skill,
+    worksheet: [{ paperId, skill, prompt: '分析安全性。' }] })
+  const active = await plan()
+  assert.equal(active.workflow.papers[0].prompt, prompt)
+  await call('checkpoint', { ...owner, revision, lesson: '找新的情境', point: skill,
+    turn: { feedback: 'needs_help', checkpointRevision: active.guide.checkpointRevision, review: ['gap'] } })
+  assert.deepEqual((await plan()).guide.teaching.diagnosis.retest, [skill])
+  const next = await call('research_plan', { sources: [], topics: [skill], courseId,
+    purpose: 'exam', personal: true, allowWeb: true })
+  assert.ok(next.rows[0].picks.every(p => p.url && !p.seen))
+})

@@ -30,6 +30,13 @@ async function assess(run, generate, { courseId, sessionId, revision, answers },
   const { point, checkpointRevision } = plan.guide
   if (plan.guide.sheetSessionId !== sessionId || !worksheet || !point || checkpointRevision !== revision) fail('conflict')
   if (answers.length !== worksheet.length) fail('invalid')
+  // CLI review cannot open a paper. Resolve only locally stored question text.
+  const reviewItems = worksheet.map(({ skill, prompt, paperId }, i) => {
+    if (!paperId) return { skill, prompt }
+    const problem = plan.workflow.papers?.[i]?.prompt
+    if (!problem) fail('unavailable')
+    return { skill, prompt, problem }
+  })
   const session = await run('open', { courseId })
   if (session.sessionId !== sessionId) fail('conflict')
   const prompt = [
@@ -37,7 +44,7 @@ async function assess(run, generate, { courseId, sessionId, revision, answers },
     'Check the reasoning and answer independently. Return one item per question in order, numbered from 1. Each comment <=900 characters.',
     'Explain what worked and the first incorrect step. Check units, boundaries and assumptions. Give a focused correction and a way to verify it. Do not quote the student verbatim.',
     'Use independent for a correct unassisted solution, partial for missing reasoning, gap for a misconception, carried for a consequence of an earlier error with a valid method, assisted for reported help, unclear for ambiguity, unseen for material explicitly not studied, skipped for blank. Do not reveal solutions for skipped or unseen topics.',
-    JSON.stringify({ lesson, worksheet, answers }),
+    JSON.stringify({ lesson, worksheet: reviewItems, answers }),
   ].join('\n')
   signal.throwIfAborted()
   const data = output.safeParse(await generate(prompt, signal, schema))
