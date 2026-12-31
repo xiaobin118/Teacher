@@ -1,15 +1,11 @@
-import { createHash } from 'node:crypto'
 import { z } from 'zod'
-import { tutorialCourseKey } from './core/index.js'
+import { courseId, sessionId, sourceTitle, sourceText, hash, fail, scope } from './shared/contracts.js'
 import { indexText, retrieve } from './core/retrieval.js'
 import { hybridRetrieve } from './core/hybrid.js'
 import { safeSiteUrl } from './site.js'
 
-export const hash = text => createHash('sha256').update(text).digest('hex')
-export const courseId = z.string().refine(tutorialCourseKey)
-export const sessionId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/)
-export const sourceTitle = z.string().trim().min(1).max(160)
-export const sourceText = z.string().max(3000000).refine(text => text.trim() && text.isWellFormed() && !text.includes('\0'))
+export { courseId, sessionId, sourceTitle, sourceText, hash, fail, scope }
+
 export const sourceCommands = {
   source_save: z.strictObject({ courseId, sessionId, title: sourceTitle, content: sourceText, reviewed: z.literal(true) }),
   source_search: z.strictObject({ courseId, sessionId: sessionId.optional(), query: z.string().trim().min(1).max(160),
@@ -43,15 +39,6 @@ const record = z.strictObject({
   }
   return true
 })
-export function fail(code) { throw Object.assign(new Error(code), { code }) }
-
-export function scope(store, args) {
-  const session = store.read(args.courseId)?.session
-  if (!session) fail('not_found')
-  if (args.sessionId && session.sessionId !== args.sessionId) fail('conflict')
-  const { courseId, sessionId } = session
-  return { owner: { courseId, sessionId }, key: hash(JSON.stringify([courseId, sessionId])) }
-}
 
 export function readSource(store, { owner, key }) {
   const saved = store.readResource('source-' + key)

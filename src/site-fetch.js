@@ -2,7 +2,7 @@ import { BlockList, isIPv4, isIP } from 'node:net'
 import { lookup } from 'node:dns/promises'
 import { get } from 'node:https'
 import { safeSiteUrl } from './site.js'
-import { fail } from './source-service.js'
+import { fail } from './shared/contracts.js'
 
 const excluded = new BlockList()
 for (const range of ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16',

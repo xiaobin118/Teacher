@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { generationJobs } from './generation-jobs.js'
 import { codexJson } from './codex-json.js'
 import { routeContextCommands } from './route-context.js'
-import { fail } from './source-service.js'
+import { fail } from './shared/contracts.js'
 
 const input = routeContextCommands.route_context.extend({ consent: z.literal(true) })
 const string = { type: 'string' }, integer = { type: 'integer' }

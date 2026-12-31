@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { loadCurriculum } from './curriculum-service.js'
-import { fail, scope } from './source-service.js'
+import { fail, scope } from './shared/contracts.js'
 import { libraryCommands, libraryEntries, runLibrary } from './library-service.js'
 
 const line = z.int().positive().max(3000001)

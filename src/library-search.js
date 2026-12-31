@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { libraryEntries } from './library-service.js'
-import { fail, hash } from './source-service.js'
+import { fail, hash } from './shared/contracts.js'
 import { fold, indexText, retrieve } from './core/retrieval.js'
 import { hybridRetrieve } from './core/hybrid.js'
 

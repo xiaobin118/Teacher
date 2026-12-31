@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { courseId, sessionId, scope, fail } from './source-service.js'
+import { courseId, sessionId, scope, fail } from './shared/contracts.js'
 import { reviewSnapshot, quizCommands } from './quiz-service.js'
 import { itemQuality } from './core/item-quality.js'
 import { policyReplay } from './core/policy-replay.js'

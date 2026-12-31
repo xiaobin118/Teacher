@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { scope, courseId, sessionId, fail } from './source-service.js'
+import { scope, courseId, sessionId, fail } from './shared/contracts.js'
 import { libraryEntries, runLibrary, libraryCommands } from './library-service.js'
 import { readEvidence } from './quiz-service.js'
 import { runGraph } from './graph-service.js'

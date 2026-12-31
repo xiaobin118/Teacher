@@ -2,6 +2,10 @@
 
 配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
+## 模块边界
+
+参照[模块与依赖](docs/architecture.md)选择修改位置。运行 `node --test test/architecture.test.js test/command-registry.test.js` 检查依赖方向、循环、命令冲突和校验职责。这些检查也包含在 `npm test` 中。
+
 ## 轻量续学与作答依据
 
 运行 `node --test test/learning-memory.test.js test/memory.test.js test/memory-service.test.js test/mcp.test.js` 和 `node scripts/memory-ui.mjs`。检查重启后能续学、简短回顾不含讲解、未作答的题目不算学过、跨课程记录可按来源核对。

@@ -3,7 +3,7 @@ import { fold } from './core/retrieval.js'
 import { librarySearchCommands, runLibrarySearch } from './library-search.js'
 import { runLibrary } from './library-service.js'
 import { siteTarget } from './site-fetch.js'
-import { fail, hash } from './source-service.js'
+import { fail, hash } from './shared/contracts.js'
 
 const selection = z.array(librarySearchCommands.library_search.shape.sources.element).max(20)
   .refine(list => new Set(list.map(s => s.id + s.digest)).size === list.length)

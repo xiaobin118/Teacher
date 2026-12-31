@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { createAgentBridge, listener, response } from './agent-bridge.js'
 import { commands, publicError } from './service.js'
 import { startWorkspace } from './web.js'
-import { hash } from './source-service.js'
+import { hash } from './shared/contracts.js'
 import { compileTextbook } from './core/textbook.js'
 
 const tools = {

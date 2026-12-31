@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { curriculumCommands } from '../curriculum-service.js'
-import { fail, sessionId } from '../source-service.js'
+import { fail, sessionId } from '../shared/contracts.js'
 import { pageContext, searchQuery, wantsQuiz, needsPage, pageReference } from '../core/reader-context.js'
 import { queryParts } from '../core/query-parts.js'
 import { selectPassages } from '../core/course-passages.js'

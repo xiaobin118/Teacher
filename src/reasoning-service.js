@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { HISTORY_STABLE_ID_PATTERN } from './core/validation.js'
-import { courseId, sessionId, scope, fail } from './source-service.js'
+import { courseId, sessionId, scope, fail } from './shared/contracts.js'
 
 // Keep whitespace and line endings intact so a quote can be checked literally.
 const text = max => z.string().max(max).refine(value =>

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { courseId, sessionId, fail, scope, sourceText, sourceTitle } from './source-service.js'
+import { courseId, sessionId, fail, scope, sourceText, sourceTitle } from './shared/contracts.js'
 import { runCurriculum } from './curriculum-service.js'
 
 const owner = { courseId, sessionId }

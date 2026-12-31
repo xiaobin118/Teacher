@@ -1,5 +1,5 @@
 import { parseJson } from '../parse-json.js'
-import { fail } from '../source-service.js'
+import { fail } from '../shared/contracts.js'
 
 async function readMessage(response) {
   if (!response.ok || response.redirected || !response.body) {

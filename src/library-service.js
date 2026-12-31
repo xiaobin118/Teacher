@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { courseId, sessionId, fail, scope, sourceText, sourceTitle, hash, readSource } from './source-service.js'
+import { courseId, sessionId, fail, scope, sourceText, sourceTitle, hash } from './shared/contracts.js'
+import { readSource } from './source-service.js'
 import { runWorkspace } from './workspace-service.js'
 
 const strict = fields => z.strictObject(fields)

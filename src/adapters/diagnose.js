@@ -2,7 +2,7 @@ import { complete, provider } from './chat-completions.js'
 import { z } from 'zod'
 import { parseJson } from '../parse-json.js'
 import { reasoningCommands } from '../reasoning-service.js'
-import { fail } from '../source-service.js'
+import { fail } from '../shared/contracts.js'
 
 const selection = reasoningCommands.reasoning_pending.extend({
   id: reasoningCommands.reasoning_propose.shape.id,

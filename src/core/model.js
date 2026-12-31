@@ -1,4 +1,4 @@
-import { parseJson } from '../parse-json.js'
+import { parseJson } from './parse-json.js'
 
 function check(ok, message) {
   if (!ok) throw new TypeError(message)
