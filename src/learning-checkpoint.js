@@ -10,9 +10,9 @@ const point = z.string().trim().max(32).refine(validPoint)
 // Feedback is a navigation signal only. Never persist a learner reply or
 // translate chat activity into an independent quiz observation.
 const feedback = z.enum(['answered', 'needs_help', 'advance', 'practice'])
-const result = z.enum(['independent', 'partial', 'gap', 'assisted', 'carried', 'unclear', 'skipped'])
+export const sheetResult = z.enum(['independent', 'partial', 'gap', 'assisted', 'carried', 'unclear', 'skipped', 'unseen'])
 const turn = z.strictObject({
-  checkpointRevision: z.int().positive(), feedback, review: z.array(result).min(1).max(10).optional(),
+  checkpointRevision: z.int().positive(), feedback, review: z.array(sheetResult).min(1).max(10).optional(),
 })
 const item = z.strictObject({
   skill: point, prompt: z.string().trim().min(1).max(600).refine(s => s.isWellFormed() && !s.includes('\0')),
@@ -20,7 +20,7 @@ const item = z.strictObject({
 const worksheet = z.array(item).min(1).max(10)
   .refine(rows => new Set(rows.map(row => row.prompt)).size === rows.length)
 const diagnosis = z.strictObject({
-  items: z.array(z.strictObject({ skill: point, result })).min(1).max(10),
+  items: z.array(z.strictObject({ skill: point, result: sheetResult })).min(1).max(10),
   retest: z.array(point).max(8),
 })
 const pace = z.strictObject({

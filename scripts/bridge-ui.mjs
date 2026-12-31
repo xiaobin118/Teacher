@@ -1,3 +1,4 @@
+import { lesson as examCase, worksheet as examSheet, reviewWorksheet } from './exam-case.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -26,7 +27,7 @@ try {
     command: process.execPath, args: [resolve('bin/mcp.js')], env: { TEACHER_DATA_DIR: root },
   }))
   const { url } = await call('home')
-  local = await startWorkspace(localTeacher(), { env: {} })
+  local = await startWorkspace(localTeacher(), { env: {}, reviewWorksheet })
   browser = await chromium.launch({ channel })
   const page = await browser.newPage({ viewport: { width: 1320, height: 850 }, serviceWorkers: 'block' })
   page.setDefaultTimeout(18000)
@@ -66,12 +67,6 @@ try {
   const form = page.locator('#lesson .worksheet')
   const fields = form.locator('label textarea')
   assert.equal(await fields.count(), 3)
-  if (process.env.TEACHER_GUIDE) {
-    mkdirSync(process.env.TEACHER_GUIDE, { recursive: true })
-    await page.locator('#lesson .learning-flow').screenshot({
-      path: join(process.env.TEACHER_GUIDE, 'exam-sheet.png'), animations: 'disabled',
-    })
-  }
   await fields.first().fill('一次推演')
   await fields.nth(1).fill('只改变后段')
   // Exercise the copy action without touching the desktop clipboard.
@@ -96,13 +91,37 @@ try {
   assert.match(feedback, /等待时间 · 未作答/)
   assert.match(await page.innerText('#lesson .flow-activity'), /对话反馈 1 轮/)
   assert.equal((await call('open', { courseId })).revision, next.revision)
-  if (process.env.TEACHER_GUIDE) {
-    await page.locator('#lesson .learning-flow').screenshot({
-      path: join(process.env.TEACHER_GUIDE, 'exam-review.png'), animations: 'disabled',
-    })
-  }
   await page.click('#lesson [data-launch-open=map]')
   await page.waitForSelector('#map:visible')
+  // Submit from the local UI against the same on-disk course. Substitute only
+  // the model call. The real MCP connection should see the resulting labels.
+  const fs = await call('start', { courseId: 'fs', goal: '文件系统期末考试', language: 'zh' })
+  await call('checkpoint', { courseId: 'fs', sessionId: fs.sessionId, revision: fs.revision,
+    point: '混合索引', lesson: examCase, worksheet: examSheet })
+  await page.goto(local.url)
+  await page.click('.course-link:has-text("文件系统期末考试")')
+  await fields.first().waitFor()
+  assert.equal(await fields.count(), 9)
+  async function capture(name) {
+    if (!process.env.TEACHER_GUIDE) return
+    mkdirSync(process.env.TEACHER_GUIDE, { recursive: true })
+    await page.locator(name === 'exam-review' ? '#lesson .sheet-review' : '#lesson .learning-flow').screenshot({
+      path: join(process.env.TEACHER_GUIDE, name + '.png'), animations: 'disabled',
+    })
+  }
+  await capture('exam-sheet')
+  await fields.first().fill('73、74，第一块 3 B，第二块 4096 B')
+  await fields.nth(1).fill('都跳转五次。隐式需要读六块；常驻的 FAT 在内存查表，只读最后一块。')
+  await fields.nth(2).fill('我还没学过二级索引')
+  await form.getByText('用 Codex 讲评').click()
+  await page.waitForSelector('#lesson .sheet-review details:has-text("还剩 3 B")')
+  assert.equal(await fields.count(), 9)
+  assert.match(await fields.first().inputValue(), /73、74/)
+  await capture('exam-review')
+  const reviewed = await call('learning_plan', { courseId: 'fs' })
+  assert.deepEqual(reviewed.guide.teaching.diagnosis.retest, ['字节与块号'])
+  assert.equal(reviewed.evidence.independent.total, 0)
+  assert.doesNotMatch(JSON.stringify(reviewed), /73、74|还剩 3 B/)
   assert.deepEqual(errors, [])
   console.log('Passed host-driven progress via stdio MCP and read-only lesson UI')
 } finally {

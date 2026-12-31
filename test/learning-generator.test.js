@@ -231,12 +231,13 @@ test('an unattempted deck or selected interactive activity alone resumes without
 })
 
 test('automatic exam generation validates the open case before any writes and restores it with the lesson', async t => {
-  const worksheet = ['predict', 'justify', 'vary'].map(skill => ({ skill, prompt: skill + ' this outcome' }))
+  const worksheet = ['contrast', 'trace', 'boundary', 'chain', 'perturb', 'cost', 'design']
+    .map(role => ({ role, skill: role, prompt: role + ' this outcome' }))
   const args = { mode: 'lesson', goal: 'Prepare for the networks exam' }
   let valid = false
   const { generate, run } = setup(t, async prompt => {
-    assert.match(prompt, /exactly 3 open tasks/)
-    return { ...sample(), worksheet: valid ? worksheet : [worksheet[0], worksheet[0], worksheet[1]] }
+    assert.match(prompt, /exactly 7 open tasks/)
+    return { ...sample(), worksheet: valid ? worksheet : worksheet.map(row => ({ ...row, skill: 'same' })) }
   })
   assert.equal((await generate(args)).status, 'failed')
   assert.deepEqual(await run('dashboard', {}), [])
@@ -244,6 +245,6 @@ test('automatic exam generation validates the open case before any writes and re
   const result = await generate(args)
   assert.equal(result.status, 'completed')
   const plan = await run('learning_plan', { courseId: result.courseId })
-  assert.deepEqual(plan.workflow.worksheet, worksheet)
+  assert.deepEqual(plan.workflow.worksheet, worksheet.map(({ role, ...task }) => task))
   assert.equal(plan.evidence.independent.total, 0)
 })

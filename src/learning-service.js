@@ -132,6 +132,7 @@ export async function runLearning(store, command, args, run, now) {
     return { courseId, goal, status, memory: plan.memory, workflow }
   }
   plan.guide = studyGuide({ plan, route, quizzes, nodes, topics, checkpoint: value, checkpointRevision })
+  if (value?.worksheet || value?.diagnosis) plan.guide.sheetSessionId = sessionId
   plan.reviewFamilies = plan.workflow.stage === 'review'
     ? [...new Set(events.filter(e => e.topic === plan.workflow.target && e.familyId).map(e => e.familyId))].slice(0, 16)
     : []

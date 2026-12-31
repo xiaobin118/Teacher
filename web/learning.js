@@ -108,7 +108,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
       ].filter(Boolean).join(' · ')
       panel.querySelector('.flow-title').after(summary)
     }
-    if (!score) showDiagnosis(panel, activity?.diagnosis)
+    if (!score) showDiagnosis(panel, activity)
     if (lesson) {
       const text = panel.querySelector('[data-launch-lesson]')
       text.hidden = false
@@ -116,7 +116,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
     }
     if (!score && workflow.worksheet) {
       panel.querySelector('.flow-title strong').textContent = '下一步 · 独立推演，再对照讲评'
-      showWorksheet(panel, id, activity?.revision, lesson, workflow.worksheet)
+      showWorksheet(panel, id, activity, lesson, workflow.worksheet, request, refresh)
     }
     if (details) resumeDetails(panel, details, source => onReady({ courseId: id, open: 'source', source }))
     const actions = document.createElement('div')

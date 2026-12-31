@@ -21,7 +21,7 @@ export function mountStyle(root, { request }) {
         <label>互动课<select id="style-interactive">
           <option value="auto">按需安排</option><option value="always">每次安排</option><option value="never">不安排</option>
         </select></label>
-        <label>练习题数<input id="style-questions" type="number" min="0" max="8" required></label>
+        <label>选择题数（0 关闭自动练习）<input id="style-questions" type="number" min="0" max="8" required></label>
         <label>提示层数<input id="style-hints" type="number" min="1" max="3" required></label>
       </div>
       <label class="style-auto"><input id="style-auto" type="checkbox">学习时自动准备互动课和练习</label>

@@ -66,7 +66,7 @@ GitHub Actions 在 Windows、Ubuntu 上分别用 Node 22 和 24 执行质量检�
 
 ## 个人教学流程回归
 
-运行 `node --test test/exam-session.test.js test/browser-launch.test.js test/mcp-contract.test.js test/learning-generator.test.js` 与 `node scripts/bridge-ui.mjs`。检查题组输入与复制、换章复测、清除及重启、桌面启动去重和无图形界面的回退。浏览器测试只捕获脚本内的模拟剪贴板。用临时课件和真实 MCP 检查资料正文、路线、图谱与练习的关联。核对主会话切换考点后，无需切换浏览器焦点即可看到新题。口头反馈不得计入独立作答，只有模拟学生自行交卷后才有正式成绩。脚本模拟宿主调用，无法保证每种模型都会选择相同的工具。
+运行 `node --test test/exam-session.test.js test/worksheet-review.test.js test/browser-launch.test.js test/mcp-contract.test.js test/learning-generator.test.js` 与 `node scripts/bridge-ui.mjs`。检查题组输入与复制、换章复测、清除及重启、桌面启动去重和无图形界面的回退。浏览器测试只捕获脚本内的模拟剪贴板。`scripts/exam-case.mjs` 提供隔离的九题样本和模拟模型回复。检查分段讲评、未学概念、过期题组拒写及答题原文未落入课程记录。用临时课件和真实 MCP 检查资料正文、路线、图谱与练习的关联。核对主会话切换考点后，无需切换浏览器焦点即可看到新题。口头反馈不得计入独立作答，只有模拟学生自行交卷后才有正式成绩。脚本模拟宿主调用，无法保证每种模型都会选择相同的工具。
 
 运行 `node --test test/learning-*.test.js test/orchestrator.test.js test/mcp.test.js test/web.test.js` 和 `node scripts/onboarding-ui.mjs`。浏览器回归注入固定模型输出，使用临时学习目录。核对风格持久化、重用未答练习、取消、旧版本拒写、首页即时刷新与打开活动。验证重启续学不调用模型、交卷后旧讲解失效、跨课最近活动判定和新题族检查。测试期间不要向真实模型提交私人课程。
 

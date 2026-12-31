@@ -1,3 +1,4 @@
+import { createWorksheetJobs } from './worksheet-review.js'
 import { createRouteJobs } from './route-jobs.js'
 import { createResearchJobs } from './research-jobs.js'
 import { readerLibrary } from './library-search.js'
@@ -54,6 +55,7 @@ const routes = new Map([
   'research_plan', 'research_collect', 'research_start', 'research_status', 'research_cancel',
   'library_list', 'library_open', 'library_compare', 'library_link', 'library_save', 'library_search',
   'learning_sync', 'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
+  'worksheet_review', 'worksheet_status', 'worksheet_cancel',
   'bridge_status', 'bridge_ask',
   'reader_chat', 'reader_chat_status',
   'workspace_get', 'workspace_file', 'workspace_add', 'workspace_note', 'workspace_thread', 'workspace_remove',
@@ -69,7 +71,7 @@ const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-
 
 async function input(req, command) {
   const limit = ['library_save', 'curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
-    : command === 'workspace_note' ? 256 * 1024
+    : ['workspace_note', 'worksheet_review'].includes(command) ? 256 * 1024
     : command.startsWith('material_') ? 2 * 1024 * 1024
     : ['experiment_save', 'graph_save', 'route_save'].includes(command) ? 1024 * 1024 : 65536
   const chunks = []
@@ -90,6 +92,7 @@ export async function startWorkspace(run, options) {
   const route = createRouteJobs(run, options?.generateRoute)
   const research = createResearchJobs(run, options?.research)
   const learning = createLearningJobs(run, options?.generateLearning)
+  const sheets = createWorksheetJobs(run, options?.reviewWorksheet)
   const tutor = readerChat(run, options)
   const token = randomBytes(32).toString('hex')
   let host
@@ -141,7 +144,7 @@ export async function startWorkspace(run, options) {
         if (options?.demo) return denied()
         const { courseId, goal, workflow, resume, memory, guide, route: saved, recommendation } = await run('learning_plan', body)
         const activity = guide?.checkpointRevision ? {
-          graphNodes: guide.graphNodes, diagnosis: guide.teaching.diagnosis, revision: guide.checkpointRevision,
+          sessionId: guide.sheetSessionId, graphNodes: guide.graphNodes, diagnosis: guide.teaching.diagnosis, revision: guide.checkpointRevision,
           turns: guide.pace?.turns ?? 0, sources: guide.sources, quizSets: guide.quizSets, submittedSets: guide.submittedSets,
         } : undefined
         return json(200, { courseId, goal, workflow, resume, memory, activity, routeSize: saved?.units.length,
@@ -150,6 +153,10 @@ export async function startWorkspace(run, options) {
       if (['learning_generate', 'learning_status', 'learning_cancel'].includes(command)) {
         if (options?.demo) return denied()
         return json(200, learning.handle(command, body))
+      }
+      if (command.startsWith('worksheet_')) {
+        if (options?.demo) return denied()
+        return json(200, sheets.handle(command, body))
       }
       if (command === 'bridge_status') {
         return json(200, options?.bridge?.status() ?? { mode: 'local', host: '', state: 'idle' })
@@ -184,6 +191,7 @@ export async function startWorkspace(run, options) {
       route.close()
       research.close()
       learning.close()
+      sheets.close()
       server.close()
       server.closeAllConnections()
     },
