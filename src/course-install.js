@@ -101,9 +101,11 @@ export async function installCourse(run, args, { signal, progress = () => {}, re
   // Concurrent downloads, serialized writes against the current workspace revision.
   const deadline = AbortSignal.timeout(48000)
   const download = signal ? AbortSignal.any([signal, deadline]) : deadline
-  for (let i = 0; materials !== 'offline' && i < missing.length && !deadline.aborted; i += 4) {
+  const retry = []
+  while (materials !== 'offline' && (missing.length || retry.length) && !deadline.aborted) {
     signal?.throwIfAborted()
-    const batch = missing.slice(i, i + 4)
+    const firstPass = missing.length > 0
+    const batch = (firstPass ? missing : retry).splice(0, 4)
     const results = await Promise.allSettled(batch.map(item => read(item, download)))
     for (const [j, result] of results.entries()) {
       signal?.throwIfAborted()
@@ -113,6 +115,11 @@ export async function installCourse(run, args, { signal, progress = () => {}, re
         const { revision } = await run('workspace_get', owner)
         await run('workspace_add', { ...owner, revision, title: item.title, kind: item.kind, content })
         remember(item, content)
+      } else if (firstPass && !deadline.aborted) {
+        // One retry for transient failures, after the other readings. Count
+        // a document only once, when its final outcome is known.
+        retry.push(item)
+        continue
       }
       processed++
       report('installing')

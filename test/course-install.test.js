@@ -25,8 +25,12 @@ function setup(t) {
 
 test('the observed MCP start installs real local units and searchable fixture attachments before returning', async t => {
   const run = setup(t)
-  let requests = 0
-  const server = createServer(run, { readMaterial: async item => { requests++; return read(item) } })
+  const requests = []
+  const server = createServer(run, { readMaterial: async item => {
+    requests.push(item)
+    if (requests.length === 1) throw Error('transient first lecture failure')
+    return read(item)
+  } })
   const client = new Client({ name: 'codex', version: 'test' })
   const [a, b] = InMemoryTransport.createLinkedPair()
   await server.connect(a)
@@ -53,7 +57,7 @@ test('the observed MCP start installs real local units and searchable fixture at
   assert.match(result.hits[0].text, /train_bpe/)
   const second = await call('start', { courseId: 'other', goal: 'CS 336' })
   assert.equal(second.sessionId, first.sessionId)
-  assert.equal(requests, 22)
+  assert.deepEqual(requests, [...cs336Materials, cs336Materials[0]])
   assert.equal((await run('list', {})).length, 1)
 })
 
