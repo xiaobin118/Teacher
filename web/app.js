@@ -490,7 +490,8 @@ function openGenerated(result) {
   if (result.open === 'review') return navigate('review')
   task('open', { courseId: result.courseId }, session => {
     course = session
-    if (result.open === 'quiz') navigate('quiz', result)
+    if (result.open === 'source') navigate('collection', result.source)
+    else if (result.open === 'quiz') navigate('quiz', result)
     else if (result.open === 'interactive') navigate('studio', result)
     else showLesson(session)
   })

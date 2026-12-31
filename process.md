@@ -8,6 +8,8 @@
 
 补源与共用生成器运行 `node --test test/research-*.test.js test/learning-generator.test.js test/mcp.test.js` 和 `node scripts/library-ui.mjs`。用模拟检索验证默认离线、已有命中和候选时零请求、公开词隔离、失败、取消与收录。截图使用模拟候选，不代表真实网页质量。
 
+续学运行 `node --test test/learning-*.test.js test/mcp.test.js` 和 `node scripts/learning-ui.mjs`。验证真实 CLI 进程重启、讲解和活动复用、可用版本与原文行号、资料解绑、交卷后保留问题、归档后同名重建，以及直接续学零生成调用。
+
 ## 个人教学流程回归
 
 运行 `node --test test/learning-*.test.js test/orchestrator.test.js test/mcp.test.js test/web.test.js` 和 `node scripts/onboarding-ui.mjs`。浏览器回归注入固定模型输出，使用临时学习目录。核对风格持久化、重用未答练习、取消、旧版本拒写、首页即时刷新与打开活动。验证重启续学不调用模型、交卷后旧讲解失效、跨课最近活动判定和新题族检查。测试期间不要向真实模型提交私人课程。

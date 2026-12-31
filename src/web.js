@@ -125,8 +125,8 @@ export async function startWorkspace(run, options) {
       if (command.startsWith('library_')) return json(200, await readerLibrary(run, command, body))
       if (command === 'learning_flow') {
         if (options?.demo) return denied()
-        const { courseId, goal, workflow } = await run('learning_plan', body)
-        return json(200, { courseId, goal, workflow })
+        const { courseId, goal, workflow, resume } = await run('learning_plan', body)
+        return json(200, { courseId, goal, workflow, resume })
       }
       if (['learning_generate', 'learning_status', 'learning_cancel'].includes(command)) {
         if (options?.demo) return denied()

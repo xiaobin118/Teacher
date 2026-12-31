@@ -139,6 +139,36 @@ const steps = {
   review: '回顾关键步骤，再独立练习', discuss: '用自己的话解释思路，在 Codex 中接着讨论',
 }
 
+function resumeDetails(panel, { questions = [], sources = [] }, open) {
+  if (questions.length) {
+    const pending = document.createElement('div')
+    pending.className = 'flow-questions'
+    pending.innerHTML = '<strong>待解答</strong><ul></ul>'
+    for (const question of questions) {
+      const li = document.createElement('li')
+      li.textContent = question
+      pending.lastChild.append(li)
+    }
+    panel.append(pending)
+  }
+  if (sources.length) {
+    const links = document.createElement('div')
+    links.className = 'flow-sources'
+    links.innerHTML = '<span>参考资料</span>'
+    for (const source of sources) {
+      const { title, startLine, endLine, available } = source
+      const button = document.createElement('button')
+      const range = endLine && endLine !== startLine ? startLine + '–' + endLine : startLine
+      button.type = 'button'
+      button.textContent = (title || '资料') + (range ? ' · 第 ' + range + ' 行' : '') + (available ? '' : ' · 已失效')
+      button.disabled = !available
+      if (available) button.onclick = () => open(source)
+      links.append(button)
+    }
+    panel.append(links)
+  }
+}
+
 // Flow is read-only. Only mountLaunch's explicit buttons can start generation.
 export function mountFlow(root, { request, courseId, surface, onReady, onComplete }) {
   const panel = document.createElement('section')
@@ -161,7 +191,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
   const submit = launch.querySelector('[data-launch-submit]')
   launch.querySelector('[data-launch-goal]').hidden = score
   resume.hidden = true
-  function render({ courseId: id, goal, workflow }) {
+  function render({ courseId: id, goal, workflow, resume: details }) {
     const { stage, target, quizId, fileId, lesson } = workflow
     resumeId = id
     const review = stage === 'review' && !!target
@@ -171,14 +201,14 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
     launch.hidden = score ? !review : !home && ['resume', 'clarify'].includes(stage)
     if (surface === 'course') {
       const goalInput = launch.querySelector('[data-launch-goal]')
-      goalInput.required = !!lesson
-      goalInput.placeholder = lesson ? '还想了解哪一步？' : '补充学习目标（可选）'
+      goalInput.required = available
+      goalInput.placeholder = available ? '还想了解哪一步？' : '补充学习目标（可选）'
     }
     if (!home) submit.textContent = review ? resume.textContent : available ? '使用 Codex 补充讲解' : '使用 Codex 开始学习'
     panel.hidden = !id && !goal
     panel.dataset.flowStage = stage
     panel.innerHTML = `<div class="flow-title"><strong></strong><small></small></div>
-      <div data-launch-lesson hidden></div><div data-launch-actions></div>`
+      <div data-launch-lesson hidden></div>`
     panel.querySelector('strong').textContent = '下一步 · ' + (stage === 'lesson' && lesson ? '阅读讲解，试着回答' : steps[stage])
     panel.querySelector('small').textContent = [home && goal, target].filter(Boolean).join(' · ')
     if (lesson) {
@@ -186,7 +216,10 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
       text.hidden = false
       text.textContent = lesson
     }
-    const actions = panel.querySelector('[data-launch-actions]')
+    if (details) resumeDetails(panel, details, source => onReady({ courseId: id, open: 'source', source }))
+    const actions = document.createElement('div')
+    actions.dataset.launchActions = ''
+    panel.append(actions)
     function add(open, label, primary) {
       const button = document.createElement('button')
       button.type = 'button'

@@ -21,6 +21,20 @@ function version(item, digest) {
   return '版本 ' + (item.versions.length - item.versions.findIndex(v => v.digest === digest))
 }
 
+// Translate the checkpoint's inclusive line range into the same UTF-16 offsets
+// used by library_search without splitting a multi-megabyte book into lines.
+function sourceRange(content, { startLine, endLine = startLine }) {
+  if (!startLine) return
+  const breaks = /\r\n?|\n/g
+  let start = 0
+  for (let line = 1; line <= endLine; line++) {
+    if (line === startLine) start = breaks.lastIndex
+    const next = breaks.exec(content)
+    if (line === endLine) return { start, end: next?.index ?? content.length, line: startLine, endLine }
+    if (!next) return
+  }
+}
+
 export function mountLibrary(root, { request, course, initial }) {
   const controller = new AbortController()
   const call = (name, data) => request(name, data, controller.signal)
@@ -146,7 +160,8 @@ export function mountLibrary(root, { request, course, initial }) {
       } else if (initial?.id) {
         const target = initial
         initial = null
-        read(await call('library_open', { id: target.id, digest: target.digest }))
+        const result = await call('library_open', { id: target.id, digest: target.digest })
+        read(result, sourceRange(result.content, target))
       } else if (active && items.some(item => item.id === active.item.id)) {
         read(await call('library_open', { id: active.item.id, digest: active.digest }))
       } else if (items.length) read(await call('library_open', { id: items[0].id, digest: digestOf(items[0]) }))
@@ -335,7 +350,8 @@ export function mountLibrary(root, { request, course, initial }) {
     // Offsets refer to UTF-16 source, not Markdown's rendered text.
     const location = get('location')
     location.hidden = false
-    location.querySelector('strong').textContent = '原文 · 第 ' + hit.line + ' 行'
+    const line = hit.endLine && hit.endLine !== hit.line ? hit.line + '–' + hit.endLine : hit.line
+    location.querySelector('strong').textContent = '原文 · 第 ' + line + ' 行'
     location.querySelector('button').onclick = formatted
     const mark = node('mark', content.slice(hit.start, hit.end))
     const source = node('pre')

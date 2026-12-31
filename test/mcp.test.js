@@ -148,6 +148,50 @@ test('MCP collects without teaching, searches pinned editions and only exposes e
   assert.deepEqual(await call('list', { courseId }), { items: [] })
 })
 
+test('MCP resume respects linked versions, paired line ranges and explicit clearing', async t => {
+  const { run, client } = await localClient(t)
+  const courseId = 'light'
+  const { sessionId, revision } = await run('start', { courseId, goal: 'Optics' })
+  const title = 'Light'
+  const { item } = await run('library_save', { title, content: 'PRIVATE\nDiffraction\nInterference' })
+  const source = { id: item.id, digest: item.versions[0].digest }
+  const link = { ...source, courseId, sessionId }
+  const checkpoint = args => client.callTool({ name: 'teacher_checkpoint',
+    arguments: { courseId, sessionId, revision, lesson: 'Compare the two phenomena.', ...args } })
+  const resume = async () => {
+    const result = await client.callTool({ name: 'teacher_learning_plan', arguments: { courseId } })
+    assert.ok(!result.isError, result.content[0].text)
+    assert.doesNotMatch(result.content[0].text, /PRIVATE/)
+    return JSON.parse(result.content[0].text).resume
+  }
+  assert.ok((await checkpoint({ sources: [source] })).isError)
+  await run('library_link', { ...link, linked: true })
+  assert.ok(!(await checkpoint({})).isError)
+  const initial = { sources: [{ ...source, title, available: true }], questions: [] }
+  assert.deepEqual(await resume(), initial)
+  for (const range of [{ startLine: 1 }, { endLine: 1 }, { startLine: 0, endLine: 1 },
+    { startLine: 3, endLine: 2 }, { startLine: 1, endLine: 4 }, { startLine: 1, endLine: 2, text: 'PRIVATE' }]) {
+    assert.ok((await checkpoint({ sources: [{ ...source, ...range }] })).isError)
+  }
+  for (const questions of [['x'.repeat(241)], [' '], Array.from({ length: 7 }, (_, i) => 'Q' + i)]) {
+    assert.ok((await checkpoint({ questions })).isError)
+  }
+  assert.deepEqual(await resume(), initial)
+  const range = { ...source, startLine: 2, endLine: 3 }
+  const questions = ['How does aperture size affect diffraction?']
+  assert.ok(!(await checkpoint({ sources: [range], questions })).isError)
+  assert.deepEqual(await resume(), { sources: [{ ...range, title, available: true }], questions })
+  await run('library_link', { ...link, linked: false })
+  const detached = await resume()
+  assert.deepEqual(detached, { sources: [{ ...range, title: '', available: false }], questions })
+  assert.ok(!(await checkpoint({ lesson: 'Consider a narrower aperture.' })).isError)
+  assert.deepEqual(await resume(), detached)
+  await run('library_link', { ...link, linked: true })
+  assert.ok(!(await checkpoint({ sources: [], questions: [] })).isError)
+  assert.ok(!(await checkpoint({})).isError)
+  assert.deepEqual(await resume(), { sources: [], questions: [] })
+})
+
 test('MCP clients and a local CLI share one course across process restarts', async t => {
   const env = workspace(t)
   async function connect() {
@@ -398,7 +442,11 @@ test('real MCP and browser endpoints exchange learning data across a server rest
       role: 'practice', familyId: 'gradient.direction', hints: ['想想局部变化。', '二级提示。'],
       explanation: 'hidden until grading', knowledgeId: 'gradient' },
   ] })
+  const { item } = await tool('library_save', { title: '局部变化', content: 'PRIVATE\n切线与斜率' })
+  const source = { id: item.id, digest: item.versions[0].digest }
+  await tool('library_link', { courseId, sessionId, ...source, linked: true })
   const checkpoint = { courseId, sessionId, revision, quizId,
+    sources: [{ ...source, startLine: 2, endLine: 2 }], questions: ['步长如何影响下降过程？'],
     lesson: '先看起点处的斜率。若只沿水平方向移动一小步，往哪边会让函数值下降？' }
   for (const patch of [{ lesson: 'x'.repeat(2501) }, { lesson: ' ' }, { reply: 'PRIVATE' },
     { revision: revision + 1 }, { quizId: 'missing' }]) {
@@ -412,10 +460,14 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   const other = await connect()
   const resumed = await other.tool('learning_plan', { courseId })
   assert.equal(resumed.workflow.lesson, checkpoint.lesson)
+  assert.deepEqual(resumed.resume, { sources: [{ ...checkpoint.sources[0], title: item.title, available: true }],
+    questions: checkpoint.questions })
   assert.equal(resumed.workflow.quizId, quizId)
   assert.equal(resumed.evidence.independent.total, 0)
   assert.equal((await other.tool('open', { courseId })).revision, revision)
-  assert.deepEqual((await other.post('learning_flow', { courseId })).workflow, resumed.workflow)
+  const flow = await other.post('learning_flow', { courseId })
+  assert.deepEqual(flow.workflow, resumed.workflow)
+  assert.deepEqual(flow.resume, resumed.resume)
   assert.doesNotMatch(JSON.stringify(resumed), /hidden until grading|二级提示|PRIVATE/)
   assert.deepEqual(await other.tool('graph_focus', { goalId: 'gradient', startId: 'slope' }),
     { ...focus, path: ['slope', 'gradient'] })
@@ -432,6 +484,7 @@ test('real MCP and browser endpoints exchange learning data across a server rest
   assert.equal(graded.feedback[0].assisted, true)
   const afterFeedback = await other.tool('learning_plan', { courseId })
   assert.equal(afterFeedback.workflow.lesson, undefined)
+  assert.deepEqual(afterFeedback.resume, resumed.resume)
   assert.equal(afterFeedback.evidence.assisted, 1)
   const ctx = await other.tool('context', { courseId })
   const brief = await other.tool('context', { courseId, brief: true })

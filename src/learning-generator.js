@@ -68,7 +68,7 @@ async function build(run, args, generate, job) {
   if (flow.stage === 'clarify' || !plan.goal) throw Error('clarify')
   if (flow.stage === 'resume') throw Error('paused')
   // Continuation is a read when another client has already prepared this step.
-  if (mode === 'lesson' && flow.lesson && (!args.goal || args.goal === plan.goal)) {
+  if (mode === 'lesson' && (flow.lesson || flow.quizId || flow.fileId) && (!args.goal || args.goal === plan.goal)) {
     return { courseId: plan.courseId, lesson: flow.lesson, quizId: flow.quizId, fileId: flow.fileId }
   }
   const previous = plan.courseId && await run('open', { courseId: plan.courseId })

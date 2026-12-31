@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { courseId, sessionId, fail, scope } from './source-service.js'
+import { checkpointContext, resumeContext, resumeFields } from './learning-resume.js'
 import { workflowFor } from './core/orchestrator.js'
 import { readEvidence } from './quiz-service.js'
 import { dailyPlan } from './core/daily.js'
@@ -14,6 +15,7 @@ const style = z.strictObject({
   hints: z.int().min(1).max(3), auto: z.boolean(),
 })
 const checkpoint = z.strictObject({
+  ...resumeFields,
   courseId, sessionId, revision: z.int().positive(),
   lesson: z.string().max(2500).refine(text => !!text.trim() && text.isWellFormed() && !text.includes('\0')),
   quizId: sessionId.optional(), fileId: z.uuid().optional(),
@@ -62,9 +64,11 @@ async function saveCheckpoint(store, args, run, now) {
   const workspace = await run('workspace_get', owner)
   const error = references(args, quizzes, workspace.files)
   if (error) fail(error)
-  const value = { ...args, savedAt: now(), attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
+  const library = store.readResource('library')?.revision ?? 0
+  const context = checkpointContext(store, args, previous.value)
+  const value = { ...args, ...context, savedAt: now(), attempts: attempts(quizzes), deckCount: quizzes.length, studyRevision }
   store.writeResource('checkpoint-' + key, previous.revision, value, { ...owner, revision }, {
-    quizzes: quizRevision, ['study-' + key]: studyRevision, ['workspace-' + key]: workspace.revision,
+    library, quizzes: quizRevision, ['study-' + key]: studyRevision, ['workspace-' + key]: workspace.revision,
   })
   return { saved: true }
 }
@@ -204,6 +208,7 @@ export async function runLearning(store, command, args, run, now) {
     && value.deckCount === quizzes.length && value.attempts === attempts(quizzes)
     && value.studyRevision === (store.readResource('study-' + key)?.revision ?? 0)
     && !references(value, quizzes, files)
+  plan.resume = resumeContext(store, owner, value, study)
   plan.workflow = workflowFor(plan, valid ? value : null)
   plan.reviewFamilies = plan.workflow.stage === 'review'
     ? [...new Set(events.filter(e => e.topic === plan.workflow.target && e.familyId).map(e => e.familyId))].slice(0, 16)

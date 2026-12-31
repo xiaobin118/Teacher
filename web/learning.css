@@ -54,6 +54,17 @@
 }
 .learning-flow [data-launch-actions]:not(:empty) { margin-top:10px; gap:8px }
 .learning-flow button { padding:6px 12px; font-size:13px; border-radius:6px }
+.learning-flow :is(.flow-questions,.flow-sources) {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; margin-top:9px
+}
+.learning-flow .flow-questions ul { margin:0; padding:0; flex:1 1 190px; list-style:none }
+.learning-flow .flow-questions li + li { margin-top:4px }
+.learning-flow .flow-sources { font-size:12px; color:#595959 }
+.learning-flow .flow-sources button {
+  padding:2px 0; text-align:left; font-size:inherit; min-width:0; max-width:100%;
+  text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere
+}
+.learning-flow .flow-sources button:disabled { opacity:1; color:#707070; text-decoration:none }
 @media(max-width:580px) {
   .learning-launch .launch-row [data-launch-goal] { flex-basis:100% }
   .learning-launch .launch-row > button { flex:1 1 auto }

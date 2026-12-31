@@ -73,6 +73,10 @@ test('plans reuse pending artifacts and derive independent evidence without expo
   const { revision } = await run('quiz_save', { courseId, quizId, title: 'Check', questions: [question] })
   const plan = () => run('learning_plan', { courseId })
   const pending = await plan()
+  const [book] = pending.resume.sources
+  assert.equal(book.startLine, 1)
+  assert.equal(book.endLine, 2)
+  assert.equal(book.title, 'Book')
   assert.deepEqual(pending.profile, profile.decision)
   assert.deepEqual(pending.interactive, [{ id: fileId, title: 'Demo' }])
   assert.equal(pending.recommendation.quizId, quizId)

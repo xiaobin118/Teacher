@@ -285,6 +285,19 @@ claude mcp add --scope local --transport stdio teacher -- "$(command -v node)" "
 
 ### 在对话和工作台之间继续学习
 
+换一个 Codex 会话，说「继续学习」。也可以直接从工作台顶部的「下一步」接着学。
+
+- 点「参考资料」里的标题，打开上次使用的版本。保存过行号时直接高亮原文。主讲义没有指定行号时，优先定位到当前学习单元。
+- 有未答题集或互动课时直接打开。查看已保存的内容不会重新导入资料，也不会调用生成模型。
+- 交卷后按新结果重新安排下一步。「待解答」保留上次记下的学习问题，解决后可以让 Codex 在保存下一步时更新它们。
+- 来源解绑或改绑其他版本后，旧引用显示「已失效」。请先核对版本再让 Codex 更新引用。
+
+![重新打开工作台，在同一处查看讲解、待解答问题、原文行号和练习入口](docs/images/continuity.png)
+
+Teacher 只恢复已保存的内容，不读取其他对话历史。通过 Codex 续学时，资料标题、定位信息、公开讲解和待解答问题会进入当前会话。请勿把个人笔记或隐私信息放进公开讲解和问题。
+
+下面是一次从对话进入练习的例子。
+
 > 我想学带宽与延迟。让我先预测固定延迟下提高带宽的影响，再出两道变式题。
 
 在实验室做预测、回传次数，然后到 Quiz 交卷。回到对话后可以说「针对我最需要复习的知识点，给一个提示并提问」。
@@ -310,7 +323,7 @@ $s.prompt
 | `teacher_graph_get` / `teacher_graph_save` | graph_get / graph_save | 读取和按版本保存全局图谱 |
 | `teacher_graph_focus` | graph_focus | 只读查询个人图谱中一个目标的上下游与先修分支，传 goalId 和可选 startId |
 | `teacher_experiment_save` / `teacher_experiment_list` / `teacher_experiment_open` | 对应的 experiment_* 命令 | 设计、保存、查找或查看实验 |
-| `teacher_checkpoint` | learning_checkpoint | 保存本课当前公开讲解及活动引用，供跨端续学 |
+| `teacher_checkpoint` | learning_checkpoint | 保存公开讲解、活动引用、资料版本与行号、未决问题 |
 | `teacher_learning_plan` / `teacher_style` / `teacher_style_save` | learning_plan / learning_style / learning_style_save | 生成只读计划、读取与保存个人教学偏好 |
 | `teacher_quiz_save` / `teacher_quiz_list` | quiz_save / quiz_list | 生成题集、查看进度 |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |

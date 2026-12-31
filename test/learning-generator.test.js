@@ -209,3 +209,20 @@ test('a submission while preparing a new topic invalidates the outgoing generati
   assert.equal((await run('quiz_list', { courseId })).quizzes.length, 1)
   assert.equal((await run('learning_plan', { courseId })).workflow.stage, 'review')
 })
+
+test('an unattempted deck or selected interactive activity alone resumes without model calls', async t => {
+  let calls = 0
+  const { run, generate } = setup(t, async () => { calls++; return sample() })
+  const courseId = 'standalone'
+  const { sessionId } = await run('start', { courseId, goal: 'Translation' })
+  const { style } = await run('learning_style', {})
+  await run('learning_style_save', { revision: 0, style: { ...style, interactive: 'always' } })
+  const { fileId } = await run('workspace_ui', { courseId, sessionId, revision: 0, title: 'Demo', source })
+  const resume = () => generate({ courseId, mode: 'lesson' })
+  assert.equal((await resume()).fileId, fileId)
+  const quizId = 'pending'
+  const { answer, ...q } = question(1)
+  await run('quiz_save', { courseId, quizId, title: 'Pending', questions: [{ ...q, type: 'single', correct: [answer] }] })
+  assert.equal((await resume()).quizId, quizId)
+  assert.equal(calls, 0)
+})
