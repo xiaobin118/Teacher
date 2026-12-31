@@ -1,6 +1,6 @@
 # Teacher 开发流程
 
-配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
+新会话先看 [initialize.md](initialize.md)，配合 [handoff.md](handoff.md) 和 [progress.md](progress.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
 ## 本地与 CI 质量检查
 
@@ -170,9 +170,9 @@ node --test test/evidence.test.js test/diagnosis.test.js test/quiz-service.test.
 
 ## 交付
 
-用户此前明确授权直接提交并推送 Teacher 的 `main`。按最新授权和分支保护执行。文档交接本身不授权下一轮自动发布版本、打标签、合并其他分支或发布 npm 包。
+此前开发会话中用户已授权推送 Teacher 的 `main` 并检查 CI。按当前会话的实际授权和分支保护执行。交接文档本身不授予推送、发布、改安装或访问个人记录的权限。
 
 1. 运行 `git status -sb` 和 `git diff --check`，只暂存本轮文件，检查 `git diff --cached --stat`、`git diff --cached --check` 与实际差异。
 2. 按改动选择 `feat`、`fix`、`test` 或 `docs` 提交。推送前检查远端是否有新提交，若有先整合并复测。正常推送使用 `git push origin HEAD:main`。
 3. 用 `git rev-parse HEAD` 和 `git ls-remote origin refs/heads/main` 对照提交。查看[该提交的 GitHub Actions](https://github.com/xiaobin118/Teacher/actions)，确认 Ubuntu 与 Windows 上 Node 22、24 的结果。失败时按日志处理，未跑完就标为待验证。
-4. 用中文报告修改、实测、限制、提交和 CI 链接。里程碑变化后同步交接文档，把计划与已交付功能分开。
+4. 用中文报告修改、实测、限制、提交和 CI 链接。里程碑变化后更新 [progress.md](progress.md) 的功能基线、验证范围和下一项建议验收。开发入口变化同步 [initialize.md](initialize.md)，架构或交互约定变化同步 [handoff.md](handoff.md)，产品路线变化同步 [NextStep.md](NextStep.md)。区分功能提交与后续文档提交。

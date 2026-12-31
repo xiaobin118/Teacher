@@ -397,6 +397,8 @@ echo '{"nodes":[{"id":"csapp.address"},{"id":"os.paging","prerequisites":["csapp
 
 ## 数据控制和开发
 
+新开发会话从 [initialize.md](initialize.md) 开始。查看[项目交接](handoff.md)、[近期进度与待验证项](progress.md)和[开发流程](process.md)。
+
 在工作台首页点 **管理学习记录**，选一门课程和一类记录，先核对数量，再决定是否下载 JSON 或清除。想重新做题时，选「测验作答」就能保留原题。**清除无法撤销**，下载的摘要不能恢复数据。详见[四类记录的保留范围](docs/operations.md#管理学习记录)。
 
 ![核对课程和记录类型后再确认清除](docs/images/learning-records.png)
