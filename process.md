@@ -2,6 +2,10 @@
 
 配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
+## 资料库回归
+
+运行 `node --test test/library-*.test.js test/mcp.test.js` 和 `node scripts/library-ui.mjs`。验证零课程收藏、重复导入、跨课程固定版本、旧资料只读、版本引用、取消勾选、笔记隔离和移动端。使用临时目录和合成文本。
+
 ## 个人教学流程回归
 
 运行 `node --test test/learning-*.test.js test/orchestrator.test.js test/mcp.test.js test/web.test.js` 和 `node scripts/onboarding-ui.mjs`。浏览器回归注入固定模型输出，使用临时学习目录。核对风格持久化、重用未答练习、取消、旧版本拒写、首页即时刷新与打开活动。验证重启续学不调用模型、交卷后旧讲解失效、跨课最近活动判定和新题族检查。测试期间不要向真实模型提交私人课程。

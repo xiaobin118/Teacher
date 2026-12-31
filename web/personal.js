@@ -54,6 +54,10 @@ export function mountPersonal(root, { call, courses, onOpen }) {
   const more = el('button', '显示更多', 'personal-more')
   more.hidden = true
   const cache = new Map()
+  // A personal source need not belong to a course. Use a separate cache key,
+  // never a synthetic course identifier that could collide with a real one.
+  const shelf = Symbol('collection')
+  const groups = [{ courseId: shelf }, ...courses]
   let category = '', loading = false, started = false, limit = pageSize
   for (const [kind, label] of Object.entries(categories)) {
     const button = el('button', label)
@@ -78,7 +82,7 @@ export function mountPersonal(root, { call, courses, onOpen }) {
       return
     }
     let total = 0, failed = 0
-    for (const { courseId } of courses) {
+    for (const { courseId } of groups) {
       const record = cache.get(courseId)
       if (!record) continue
       if (record.failed) failed++
@@ -116,14 +120,25 @@ export function mountPersonal(root, { call, courses, onOpen }) {
   // Delay all reads until an explicit search. Share one bounded queue across
   // keystrokes and tabs. A missing curriculum is normal for a new course.
   async function load() {
-    if (loading || signal.aborted || !courses.length) return
+    if (loading || signal.aborted) return
     started = true
     loading = true
     draw()
-    const queue = courses.filter(c => !cache.has(c.courseId) || cache.get(c.courseId).failed)
+    const queue = groups.filter(c => !cache.has(c.courseId) || cache.get(c.courseId).failed)
     async function worker() {
       while (queue.length && !signal.aborted) {
         const { courseId } = queue.shift()
+        if (courseId === shelf) {
+          try {
+            const { items } = await call('library_list', { includeLegacy: false }, signal)
+            cache.set(shelf, { items: items.map(({ id, title, origin, author, versions }) => {
+              const label = ['资料库', author, origin].filter(Boolean).join(' · ')
+              return { kind: 'files', title, label, key: normalize(title + ' ' + label), body: '',
+                target: { edition: { id, digest: versions[0].digest } } }
+            }) })
+          } catch { cache.set(shelf, { items: [], failed: true }) }
+          continue
+        }
         let book, workspace, course, failed = false
         try {
           course = await call('open', { courseId }, signal)
@@ -145,7 +160,7 @@ export function mountPersonal(root, { call, courses, onOpen }) {
 
   function update() {
     limit = pageSize
-    if (!started && courses.length && (category || input.value.trim())) load()
+    if (!started && (category || input.value.trim())) load()
     else draw()
   }
   input.oninput = update

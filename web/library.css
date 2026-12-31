@@ -1,0 +1,56 @@
+.lib { min-width:0; margin:0; padding:0; border:0; container-type:inline-size; overflow-wrap:anywhere }
+.lib :is(input:not([type=checkbox]),textarea,select) {
+  min-width:0; max-width:100%; border:1px solid var(--line); border-radius:7px;
+  padding:8px 10px; background:white; font-size:13px
+}
+.lib :is(.plain,.cta) { font-size:13px; padding:8px 12px; border-radius:7px }
+.lib small,.lib aside p,.lib .lib-hit span { color:var(--muted); font-size:12px }
+.lib-bar,.lib-row,#lib-search,.lib-notes { display:flex; gap:8px; align-items:center; flex-wrap:wrap; min-width:0 }
+#lib-search { flex:1 1 230px; justify-content:flex-end; margin-left:auto }
+#lib-search input { flex:1; max-width:360px }
+#lib-filter { max-width:min(100%,240px) }
+#lib-status { min-height:30px; padding:5px 0; color:var(--muted); font-size:12px }
+.lib-layout { display:grid; grid-template-columns:minmax(196px,27%) minmax(0,1fr); gap:24px; align-items:start }
+.lib aside { border-right:1px solid var(--line); padding:0 14px 0 0; min-width:0 }
+.lib aside .lib-row { justify-content:space-between }
+.lib-notes { cursor:pointer; margin-bottom:14px }
+.lib input[type=checkbox] { width:15px; height:15px; margin:0; cursor:pointer }
+#lib-clear { font-size:12px; text-decoration:underline; text-underline-offset:3px }
+#lib-list { max-height:58vh; overflow:auto; padding:4px; margin-top:6px; scrollbar-width:thin }
+.lib-entry { display:grid; align-items:center; grid-template-columns:16px minmax(0,1fr); gap:7px }
+.lib-entry button,.lib-hit { padding:10px; border-radius:7px; text-align:left; min-width:0; width:100% }
+.lib-entry button:hover,.lib-hit:hover { background:var(--base) }
+.lib-entry button[aria-current] { background:#ededed }
+.lib-entry strong,.lib-hit span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+.lib-entry small { display:block; margin-top:3px }
+.lib-main { min-width:0 }
+#lib-hits:not(:empty) { max-height:28vh; overflow:auto; padding:4px 4px 12px; margin-bottom:16px; border-bottom:1px solid var(--line) }
+#lib-detail { scroll-margin-top:62px }
+#lib-detail h2 { margin:0; font-size:17px; line-height:1.5; flex:1 1 160px; min-width:0 }
+#lib-editor { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) }
+#lib-editor .lib-row input { flex:1 1 150px }
+#lib-editor textarea { width:100%; resize:vertical; min-height:215px; line-height:1.7; font:inherit }
+#lib-drop { border:1px dashed #bcbcbc; border-radius:9px; background:#fafafa; padding:22px 10px; font-weight:600 }
+#lib-drop:hover,#lib-drop.over { background:#efefef; border-color:#555 }
+#lib-drop span { display:block; margin-top:5px; font-size:12px; color:var(--muted); font-weight:400 }
+#lib-meta { display:block; margin-top:6px }
+#lib-links { margin:12px 0 }
+#lib-course { max-width:min(100%,300px) }
+#lib-reader {
+  min-width:0; border-top:1px solid var(--line); margin-top:14px; padding:16px 8px 20px 0;
+  max-height:62vh; overflow:auto; font-size:14px; line-height:1.8; scrollbar-width:thin; container-type:inline-size
+}
+#lib-reader :is(h1,h2,h3,h4) { font-size:16px; margin:1em 0 .5em }
+#lib-reader h1 { font-size:19px }
+#lib-reader > :first-child { margin-top:0 }
+#lib-reader :is(p,li,pre) { white-space:pre-wrap; overflow-wrap:anywhere }
+#lib-reader pre { margin:0; font-size:13px; tab-size:4 }
+#lib-reader .doc-plain { font:inherit }
+#lib-reader mark { color:#111; background:#e5e5e5; border-bottom:1px solid #555 }
+@container (max-width:700px) {
+  .lib-layout { grid-template-columns:minmax(0,1fr); gap:14px }
+  .lib aside { border:0; border-bottom:1px solid var(--line); padding:0 0 8px }
+  #lib-list { max-height:160px }
+  #lib-search input { max-width:none }
+  .lib-notes { margin-bottom:6px }
+}

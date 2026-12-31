@@ -1,3 +1,5 @@
+import { libraryCommands, runLibrary } from './library-service.js'
+import { librarySearchCommands, runLibrarySearch } from './library-search.js'
 import { z } from 'zod'
 import { graphCommands, runGraph } from './graph-service.js'
 import { materialCommands, runMaterial } from './material-service.js'
@@ -28,6 +30,8 @@ const actions = ['ask', 'explain', 'example', 'counterexample', 'selfExplain', '
   'verify', 'skip', 'summarize', 'pause', 'resume', 'prerequisite', 'respond', 'finish', 'cancel']
 
 const resources = [
+  [libraryCommands, runLibrary],
+  [librarySearchCommands, runLibrarySearch],
   [workspaceCommands, runWorkspace],
   [reasoningCommands, runReasoning],
   [curriculumCommands, runCurriculum],
@@ -40,6 +44,7 @@ const resources = [
 
 export const commands = {
   ...learningCommands,
+  ...libraryCommands, ...librarySearchCommands,
   ...workspaceCommands,
   ...reasoningCommands,
   ...curriculumCommands,

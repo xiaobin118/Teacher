@@ -43,7 +43,7 @@ npm run workspace
 
 ## 截图教程
 
-首页始终保留 **导入资料、知识图谱、复习计划**。想先整理资料就点「导入资料」。想直接学习就输入主题，点「使用 Codex 开始学习」。
+**想先存资料**就点「收藏资料」，不必开课。**想把教材编成课程**就点「导入课程资料」。**想直接学习**就输入主题，点「使用 Codex 开始学习」。
 
 ![个人学习空间，顶部有资料、图谱、复习和 Codex 入口](docs/images/start.png)
 
@@ -87,6 +87,18 @@ Codex 按学习内容生成交互逻辑。Teacher 在本机运行并保存页面
 
 [三份可预览的源文件与组件说明](docs/dynamic-ui.md) · [安装或更新 Codex 插件](docs/codex.md)
 
+### 先收藏，以后再学
+
+在 Codex 中选中文件，说「把这篇论文收藏到 Teacher，暂时不开课」。也可以在工作台点 **收藏资料**，拖入 PDF、PPTX、Markdown 或 TXT，核对提取的文字后保存。资料库保存文本，原文件请自行保留。
+
+1. 打开左侧 **资料库**，选择一份资料。已有课程时，选课程并点 **关联课程**。同一份资料可以给多门课使用。
+2. 点 **添加新版本** 保存修订稿。旧课继续使用原版，只有点击 **切换到此版本** 的课程会更新。
+3. 勾选要查的资料，输入关键词。点击结果可回到具体版本和原文行。要搜笔记，先打开 **包含已保存笔记**，再勾选具体笔记。
+
+![资料库中按课程查看已关联版本及提取的讲义正文](docs/images/library.png)
+
+[资料库用法、限制和 Codex 工具](docs/library.md)
+
 ### 导入自己的讲义
 
 **资料已在 Codex 会话里**，直接选中文件或指定仓库中的文档，发送下面的请求即可。请先确认这些资料可以在当前会话中使用。
@@ -99,7 +111,7 @@ Codex 负责读取你指定的材料，Teacher 保存整理后的文本。已有
 
 ![拖入文件、粘贴链接或交给 Codex](docs/images/quick-import.png)
 
-1. 在首页点 **导入资料**。已有课程就从课程页打开「课程路线与教材」。
+1. 在首页点 **导入课程资料**。已有课程就从课程页打开「课程路线与教材」。
 2. 如果手边没有文件，展开 **粘贴正文或手动编辑**，可将资料命名为「虚拟内存笔记」，把下面三小节粘贴到正文。
 
 ```md
@@ -295,6 +307,8 @@ $s.prompt
 | `teacher_quiz_save` / `teacher_quiz_list` | quiz_save / quiz_list | 生成题集、查看进度 |
 | `teacher_list` | list | 仅返回课程 ID、版本和状态 |
 | `teacher_ui_save` | — | 校验并保存自定义互动课，返回本机专用链接 |
+| `teacher_library_save` / `teacher_library_list` | library_save / library_list | 收藏与列举资料，不创建课程 |
+| `teacher_library_link` / `teacher_library_search` | library_link / library_search | 关联指定版本、检索选定原文片段 |
 | `teacher_import` | — | 按明确请求保存选定资料的文本，创建课程或追加资料 |
 | `teacher_home` | — | 打开个人空间，查看学习目标与复习计数 |
 | `teacher_workspace` | npm run workspace | 按需打开本地工作台，返回私有链接 |

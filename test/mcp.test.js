@@ -11,6 +11,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createServer } from '../src/mcp.js'
+import { createTeacher } from '../src/service.js'
+import { createDesktopStore } from '../src/adapters/desktop.js'
 
 const script = name => fileURLToPath(new URL('../bin/' + name + '.js', import.meta.url))
 function workspace(t) {
@@ -50,6 +52,49 @@ test('home counts due topics separately and a failed refresh preserves the origi
   assert.deepEqual(calls, ['dashboard', 'review_queue', 'dashboard', 'review_queue'])
 })
 
+test('MCP collects without teaching, searches pinned editions and only exposes excerpts', async t => {
+  const run = createTeacher(createDesktopStore(workspace(t).TEACHER_DATA_DIR))
+  const server = createServer(run)
+  const client = new Client({ name: 'test', version: '1' })
+  const [a, b] = InMemoryTransport.createLinkedPair()
+  await server.connect(a)
+  await client.connect(b)
+  t.after(() => client.close())
+  const send = (name, args) => client.callTool({ name: 'teacher_library_' + name, arguments: args })
+  async function call(name, args) {
+    const response = await send(name, args)
+    assert.ok(!response.isError, response.content[0].text)
+    assert.doesNotMatch(response.content[0].text, /PRIVATE|sessionId|savedAt|origin|content/)
+    return JSON.parse(response.content[0].text)
+  }
+  const fields = { title: 'Optics', kind: 'book', origin: 'PRIVATE', author: 'Chen' }
+  const saved = await call('save', { ...fields, content: 'Diffraction first edition.' })
+  assert.equal(saved.added, true)
+  const { id, versions: [{ digest }] } = saved.item
+  const newer = await call('save', { ...fields, id, baseDigest: digest, content: 'Diffraction revised edition.' })
+  assert.notEqual(newer.item.versions[0].digest, digest)
+  assert.deepEqual((await call('list', {})).items, [newer.item])
+  assert.doesNotMatch(JSON.stringify(newer), /Diffraction/)
+  assert.deepEqual(await run('list', {}), [])
+  const courseId = 'optics'
+  const { sessionId } = await run('start', { courseId, goal: 'Optics' })
+  const pin = { id, digest, courseId, sessionId }
+  await call('link', { ...pin, linked: true })
+  const { items: [item] } = await call('list', { courseId })
+  assert.deepEqual(item.links, [{ courseId, digest }])
+  const query = 'Diffraction'
+  for (const sources of [[], [{ id }], Array(21).fill({ id, digest })]) {
+    assert.ok((await send('search', { query, sources })).isError)
+  }
+  const { hits } = await call('search', { query, sources: [{ id, digest: item.links[0].digest }] })
+  assert.equal(hits.length, 1)
+  assert.equal(hits[0].digest, digest)
+  assert.equal(hits[0].line, 1)
+  assert.match(hits[0].text, /first edition/)
+  await call('link', { ...pin, linked: false })
+  assert.deepEqual(await call('list', { courseId }), { items: [] })
+})
+
 test('MCP clients and a local CLI share one course across process restarts', async t => {
   const env = workspace(t)
   async function connect() {
@@ -68,12 +113,16 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   assert.deepEqual(tools.map(tool => tool.name).sort(),
     ['bridge_reply', 'bridge_wait', 'checkpoint', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
-      'home', 'import', 'learner_profile', 'learning_plan', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
+      'home', 'import', 'learner_profile', 'learning_plan', 'library_link', 'library_list', 'library_save', 'library_search',
+      'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
       'source_search', 'start', 'step', 'style', 'style_save', 'teach', 'topic_memory', 'ui_save', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_learning_plan').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_checkpoint').annotations.readOnlyHint, false)
+  for (const name of ['library_list', 'library_search', 'library_save', 'library_link']) {
+    assert.equal(tools.find(t => t.name === 'teacher_' + name).annotations.readOnlyHint, ['library_list', 'library_search'].includes(name))
+  }
   const focus = tools.find(tool => tool.name === 'teacher_graph_focus')
   assert.deepEqual(focus.annotations, {
     readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,

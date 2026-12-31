@@ -15,10 +15,10 @@ const MAX_EVENTS = 512
 const MAX_BYTES = 256 * 1024
 const RESOURCE_BYTES = 1024 * 1024
 // 128 decks × 4 KiB for 16 batches of per-question evidence and pending hints.
-const sessionFile = /^(?:source|study|reasoning|workspace|checkpoint)-[a-f0-9]{64}$/
-const resourceLimit = key => /^(?:source|workspace)-/.test(key) ? 16 * RESOURCE_BYTES
+const hashedResource = /^(?:source|study|reasoning|workspace|checkpoint|body)-[a-f0-9]{64}$/
+const resourceLimit = key => /^(?:source|workspace|body)-/.test(key) ? 16 * RESOURCE_BYTES
   : RESOURCE_BYTES + (key === 'quizzes' ? 512 * 1024 : 0)
-const resources = new Set(['graph', 'quizzes', 'experiments', 'coaching', 'learning-style'])
+const resources = new Set(['graph', 'quizzes', 'experiments', 'coaching', 'learning-style', 'library'])
 
 class StoreError extends Error {
   constructor(code) {
@@ -124,7 +124,7 @@ function readRecord(directory, courseId) {
 }
 
 function resourcePath(root, key) {
-  if (typeof key !== 'string' || (!resources.has(key) && !sessionFile.test(key))) fail('invalid')
+  if (typeof key !== 'string' || (!resources.has(key) && !hashedResource.test(key))) fail('invalid')
   return join(root, '.teacher-' + key + '.v1')
 }
 
@@ -274,6 +274,21 @@ export function createDesktopStore(directory) {
   // Resource revisions and tutorial revisions have independent lifetimes.
   // A linked write can also guard the course under the same directory lock.
   function writeResource(key, revision, value, course = null, expected = {}) {
+    return publish(key, revision, value, course, expected)
+  }
+
+  // Check capacity and revision before admitting an immutable body. The
+  // catalog is published last, so a reader cannot see a dangling version.
+  function writeLibrary(revision, items, digest, text) {
+    if (typeof text !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) fail('invalid')
+    const key = 'body-' + digest
+    const file = resourcePath(root, key)
+    const content = serialize({ key, revision: 1, value: text })
+    if (Buffer.byteLength(content) > resourceLimit(key)) fail('capacity')
+    return publish('library', revision, items, null, {}, { key, file, content, text })
+  }
+
+  function publish(key, revision, value, course, expected, body) {
     const file = resourcePath(root, key)
     if (!Number.isSafeInteger(revision) || revision < 0 || value === undefined) fail('invalid')
     if (revision === Number.MAX_SAFE_INTEGER) fail('capacity')
@@ -295,11 +310,23 @@ export function createDesktopStore(directory) {
         for (const [name, version] of Object.entries(expected)) {
           if (name !== key && (readResource(name)?.revision ?? 0) !== version) fail('conflict')
         }
-        writeDocument(root, file, content)
+        let created = false
+        if (body) {
+          const prior = readResourceFile(body.file, body.key)
+          if (prior && prior.value !== body.text) fail('corrupt')
+          if (!prior) {
+            writeDocument(root, body.file, body.content)
+            created = true
+          }
+        }
+        try { writeDocument(root, file, content) } catch (error) {
+          if (created) unlinkSync(body.file)
+          throw error
+        }
         return { revision: saved.revision, value: saved.value }
       })
     })
   }
 
-  return { read, commit, list: () => list(), dashboard: () => list(true), archive, readResource, writeResource }
+  return { read, commit, list: () => list(), dashboard: () => list(true), archive, readResource, writeResource, writeLibrary }
 }

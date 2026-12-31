@@ -1,3 +1,4 @@
+import { readerLibrary } from './library-search.js'
 import { createLearningJobs } from './learning-generator.js'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
@@ -9,7 +10,7 @@ import { addPdfAssets } from './pdf-assets.js'
 import { readerChat } from './adapters/reader-chat.js'
 import { addPracticeAssets, resolvePracticeImports } from './practice-assets.js'
 
-const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
+const assets = new Map(['/index.html', '/app.js', '/library.js', '/library.css', '/style.css', '/graph.js', '/graph.css', '/graph-library.js',
   '/learning.js', '/learning.css', '/quiz.js', '/quiz.css', '/coach.js', '/coach.css', '/catalog.js', '/outline.js', '/outline.css', '/src/core/projection.js',
   '/experiment.js', '/experiment.css', '/src/core/path.js', '/src/core/validation.js',
   '/src/core/experiment-trace.js',
@@ -43,6 +44,7 @@ addPdfAssets(assets)
 addPracticeAssets(assets)
 const workerPolicy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'none'; connect-src 'none'; frame-ancestors 'none'"
 const routes = new Map([
+  'library_list', 'library_open', 'library_link', 'library_save', 'library_search',
   'learning_flow', 'learning_style', 'learning_style_save', 'learning_generate', 'learning_status', 'learning_cancel',
   'bridge_status', 'bridge_ask',
   'reader_chat', 'reader_chat_status',
@@ -58,7 +60,7 @@ const routes = new Map([
 const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 
 async function input(req, command) {
-  const limit = ['curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
+  const limit = ['library_save', 'curriculum_draft', 'curriculum_preview', 'curriculum_apply', 'workspace_add'].includes(command) ? 16 * 1024 * 1024
     : command === 'workspace_note' ? 256 * 1024
     : command.startsWith('material_') ? 2 * 1024 * 1024
     : ['experiment_save', 'graph_save'].includes(command) ? 1024 * 1024 : 65536
@@ -113,6 +115,7 @@ export async function startWorkspace(run, options) {
       let body
       try { body = await input(req, command) } catch { return json(400, { error: 'invalid' }) }
       if (command === 'curriculum_update' && Object.hasOwn(body ?? {}, 'completed')) return denied()
+      if (command.startsWith('library_')) return json(200, await readerLibrary(run, command, body))
       if (command === 'learning_flow') {
         if (options?.demo) return denied()
         const { courseId, goal, workflow } = await run('learning_plan', body)

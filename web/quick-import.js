@@ -4,7 +4,7 @@ import { readSlides } from './slides.js'
 const limit = 3_000_000
 const stem = name => name.replace(/\.[^.]+$/, '').replace(/[\r\n]/g, ' ').trim().slice(0, 160).toWellFormed()
 
-async function read(file) {
+export async function readMaterial(file) {
   if (/\.pdf$/i.test(file.name)) return extractPdf(file, true)
   if (/\.pptx$/i.test(file.name)) return readSlides(file)
   if (!/\.(txt|md|markdown|html?)$/i.test(file.name)) throw Error('format')
@@ -83,7 +83,7 @@ export function quickImport({ editor, manual, file, kind, title, url, content, p
       const parts = []
       let length = 0
       for (const f of batch) {
-        const text = await read(f)
+        const text = await readMaterial(f)
         if (!text.trim() || text.includes('\0')) throw Error('empty')
         length += text.length
         if (length > limit) throw Error('capacity')

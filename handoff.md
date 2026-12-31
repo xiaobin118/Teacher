@@ -4,6 +4,8 @@
 
 ## 从这里继续
 
+已接入[独立资料库与限定检索](docs/library.md)。先看 `src/library-service.js`、`src/library-search.js`、`web/library.js`。新会话区分“收藏”和“导入课程”。下一个重点是 P0.3 按需补源，保留默认不联网、只用所选资料的路径。
+
 先读 [NextStep.md](NextStep.md)。产品主线优先完成独立资料目录、跨课检索、引用与按需补源。下文原版自适应选题、题目质量与策略回放归入 P2，保留既有 DSH 对照要求。
 
 续学由 `src/core/orchestrator.js` 根据当前证据和每门课的有效检查点决定。浏览器只读取 `learning_flow` 返回的下一步，Codex 通过 `teacher_learning_plan` 读取同一结果。交卷后重新规划，复习生成检查目标和近期题族。

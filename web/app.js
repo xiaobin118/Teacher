@@ -1,3 +1,4 @@
+import { mountLibrary } from './library.js'
 import { mountFlow, mountStyle } from './learning.js'
 import { mountStudio } from './studio.js'
 import { mountPersonal } from './personal.js'
@@ -20,7 +21,7 @@ const demo = document.body.hasAttribute('data-demo')
 byId('start-cs336').hidden = !demo
 document.querySelector('nav [data-page="debug"]').hidden = !demo
 if (demo) document.querySelector('.local-label').textContent = '临时演示 · 退出后清除'
-const pages = { home: '个人学习空间', studio: '互动课', campus: '课程路线', map: '知识图谱', quiz: '测验练习', lab: '实验室',
+const pages = { collection: '资料库', home: '个人学习空间', studio: '互动课', campus: '课程路线', map: '知识图谱', quiz: '测验练习', lab: '实验室',
   lesson: '课程学习', review: '复习计划', debug: '读码调试', outcomes: '学习成效' }
 const statuses = { active: '学习中', paused: '已暂停', completed: '已完成', cancelled: '已取消' }
 const labels = {
@@ -137,13 +138,15 @@ for (const control of quizModes.children) {
   control.onclick = () => showQuizMode(control.getAttribute('aria-controls'))
 }
 
-let releaseStudio, releaseLesson, homeFlow
+let releaseLibrary, releaseStudio, releaseLesson, homeFlow
 function select(page) {
   if (activePage === 'studio' && page !== 'studio' && location.hash.includes('/ui/')) {
     history.replaceState(null, '', location.hash.split('/')[0])
   }
   releaseLesson?.()
   releaseLesson = null
+  releaseLibrary?.()
+  releaseLibrary = null
   releaseStudio?.()
   releaseStudio = null
   releaseCampus?.()
@@ -180,6 +183,7 @@ function select(page) {
 function navigate(page, target) {
   if (pending) return
   select(page)
+  if (page === 'collection') releaseLibrary = mountLibrary(byId('collection'), { request, course, initial: target })
   if (page === 'studio') releaseStudio = mountStudio(byId('studio'), { request, target, course, demo })
   if (page === 'campus') openCampus(course)
   if (page === 'home') {
@@ -289,6 +293,7 @@ function showCourses(courses) {
   if (!demo) releasePersonal = mountPersonal(byId('personal'), {
     courses: library, call: request,
     onOpen(session, location) {
+      if (location.edition) return navigate('collection', location.edition)
       if (location.interactive) return navigate('studio', { courseId: session.courseId, fileId: location.fileId })
       course = session
       select('campus')
@@ -328,7 +333,7 @@ function renderLibrary() {
   if (!library.length) {
     filters.hidden = true
     if (!demo) {
-      list.replaceChildren(element('p', '确认导入资料或新建课程后，课程会显示在这里。', 'personal-status'))
+      list.replaceChildren(element('p', '收藏的资料可在资料库查看。导入课程资料或新建课程后，课程会显示在这里。', 'personal-status'))
       return
     }
     const empty = element('div', '', 'empty')
@@ -428,6 +433,7 @@ function showLesson(s, revisit) {
   const campus = button('课程路线与教材', () => navigate('campus'), 'cta')
   campus.dataset.page = 'campus'
   top.insertBefore(campus, top.lastChild)
+  top.insertBefore(button('资料库', () => navigate('collection'), 'plain'), top.lastChild)
   top.insertBefore(button('互动课', () => navigate('studio'), 'plain'), top.lastChild)
   const card = element('article', '', 'lesson-card')
   card.tabIndex = -1
@@ -475,6 +481,7 @@ byId('new').onclick = begin.onclick = () => start()
 byId('start-cs336').onclick = () => start(null, null, false, true)
 byId('refresh').onclick = () => navigate('home')
 const newCourseId = () => 'course-' + crypto.randomUUID().slice(0, 8)
+byId('collect-source').onclick = () => navigate('collection', { create: true })
 byId('first-import').onclick = () => {
   select('campus')
   openCampus({})
