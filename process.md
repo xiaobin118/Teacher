@@ -2,6 +2,12 @@
 
 配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
+## 本地与 CI 质量检查
+
+完整开发安装运行 `npm ci --ignore-scripts`。提交前运行 `npm run quality`，它依次执行 `npm run typecheck` 和 `npm test`，任一步失败都返回非零。类型检查覆盖范围见 [架构文档](docs/architecture.md#渐进类型检查)。排查仓储与日志可运行 `node --test test/repository.test.js test/errors.test.js`。
+
+GitHub Actions 在 Windows、Ubuntu 上分别用 Node 22 和 24 执行同一命令。Ubuntu 的 Node 24 组合还检查阅读证据、检索预算与浏览器操作。每组最后验证省略开发依赖后 CLI 可运行。
+
 ## 模块边界
 
 参照[模块与依赖](docs/architecture.md)选择修改位置。运行 `node --test test/architecture.test.js test/command-registry.test.js` 检查依赖方向、循环、命令冲突和校验职责。这些检查也包含在 `npm test` 中。

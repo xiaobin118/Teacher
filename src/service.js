@@ -17,6 +17,7 @@ import { teachingCommands } from './teaching.js'
 import { sessionCommands, runSession } from './session-service.js'
 import { progressCommands, runProgress } from './progress-service.js'
 import { register, resource, validated } from './command-registry.js'
+import { logCommandError } from './shared/errors.js'
 
 const { commands, dispatch } = register([
   resource(insightsCommands, runInsights),
@@ -41,11 +42,7 @@ const { commands, dispatch } = register([
 
 export { commands }
 
-export function publicError(error) {
-  const allowed = ['invalid', 'conflict', 'corrupt', 'capacity', 'busy', 'unavailable',
-    'quota', 'stale', 'illegal', 'not_found', 'unsupported']
-  return { error: allowed.includes(error?.code) ? error.code : 'unavailable' }
-}
+export { publicError } from './shared/errors.js'
 
 // No storage or clock is selected by a model. Both synchronous and asynchronous
 // stores validate the transition again against the current persisted record.
@@ -54,5 +51,14 @@ export function createTeacher(store, { now = Date.now, newId = () => crypto.rand
   async function run(command, input) {
     return dispatch(context, command, input)
   }
-  return run
+  // Nested service calls may recover from errors. Log only the final failure
+  // of an incoming command, once, and leave its original exception intact.
+  return async (command, input) => {
+    try {
+      return await run(command, input)
+    } catch (error) {
+      logCommandError(commands, command, error)
+      throw error
+    }
+  }
 }

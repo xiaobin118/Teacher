@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { planPath } from './core/path.js'
 import { projectGraph } from './core/projection.js'
+import { fail } from './shared/errors.js'
 
 const strict = fields => z.strictObject(fields, { error: 'invalid' })
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/)
@@ -40,8 +41,6 @@ const graph = strict({ nodes, sources: z.array(source).min(1).max(200).optional(
   return value.sources.every(item => available.delete(item.id))
 })
 const record = strict({ revision: z.number().int().positive(), value: graph })
-
-function fail(code) { throw Object.assign(new Error(code), { code }) }
 
 function decode(saved) {
   const result = record.safeParse(saved)

@@ -7,6 +7,7 @@ import { HISTORY_STABLE_ID_PATTERN } from './core/validation.js'
 import { diagnose } from './core/diagnosis.js'
 import { runGraph } from './graph-service.js'
 import { studyContext } from './curriculum-service.js'
+import { fail } from './shared/errors.js'
 
 const strict = fields => z.strictObject(fields, { error: 'invalid' })
 const text = max => z.string().trim().min(1).max(max)
@@ -31,8 +32,6 @@ export const teachingCommands = {
   teach: strict({ ...version, evidence, ...card }),
   signal: strict({ ...version, evidence, request, focus }),
 }
-
-function fail(code) { throw Object.assign(new Error(code), { code }) }
 
 export function briefContext({ goal, prompt, actions, ...state }) {
   return state

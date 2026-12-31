@@ -17,6 +17,8 @@
     "bench:reader": "node scripts/bench-reader.mjs",
     "bench:topk": "node scripts/bench-topk.mjs",
     "verify:course": "node scripts/verify-course.mjs",
+    "typecheck": "tsc --project tsconfig.json",
+    "quality": "npm run typecheck && npm test",
     "test": "node --test",
     "test:ui": "node scripts/onboarding-ui.mjs && node scripts/library-ui.mjs && node scripts/learning-ui.mjs && node scripts/route-ui.mjs && node scripts/insights-ui.mjs && node scripts/memory-ui.mjs && node scripts/workspace-ui.mjs && node scripts/campus-ui.mjs && node scripts/practice-ui.mjs && node scripts/bridge-ui.mjs && node scripts/slides-ui.mjs && node scripts/interactive-ui.mjs",
     "demo": "node bin/demo.js",
@@ -37,8 +39,10 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/node": "22.20.8",
     "dsh-quiz-tutorial": "3.5.0",
     "js-tiktoken": "1.0.21",
-    "playwright-core": "1.66.1"
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3"
   }
 }

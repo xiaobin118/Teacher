@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { planPath } from './core/path.js'
 import { runGraph, saveGraph, sourceText } from './graph-service.js'
+import { fail } from './shared/errors.js'
 
 const strict = fields => z.strictObject(fields, { error: 'invalid' })
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/)
@@ -23,7 +24,6 @@ export const materialCommands = {
   }),
 }
 
-function fail(code) { throw Object.assign(new Error(code), { code }) }
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
 // Read headings as plain labels. Section order and indentation are not

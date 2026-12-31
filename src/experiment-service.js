@@ -1,12 +1,14 @@
 import { z } from 'zod'
-import { tutorialCourseKey } from './core/index.js'
+import { courseId, sessionId } from './shared/contracts.js'
+import { fail } from './shared/errors.js'
+import { openRepository } from './shared/repository.js'
+import { tutorialCourseKey } from './core/tutorial-engine.js'
 import { buildExperiment, matchesExperiment } from './core/model.js'
 import { consistentTrace, framesFor } from './core/experiment-trace.js'
 
 const strict = shape => z.strictObject(shape, { error: 'invalid' })
 const line = (n, empty = false) => z.string().max(n).regex(/^[^\u0000-\u001f\u007f]*$/)
   .refine(value => empty || !!value.trim())
-const courseId = z.string().refine(tutorialCourseKey)
 const experimentId = z.uuid()
 const revision = z.number().int().positive()
 const frame = value => z.array(strict({ label: line(64), value, note: line(300) })).min(2).max(64)
@@ -43,7 +45,7 @@ export const experimentCommands = {
 
 const entry = strict({
   experimentId, revision, spec, model: model.optional(), courseId: courseId.nullable(),
-  sessionId: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/).nullable(),
+  sessionId: sessionId.nullable(),
   observation: strict(counts).refine(validCounts).nullable(),
 }).refine(consistent).refine(row => (row.courseId === null) === (row.sessionId === null) &&
   (row.observation === null ? row.revision === 1 : row.revision > 1 &&
@@ -51,15 +53,10 @@ const entry = strict({
 const library = strict({ schemaVersion: z.literal(1), items: z.array(entry).max(128) })
   .refine(({ items }) => new Set(items.map(item => item.experimentId)).size === items.length)
 
-function fail(code) { throw Object.assign(new Error(code), { code }) }
+const stored = z.object({ revision, value: library })
 
 function snapshot(store) {
-  if (!store.readResource) fail('unsupported')
-  const saved = store.readResource('experiments')
-  if (saved === null) return { revision: 0, items: [] }
-  const parsed = library.safeParse(saved.value)
-  if (!parsed.success || !revision.safeParse(saved.revision).success) fail('corrupt')
-  return { revision: saved.revision, items: parsed.data.items }
+  return openRepository(store, 'experiments', stored, { schemaVersion: 1, items: [] })
 }
 
 function summary(row) {
@@ -77,7 +74,7 @@ export function experimentSummary(store, courseId) {
 
 export function experimentSignals(store, courseId) {
   if (!store.readResource || !tutorialCourseKey(courseId)) return null
-  const { items } = snapshot(store)
+  const { items } = snapshot(store).value
   if (!items.length) return null
   const sessionId = store.read(courseId)?.session.sessionId
   const related = items.filter(row => row.courseId === courseId && row.sessionId === sessionId)
@@ -96,7 +93,7 @@ export function runExperiment(store, command, args) {
   const parsed = experimentCommands[command].safeParse(args)
   if (!parsed.success) fail('invalid')
   const input = parsed.data
-  const { revision, items } = snapshot(store)
+  const { value: { items }, save } = snapshot(store)
   const sessions = new Map()
   function session(id) {
     if (!id) return null
@@ -133,7 +130,7 @@ export function runExperiment(store, command, args) {
   }
   const value = { schemaVersion: 1, items: [row, ...items] }
   if (new TextEncoder().encode(JSON.stringify(value)).length > 1024 * 1024) fail('capacity')
-  store.writeResource('experiments', revision, value, row.courseId
+  save(value, row.courseId
     ? { courseId: row.courseId, sessionId: row.sessionId } : undefined)
   return summary(row)
 }

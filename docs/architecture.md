@@ -67,8 +67,28 @@ flowchart TD
 3. 按需单独配置 CLI、MCP 和浏览器权限。内部命令注册不会自动授权外部访问。
 4. 新增模块测试和经过 `createTeacher` 的行为测试。校验非法参数、缺失资源和跨会话隔离，写操作还要覆盖版本冲突。
 
+## 共享仓储
+
+题库与实验库通过 `src/shared/repository.js` 的 `openRepository(store, key, schema, initial)` 读取一次带版本的快照。只有存储返回 `null` 才使用初始值和版本零。校验器同时检查版本和业务数据，损坏的记录返回 `corrupt`，不能用空库覆盖。
+
+调用 `save(next, owner, expected)` 时先按下一版本校验内容，再由存储适配器在写锁内核对旧版本、可选的课程归属与相关资源版本。返回值为新版本号。冲突时应重新读取并依据新状态决策。仓储不决定如何判题、如何分配观察次数或怎样合并并发修改。
+
+## 错误和诊断
+
+业务代码用 `fail(code)` 抛出错误。CLI、MCP 和工作台用 `publicError(error)` 生成公开响应。未知错误统一映射为 `unavailable`。存储适配器保留自己的错误类型，便于在内部识别文件系统故障。
+
+可选的 `TEACHER_LOG=error` 仅记录进入 `createTeacher` 的最外层命令最终失败。内部调用恢复成功、工具协议层校验、页面交互和启动失败均不在这个日志范围。日志不写 stdout，不保存文件。CLI 原有错误 JSON 仍在 stderr 的最后一行。
+
+```json
+{"level":"error","event":"command_failed","command":"quiz_submit","code":"conflict"}
+```
+
+## 渐进类型检查
+
+`tsconfig.json` 通过 `files` 显式选择首批 JavaScript 模块，启用 `checkJs`、严格空值和索引检查、精确可选属性与 `noEmit`。命令分发、仓储、错误处理以及课程和实验接口已纳入。前端的请求与返回值映射见 `web/api-contracts.d.ts`。`types/*.contract.ts` 只供编译器验证，例如遗漏会话归属、混淆版本类型、把自定义错误码当作公开码。接入新模块时增加对应文件和接口断言，保留对不可信输入的运行时校验。
+
 ## 自动检查
 
-运行 `node --test test/architecture.test.js test/command-registry.test.js`，然后运行 `npm test` 和 `npm run test:ui`。
+运行 `node --test test/architecture.test.js test/command-registry.test.js`，然后运行 `npm run quality` 和 `npm run test:ui`。
 
 架构测试解析 `src/` 的相对静态导入与转导出，检查循环、核心层越界和共享层反向依赖。核心层只相对引用核心层，共享层可以引用共享层和核心层。测验和 MCP 的内部模块只能经各自的入口从外部访问。另有 `test/web-modules.test.js` 从 HTTP 加载并链接主页面和两个 Worker 的静态依赖，不执行页面代码。动态导入和用户交互还需浏览器回归。

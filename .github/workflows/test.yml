@@ -24,7 +24,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm test
+      - name: Strict types, module boundaries and regressions
+        run: npm run quality
       - name: Check reader evidence and token budget
         if: matrix.os == 'ubuntu-latest' && matrix.node == 24
         run: npm run bench:reader

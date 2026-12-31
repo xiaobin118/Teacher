@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "files": [
+    "src/command-registry.js",
+    "src/shared/errors.js",
+    "src/shared/repository.js",
+    "web/campus-api.js",
+    "web/experiment-api.js"
+  ],
+  "include": [
+    "types/**/*.ts"
+  ]
+}

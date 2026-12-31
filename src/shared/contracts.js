@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { tutorialCourseKey } from '../core/tutorial-engine.js'
 import { HISTORY_STABLE_ID_PATTERN } from '../core/validation.js'
+import { fail } from './errors.js'
 
 export const hash = text => createHash('sha256').update(text).digest('hex')
 export const courseId = z.string().refine(tutorialCourseKey)
@@ -9,7 +10,7 @@ export const sessionId = z.string().regex(HISTORY_STABLE_ID_PATTERN)
 export const sourceTitle = z.string().trim().min(1).max(160)
 export const sourceText = z.string().max(3000000).refine(text => text.trim() && text.isWellFormed() && !text.includes('\0'))
 
-export function fail(code) { throw Object.assign(new Error(code), { code }) }
+export { fail }
 
 // A course ID can be reused after archiving. Resource keys belong to a session.
 export function scope(store, args) {
