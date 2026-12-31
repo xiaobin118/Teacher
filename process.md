@@ -2,6 +2,10 @@
 
 配合 [handoff.md](handoff.md) 使用。以下命令均从 Teacher 仓库根目录运行，适用 Windows PowerShell。先看最新用户指令和当前检出版本，再决定本轮范围。
 
+## 自适应选卷回归
+
+运行 `node --test test/adaptive-selection.test.js test/learning-service.test.js test/dsh-replay.test.js` 和 `node scripts/learning-ui.mjs`。验证六级顺序、跨课曝光、题族、误区反证、显示上限以外的题集、检查点优先和推荐理由。
+
 ## 多来源路线回归
 
 运行 `node --test test/route-*.test.js test/mcp.test.js` 和 `node scripts/route-ui.mjs`。隔离临时数据，用模拟模型测试范围、证据、引用、取消、并发编辑、版本变化提示、按单元学习与重启续学。不得将脚本结果作为真实模型教学质量的证明。

@@ -108,3 +108,31 @@ test('preferences affect the recommendation without authorizing creation or chan
   assert.equal((await run('learning_plan', { courseId })).recommendation.action, 'resume')
   assert.deepEqual((await run('quiz_list', { courseId })).quizzes, [])
 })
+
+test('plan selects a targeted ninth pending deck before clipping and respects a different saved lesson', async t => {
+  const { run, restart, tick } = setup(t)
+  const courseId = 'os'
+  const { sessionId, revision } = await run('start', { courseId, goal: 'Virtual memory' })
+  const save = (quizId, extra) => run('quiz_save', { courseId, quizId, title: quizId, questions: [{
+    type: 'single', prompt: 'PRIVATE ' + quizId, knowledgeId: 'vm', familyId: quizId,
+    options: ['A', 'B'], correct: [0], explanation: 'PRIVATE key', ...extra,
+  }] })
+  for (const quizId of ['one', 'two']) {
+    const deck = await save(quizId, { optionMisconceptions: [null, 'translation'] })
+    await run('quiz_submit', { quizId, revision: deck.revision, answers: [[1]], assisted: false })
+    tick(100)
+  }
+  for (let i = 0; i < 8; i++) await save('ordinary-' + i)
+  await save('probe', { verificationTargets: ['translation'] })
+  const plan = await restart()('learning_plan', { courseId })
+  assert.equal(plan.quizzes.length, 8)
+  assert.equal(plan.quizzes[0].quizId, 'probe')
+  assert.equal(plan.workflow.quizId, 'probe')
+  assert.equal(plan.recommendation.selectionReason, 'failure')
+  assert.doesNotMatch(JSON.stringify(plan), /PRIVATE|translation|verificationTargets/)
+  await run('learning_checkpoint', { courseId, sessionId, revision, quizId: 'ordinary-4', lesson: 'Finish this one' })
+  const resumed = await restart()('learning_plan', { courseId })
+  assert.equal(resumed.workflow.quizId, 'ordinary-4')
+  assert.equal(resumed.recommendation.selectionReason, undefined)
+  assert.equal(resumed.workflow.lesson, 'Finish this one')
+})

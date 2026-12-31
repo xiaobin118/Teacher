@@ -133,6 +133,12 @@ const modes = {
   interactive: ['生成互动课', '打开互动课', '制作一节互动课'],
 }
 
+const selectionReasons = {
+  failure: '上次独立作答有误，换一道题再试',
+  overdue: '已超过复习时间', due: '今天适合复习',
+  diagnostic: '还需要一次独立作答', new: '尝试新知识点', upcoming: '提前巩固已学内容',
+}
+
 const steps = {
   start: '输入想学的主题', clarify: '选择一门课程或说明学习目标', resume: '回到课程，恢复学习',
   lesson: '继续学习', practice: '独立完成练习', interactive: '动手试一试',
@@ -191,7 +197,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
   const submit = launch.querySelector('[data-launch-submit]')
   launch.querySelector('[data-launch-goal]').hidden = score
   resume.hidden = true
-  function render({ courseId: id, goal, workflow, resume: details, routeSize }) {
+  function render({ courseId: id, goal, workflow, resume: details, routeSize, selectionReason }) {
     const { stage, target, quizId, fileId, lesson } = workflow
     resumeId = id
     const review = stage === 'review' && !!target
@@ -210,7 +216,7 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
     panel.innerHTML = `<div class="flow-title"><strong></strong><small></small></div>
       <div data-launch-lesson hidden></div>`
     panel.querySelector('strong').textContent = '下一步 · ' + (stage === 'lesson' && lesson ? '阅读讲解，试着回答' : steps[stage])
-    panel.querySelector('small').textContent = [home && goal, target].filter(Boolean).join(' · ')
+    panel.querySelector('small').textContent = [home && goal, target, selectionReasons[selectionReason]].filter(Boolean).join(' · ')
     if (lesson) {
       const text = panel.querySelector('[data-launch-lesson]')
       text.hidden = false

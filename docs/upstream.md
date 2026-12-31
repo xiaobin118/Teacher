@@ -9,6 +9,7 @@ The portable implementation uses [dsh-quiz-tutorial v3.5.0](https://github.com/x
 | src/core/validation.js | client/src/learning-core.js and history.js |
 | src/core/path.js | client/src/knowledge-graph.js, knowledge-path.js and modules/quiz/host.js |
 | src/core/diagnosis.js and src/quiz-service.js | client/src/diagnosis.js and history.js (selected tags and explicit verification, adapted to immutable decks) |
+| src/core/adaptive-selection.js and test/adaptive-selection.test.js | client/src/adaptive-selection.js and test/learning-helpers.mjs (DSH priority and information gain, adapted to immutable decks and Teacher exposure history) |
 | src/core/student-model.js and src/core/review.js | client/src/student-model.js and review-scheduler.js (default bkt-v1 and elapsed-v1) |
 | src/adapters/dsh.js | index.js and client/src/tutorial-store.js |
 | src/core/evidence.js and transfer.js | client/src/quiz-evidence.js (first retained event and clock cutoff, adapted to desktop batch identity) |

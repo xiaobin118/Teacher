@@ -80,6 +80,12 @@ try {
   assert.deepEqual(await page.locator('#learning-home .flow-questions li').allTextContents(), questions)
   await page.setViewportSize({ width: 360, height: 740 })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
+  await run('quiz_save', { courseId, quizId: 'recheck', title: '迁移练习', questions: [{
+    type: 'single', prompt: '换一个进程会怎样？', knowledgeId: 'os.tlb', familyId: 'swap',
+    options: ['核对进程标识', '忽略进程标识'], correct: [0], explanation: '检查标签。',
+  }] })
+  await page.reload()
+  await page.waitForSelector('#learning-home .flow-title :text("上次独立作答有误")')
   const activity = await run('start', { courseId: 'activity', goal: '观察内存访问' })
   const preference = await run('learning_style', {})
   await run('learning_style_save', { ...preference, style: { ...preference.style, interactive: 'always' } })

@@ -23,7 +23,8 @@ export function observationsByTopic(events, now) {
 
 // DSH bkt-v1 defaults, binary observation weights, no learning transition.
 // Never round the posterior between updates: a long streak must be reversible.
-const p0 = 0.5, g = 0.25, s = 0.10
+export const bktDefaults = Object.freeze({ prior: 0.5, guess: 0.25, slip: 0.10 })
+const { prior: p0, guess: g, slip: s } = bktDefaults
 const success = Math.log1p(-s) - Math.log(g)
 const failure = Math.log(s) - Math.log1p(-g)
 

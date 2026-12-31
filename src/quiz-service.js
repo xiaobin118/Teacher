@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { tutorialCourseKey } from './core/index.js'
+import { selectAdaptiveDeck } from './core/adaptive-selection.js'
 
 const shape = fields => z.strictObject(fields, { error: 'invalid' })
 const id = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/)
@@ -153,7 +154,13 @@ const normalize = value => value.normalize('NFKC').trim().toLowerCase().replace(
 // A hint is an exposure even if the learner never submits that deck. Use
 // resource revisions for ordering across writers, including tied timestamps.
 // Pre-upgrade attempts precede these, with unknown/assisted ties first.
-function familiarQuestions(decks) {
+function exposureIndex(store, bank) {
+  const sessions = new Map()
+  const decks = bank.filter(({ courseId, sessionId, attempts, pending }) => {
+    if (!attempts && !pending) return false
+    if (!sessions.has(courseId)) sessions.set(courseId, store.read(courseId)?.session.sessionId)
+    return sessions.get(courseId) === sessionId
+  })
   const exposures = []
   for (const { quizId, questions, attempts, exposed, history } of decks) {
     const first = history?.[0]
@@ -170,7 +177,7 @@ function familiarQuestions(decks) {
     || (a.order ? 0 : Number(a.independent) - Number(b.independent)) || a.quizId.localeCompare(b.quizId))
   const seen = new Map()
   const familiar = new Set()
-  for (const { question: q } of exposures) {
+  function matches(q, record) {
     const keys = [JSON.stringify([normalize(q.prompt), q.options.map(normalize).sort()])]
     if (q.familyId) keys.push('family:' + q.familyId)
     if (!seen.has(q.knowledgeId)) seen.set(q.knowledgeId, new Set())
@@ -178,29 +185,42 @@ function familiarQuestions(decks) {
     // Changing the assessed topic is required for downstream transfer. Check
     // the named source too, without treating unrelated topics as duplicates.
     const source = q.role === 'transfer' && q.sourceTopic ? seen.get(q.sourceTopic) : null
-    for (const key of keys) {
-      if (own.has(key) || source?.has(key)) familiar.add(q)
-      own.add(key)
+    const known = keys.some(key => own.has(key) || source?.has(key))
+    if (record) for (const key of keys) own.add(key)
+    return known
+  }
+  for (const { question } of exposures) if (matches(question, true)) familiar.add(question)
+  return { decks, familiar, known: question => matches(question, false) }
+}
+
+// Use all active courses for exposure, only this session for scoring. Unlike
+// DSH variant metadata, Teacher's familyId alone cannot prove novelty.
+export function selectPendingQuiz(store, courseId, now) {
+  const sessionId = store.read(courseId)?.session.sessionId
+  if (!sessionId) return
+  const bank = load(store).value
+  const pending = bank.filter(q => q.courseId === courseId && q.sessionId === sessionId && !q.attempts)
+  if (!pending.length) return
+  const index = exposureIndex(store, bank)
+  const candidates = []
+  for (const { quizId, questions } of pending) {
+    for (const question of questions) {
+      if (index.known(question)) continue
+      const { knowledgeId, verificationTargets } = question
+      candidates.push({ quizId, knowledgeId, verificationTargets })
     }
   }
-  return familiar
+  return selectAdaptiveDeck(candidates, collectEvidence(index, courseId), now)
 }
 
 // Detect repeats across all active courses before scoping a diagnostic to
 // one course. A legacy score by itself never generates a synthetic result.
 export function readEvidence(store, onlyCourse) {
-  return collectEvidence(store, load(store).value, onlyCourse)
+  return collectEvidence(exposureIndex(store, load(store).value), onlyCourse)
 }
 
-function collectEvidence(store, bank, onlyCourse) {
-  const sessions = new Map()
+function collectEvidence({ decks, familiar }, onlyCourse) {
   const events = []
-  const decks = bank.filter(({ courseId, sessionId, attempts, pending }) => {
-    if (!attempts && !pending) return false
-    if (!sessions.has(courseId)) sessions.set(courseId, store.read(courseId)?.session.sessionId)
-    return sessions.get(courseId) === sessionId
-  })
-  const familiar = familiarQuestions(decks)
   for (const { courseId, sessionId, quizId, questions, history } of decks) {
     if (!history || (onlyCourse && courseId !== onlyCourse)) continue
     for (const { attempt, assisted, timestamp, outcomes, hits } of history.toReversed()) {
@@ -244,7 +264,7 @@ export function quizSignals(store, courseId, sessionId) {
   return {
     summary: summarize(decks),
     activity: decks.reduce((total, deck) => total + 1 + deck.attempts, 0),
-    evidence: () => collectEvidence(store, bank),
+    evidence: () => collectEvidence(exposureIndex(store, bank)),
     count(focus, parents = []) {
       if (!focus) return decks.length
       const targets = new Set([focus.goalId, ...parents])

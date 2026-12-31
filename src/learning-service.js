@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { courseId, sessionId, fail, scope } from './source-service.js'
 import { checkpointContext, resumeContext, resumeFields } from './learning-resume.js'
 import { workflowFor } from './core/orchestrator.js'
-import { readEvidence } from './quiz-service.js'
+import { readEvidence, selectPendingQuiz } from './quiz-service.js'
 import { dailyPlan } from './core/daily.js'
 import { dimensions } from './core/dimensions.js'
 
@@ -201,8 +201,6 @@ export async function runLearning(store, command, args, run, now) {
     style, courseId, goal, status, step,
     evidence: summarize(events, nodes, time),
     daily: dailyPlan(events, nodes, time).items.map(({ topic, kind }) => ({ topic, kind })),
-    quizzes: quizzes.toSorted((a, b) => Number(!!a.attempts) - Number(!!b.attempts)).slice(0, 8)
-      .map(({ quizId, title, attempts }) => ({ quizId, title, attempts })),
     interactive: files.filter(f => f.kind === 'interactive').slice(0, 8).map(({ id, title }) => ({ id, title })),
     experiments: experiments.filter(e => !e.observation?.complete).slice(0, 8)
       .map(({ experimentId, title }) => ({ experimentId, title })),
@@ -215,13 +213,22 @@ export async function runLearning(store, command, args, run, now) {
   if (route.units.length) plan.route = route
   const latest = store.read(courseId)?.session
   if (latest?.sessionId !== sessionId || latest.revision !== revision) fail('conflict')
-  plan.recommendation = recommend(lesson, plan)
   const { key } = scope(store, owner)
   const { value } = readCheckpoint(store, owner, key)
   const valid = value && status === 'active' && value.revision === revision
     && value.deckCount === quizzes.length && value.attempts === attempts(quizzes)
     && value.studyRevision === (store.readResource('study-' + key)?.revision ?? 0)
     && !references(value, quizzes, files)
+  // Choose across the entire course before projecting the compact activity list.
+  // An explicit checkpoint, learner request or response always takes precedence.
+  const pending = !valid && style.questions && lesson.suggestion?.reason === 'untried' &&
+    !lesson.request && step !== 'respond' ? selectPendingQuiz(store, courseId, time) : undefined
+  const preferred = valid ? value.quizId : pending?.quizId
+  const order = row => row.quizId === preferred ? -1 : Number(!!row.attempts)
+  plan.quizzes = quizzes.toSorted((a, b) => order(a) - order(b)).slice(0, 8)
+    .map(({ quizId, title, attempts }) => ({ quizId, title, attempts }))
+  plan.recommendation = recommend(lesson, plan)
+  if (pending && plan.recommendation.quizId === pending.quizId) plan.recommendation.selectionReason = pending.reason
   plan.resume = resumeContext(store, owner, value, study)
   if (valid && value.routeUnit && route.revision === value.routeUnit.revision &&
     plan.resume.sources.every(s => s.available)) route.activeUnitId = value.routeUnit.id
