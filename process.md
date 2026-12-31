@@ -6,6 +6,10 @@
 
 参照[模块与依赖](docs/architecture.md)选择修改位置。运行 `node --test test/architecture.test.js test/command-registry.test.js` 检查依赖方向、循环、命令冲突和校验职责。这些检查也包含在 `npm test` 中。
 
+### 测验、MCP 与前端接口
+
+运行 `node --test test/quiz-boundaries.test.js test/mcp-contract.test.js test/campus-modules.test.js test/experiment-api.test.js test/web-modules.test.js`。检查题库快照、提示和提交的版本保护，工具参数和权限，导入时的课程归属，实验回传字段，以及主页面和 Worker 的模块链接。新增前端静态资源要在 `src/web.js` 明确登记。涉及动态导入或页面状态时补跑 `npm run test:ui`。
+
 ## 轻量续学与作答依据
 
 运行 `node --test test/learning-memory.test.js test/memory.test.js test/memory-service.test.js test/mcp.test.js` 和 `node scripts/memory-ui.mjs`。检查重启后能续学、简短回顾不含讲解、未作答的题目不算学过、跨课程记录可按来源核对。

@@ -51,3 +51,20 @@ test('relative static imports and re-exports within src are acyclic', () => {
   }
   for (const file of graph.keys()) visit(file)
 })
+
+test('quiz and MCP internals are reached through their public entry points', () => {
+  const entry = { quiz: 'quiz-service.js', mcp: 'mcp.js' }
+  for (const [file, dependencies] of graph) {
+    for (const dependency of dependencies) {
+      const edge = file + ' -> ' + dependency
+      for (const [folder, facade] of Object.entries(entry)) {
+        if (dependency.startsWith(folder + '/')) {
+          assert.ok(file === facade || file.startsWith(folder + '/'), edge)
+        }
+      }
+      // Only the quiz service coordinates persistence with scoring and projections.
+      if (dependency === 'quiz/repository.js') assert.equal(file, entry.quiz, edge)
+      if (file.startsWith('quiz/')) assert.match(dependency, /^(quiz|core|shared)\//, edge)
+    }
+  }
+})
