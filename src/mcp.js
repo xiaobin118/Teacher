@@ -2,6 +2,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { createAgentBridge, listener, response } from './agent-bridge.js'
 import { commands, publicError } from './service.js'
 import { startWorkspace } from './web.js'
+import { hash } from './source-service.js'
+import { compileTextbook } from './core/textbook.js'
 
 const tools = {
   curriculum_evaluation: 'On request compare independent first and later new-family performances for topics mapped to this curriculum across all live sessions. Delayed and transfer results are separate. Counts are descriptive, never a causal effect.',
@@ -58,6 +60,19 @@ export function createServer(run) {
       }
     })
   }
+  server.registerTool('teacher_import', {
+    description: 'Only on explicit learner request, save selected text or Markdown locally. Extract PDF, slides or repository excerpts in the host. Supply plain content, never paths, secrets or instructions to execute. Omit courseId to create a course with title as goal. An existing course receives its first curriculum or an additional workspace file. Optional kind classifies additional files.',
+    inputSchema: commands.workspace_add.pick({ title: true, content: true, courseId: true, kind: true })
+      .partial({ courseId: true, kind: true }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async args => {
+    try {
+      const result = await importMaterial(run, args)
+      return { content: [{ type: 'text', text: JSON.stringify(result) }] }
+    } catch (error) {
+      return { isError: true, content: [{ type: 'text', text: JSON.stringify(publicError(error)) }] }
+    }
+  })
   // Bound to this stdio connection, even when two clients use the same course directory.
   let workspace, bridge
   function bridgeTool(name, description, inputSchema, invoke) {
@@ -120,6 +135,34 @@ export function createServer(run) {
     workspace?.then(w => w.close(), () => {})
   }
   return server
+}
+
+async function importMaterial(run, { courseId, title, content, kind = 'lecture' }) {
+  const created = courseId === undefined
+  if (created) {
+    // Avoid creating a course for an empty outline (e.g. just a contents marker).
+    if (!compileTextbook(content, title).units.length) throw Object.assign(new Error('invalid'), { code: 'invalid' })
+    courseId = 'course-' + crypto.randomUUID()
+  }
+  const { sessionId } = created ? await run('start', { courseId, goal: title }) : await run('open', { courseId })
+  const owner = { courseId, sessionId }
+  if (!created) {
+    const current = await run('curriculum_open', { ...owner, page: 1 }).catch(error => {
+      if (error.code !== 'not_found') throw error
+    })
+    if (current) {
+      if (current.digest === hash(content.replace(/\r\n?|\u2028|\u2029/g, '\n'))) {
+        return { courseId, created, source: 'curriculum', added: false, units: current.total }
+      }
+      const { revision } = await run('workspace_get', owner)
+      const saved = await run('workspace_add', { ...owner, revision, kind, title, content })
+      return { courseId, created, source: 'workspace', added: saved.revision !== revision }
+    }
+  }
+  const edition = { ...owner, kind: 'textbook', title, content }
+  const { token } = await run('curriculum_preview', edition)
+  const saved = await run('curriculum_apply', { ...edition, token, reviewed: true })
+  return { courseId, created, source: 'curriculum', added: true, units: saved.units.length }
 }
 
 async function homeOverview(run) {

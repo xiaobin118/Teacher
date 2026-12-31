@@ -1,6 +1,6 @@
 import { parseJson } from '../src/parse-json.js'
 import { consistentTrace, framesFor } from '../src/core/experiment-trace.js'
-import { matchesExperiment, mountModel } from './model.js'
+import { matchesExperiment, mountModel, mountLive } from './model.js'
 
 function sumTrace(nums) {
   const frames = []
@@ -165,10 +165,12 @@ export function createTrial(spec, variant = 0) {
 }
 
 // Only observed values determine the chart scale. Unrevealed data stays out of the SVG.
-function plot(chart, frames, count) {
+function plot(chart, frames, count, baseline = [], cursor = frames.length - 1) {
   chart.replaceChildren()
   const values = frames.map(frame => frame.value)
-  const low = Math.min(0, ...values), high = Math.max(0, ...values)
+  const reference = baseline.map(frame => frame.value)
+  const low = Math.min(0, ...values, ...reference), high = Math.max(0, ...values, ...reference)
+  const x = i => 16 + i * 468 / (Math.max(count, reference.length) - 1)
   const y = value => 146 - (value - low) / (high - low || 1) * 126
   function draw(tag, attrs) {
     const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
@@ -178,11 +180,19 @@ function plot(chart, frames, count) {
   }
   for (const row of [20, 62, 104, 146]) draw('line', { x1: 16, x2: 484, y1: row, y2: row, stroke: '#e5e5e5' })
   draw('line', { x1: 16, x2: 484, y1: y(0), y2: y(0), stroke: '#999' })
-  const points = values.map((v, i) => [16 + i * 468 / (count - 1), y(v)])
+  if (reference.length) draw('polyline', { points: reference.map((v, i) => [x(i), y(v)]).join(' '),
+    stroke: '#888', 'stroke-width': 2, 'stroke-dasharray': '5 4', fill: 'none' })
+  if (chart.hasAttribute('data-live-chart')) {
+    draw('line', { x1: x(cursor), x2: x(cursor), y1: 16, y2: 146, stroke: '#777', 'stroke-dasharray': '2 3' })
+    for (const [value, row] of [[high, 13], [low, 160]]) {
+      draw('text', { x: 16, y: row, fill: '#555', 'font-size': 11 }).textContent = Number(value.toPrecision(5))
+    }
+  }
+  const points = values.map((v, i) => [x(i), y(v)])
   draw('polyline', { points: points.join(' '), stroke: '#222', 'stroke-width': 3, fill: 'none' })
   points.forEach(([cx, cy], i) => {
     const dot = draw('circle', { cx, cy, fill: '#222', stroke: '#fff',
-      'stroke-width': 2, r: i === points.length - 1 ? 7 : 4 })
+      'stroke-width': 2, r: i === cursor ? 7 : 4 })
     const title = document.createElementNS(dot.namespaceURI, 'title')
     title.textContent = frames[i].label + ' · ' + values[i]
     dot.append(title)
@@ -278,18 +288,18 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
   panel.className = 'teacher-trial'
   panel.innerHTML = `
     <section class="trial-library" data-library>
-      <label>关联课程 <input data-course list="trial-courses" maxlength="64" placeholder="全部课程，保存时不关联"></label>
-      <datalist id="trial-courses"></datalist>
+      <label>课程 <select data-course><option value="">全部课程 · 不关联</option></select></label>
       <button type="button" data-refresh>刷新实验库</button>
       <button type="button" data-learn hidden>返回课程</button>
       <div class="trial-create">
-        <input data-requirement aria-label="实验需求" maxlength="240" placeholder="你想观察什么变化？">
-        <button type="button" data-copy>复制 AI 生成提示</button>
+        <input data-requirement aria-label="实验需求" maxlength="240" placeholder="让 Codex 设计实验 · 描述想观察的变化">
+        <button type="button" data-copy>复制给 Codex</button>
       </div>
       <pre data-prompt hidden aria-label="生成提示"></pre>
       <small data-feedback role="status"></small>
     </section>
-    <header><strong>交互实验</strong><select aria-label="选择实验"></select></header>
+    <header><strong>交互实验</strong><button type="button" data-live-toggle hidden>打开递推画布</button><select aria-label="选择实验"></select></header>
+    <section data-live hidden></section>
     <details data-model></details>
     <div data-player>
     <h2></h2><p data-question></p>
@@ -326,7 +336,7 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
     <div class="trial-save"><button type="button" data-save>保存到实验库</button><span data-spec-error role="alert"></span></div>`
   root.replaceChildren(panel)
   const find = selector => panel.querySelector(selector)
-  const select = find('select'), editor = find('[data-editor]'), guess = find('[name=guess]'), replay = find('[data-replay]')
+  const select = find('header select'), editor = find('[data-editor]'), guess = find('[name=guess]'), replay = find('[data-replay]')
   const library = find('[data-library]'), observe = find('[data-observe]')
   const filter = find('[data-course]'), feedback = find('[data-feedback]')
   const source = find('[data-spec]'), sourceError = find('[data-spec-error]')
@@ -335,7 +345,7 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
   select.append(saved)
   library.hidden = !request
   find('[data-save]').hidden = !request
-  filter.value = course?.courseId ?? ''
+  if (course?.courseId) filter.add(new Option(course.goal || course.courseId, course.courseId, true, true))
   if (demo) for (const [i, spec] of examples.entries()) select.add(new Option(spec.title, String(i)))
   const custom = new Option('自定义实验', 'custom')
   custom.disabled = true
@@ -383,7 +393,7 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
       (prediction === null ? '' : '你的预测为 ' + prediction + (spec.unit ? ' ' + spec.unit : '') + '。') + frame.note
     const states = spec.kind === 'state'
     const trail = find('.trail')
-    find('svg').toggleAttribute('hidden', !!spec.kind)
+    find('.trial-stage svg').toggleAttribute('hidden', !!spec.kind)
     trail.hidden = !states
     trail.replaceChildren()
     if (states) {
@@ -396,7 +406,7 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
       }
       trail.scrollTop = trail.scrollHeight
     } else if (spec.kind === 'trace') trace.render(variant, frames)
-    else plot(find('svg'), frames, spec.frames.length)
+    else plot(find('.trial-stage svg'), frames, spec.frames.length)
     find('[data-back]').disabled = !!timer || !i
     find('[type=submit]').disabled = !!timer || !!transfer
     guess.value = ''
@@ -408,6 +418,7 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
   }
   function load(data, record = null, model = null) {
     if (model && !matchesExperiment(model, data)) throw new Error('invalid')
+    live?.show(false)
     find('[data-player]').hidden = false
     find('[data-save]').hidden = !request
     custom.textContent = '自定义实验'
@@ -453,6 +464,14 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
     dirty = true
   }
   const builder = mountModel(find('[data-model]'), find('[data-requirement]'), applyCustom, demo)
+  const live = demo ? null : mountLive(find('[data-live]'), find('[data-live-toggle]'), plot,
+    (data, model, save) => {
+      if ((draftChanged() || builder.dirty()) && !confirm('将替换尚未应用的编辑内容。确认继续？')) return
+      applyCustom(data, model)
+      find('[data-model]').open = false
+      if (save) find('[data-save]').click()
+      find('[data-player]').scrollIntoView({ block: 'nearest' })
+    }, !!request)
   find('[data-spec-discard]').onclick = () => {
     editor.value = editorSource(spec)
     sourceError.textContent = ''
@@ -501,7 +520,7 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
     })[error.message] ?? '无法连接本地实验库，请稍后重试。'
   }
   const scope = () => filter.value.trim() ? { courseId: filter.value.trim() } : {}
-  const touched = () => dirty || guess.value || source.open || draftChanged() || builder.touched()
+  const touched = () => dirty || guess.value || source.open || draftChanged() || builder.touched() || live?.edited()
   async function openSaved(experimentId, automatic = false) {
     const ticket = ++seq, before = editVersion
     try {
@@ -537,7 +556,7 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
       if (mode === 'watch' && !added) return
       clearInterval(watch)
       feedback.textContent = !spec && !rows.length
-        ? '还没有实验。填写需求让助手生成，或展开下方的参数实验自己创建。'
+        ? '拖动参数看曲线变化，点击曲线查看某一步。保存前只在本机预览。'
         : '实验库共 ' + rows.length + ' 项。' + (added ? '可从下拉菜单选择新实验。' : '')
       const candidate = added ?? rows[0]
       if (candidate && !touched() && (mode !== 'manual' || added)) await openSaved(candidate.experimentId, true)
@@ -625,8 +644,10 @@ export function mountExperiment(root, { request, course, onLearn, demo = false }
     updateCourseLink()
   }
   if (request) {
-    request('list', {}).then(rows => {
-      find('datalist').replaceChildren(...rows.map(row => new Option(row.courseId, row.courseId)))
+    request('dashboard', {}).then(rows => {
+      for (const row of rows) {
+        if (row.courseId !== course?.courseId) filter.add(new Option(row.goal, row.courseId))
+      }
     }).catch(showError)
     refresh('initial')
   }

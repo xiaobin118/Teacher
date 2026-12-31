@@ -81,7 +81,7 @@ try {
   await page.fill('[name=guess]', '4')
   await page.click('#lab [type=submit]')
   assert.equal((await page.textContent('[data-value]')).trim(), '4')
-  await page.selectOption('#lab select', { label: '进程调度' })
+  await page.selectOption('#lab header select', { label: '进程调度' })
   await page.fill('[name=guess]', '运行')
   await page.click('#lab [type=submit]')
   await page.click('#lab [type=submit]')

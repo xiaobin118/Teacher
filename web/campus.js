@@ -1,6 +1,6 @@
 import { mountWorkspace } from './workspace.js'
 import { renderDocument } from './document.js'
-import { extractPdf } from './pdf.js'
+import { quickImport } from './quick-import.js'
 import { cs336 } from './cs336.js'
 import { mountChat, selectedText } from './reader-chat.js'
 
@@ -227,33 +227,6 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
       size.classList.toggle('campus-over', content.value.length > limit)
     }
     content.oninput()
-    file.onchange = () => {
-      const picked = file.files[0]
-      file.value = ''
-      if (!picked || (content.value && !confirm(t('替换当前草稿？', 'Replace this draft?')))) return
-      run(t('正在本机读取文件…', 'Reading locally…'), async () => {
-        const pdf = /\.pdf$/i.test(picked.name)
-        if (!/\.(txt|md|markdown|html?|pdf)$/i.test(picked.name)) return report(t('文件格式不支持。', 'Unsupported file type.'))
-        if (!pdf && picked.size > limit * 4 + 3) throw new Error('capacity')
-        let text
-        try {
-          text = pdf ? await extractPdf(picked, true) : new TextDecoder('utf-8', { fatal: true }).decode(await picked.arrayBuffer())
-        } catch (error) {
-          if (!mounted()) return
-          if (!pdf) return report(t('请使用 UTF-8 编码。', 'Use a UTF-8 text file.'))
-          if (error.message === 'capacity') return report(t('PDF 上限为 64 MiB、1200 页、300 万字符。', 'PDF limit is 64 MiB, 1,200 pages and 3 million characters.'))
-          return report(errors[error.message] ?? t('无法提取 PDF，请粘贴正文。', 'Cannot read this PDF. Paste the text instead.'))
-        }
-        if (!mounted()) return
-        if (text.length > limit) throw new Error('capacity')
-        if (!text.trim() || text.includes('\0')) throw new Error('empty')
-        kind.value = /\.html?$/i.test(picked.name) ? 'website' : 'textbook'
-        kind.onchange()
-        title.value = picked.name.replace(/\.[^.]+$/, '').slice(0, 160)
-        content.value = text
-        content.oninput()
-      })
-    }
     const preview = button('preview', t('预览课程目录 →', 'Preview outline →'), () => {
       const input = { kind: kind.value, title: title.value.trim(), content: content.value }
       if (input.kind === 'website') input.url = url.value.trim()
@@ -277,10 +250,13 @@ export function mountCampus({ root, call, courseId, sessionId, language, initial
     const sample = row(el('strong', 'Stanford CS336'), example)
     sample.classList.add('campus-sample')
     sample.append(el('small', t('按 2026 年春季课表编排的 19 节中文导读，由 Teacher 编写。确认导入后才会保存。', '19 Chinese study notes by Teacher following the Spring 2026 schedule. Saved only after confirmation.')))
-    editor.append(el('h2', t('导入课程资料', 'Import course material')), ...(demo ? [sample] : []), help,
+    editor.append(el('h2', t('导入资料', 'Import materials')), ...(demo ? [sample] : []))
+    const manual = el('details', '', 'qi-manual')
+    manual.append(el('summary', t('粘贴正文或手动编辑', 'Paste or edit source')), help,
       row(label(t('资料类型', 'Source type'), kind), label(t('本地文件（可选）', 'Local file (optional)'), file)),
       label(t('资料名称', 'Title'), title), source, label(t('正文或 HTML 源码', 'Text or HTML source'), content),
       row(size, preview), el('small', t('资料在本机处理。导入前请移除隐私信息和访问凭据。', 'Processed locally. Remove private information and credentials before importing.')))
+    quickImport({ editor, manual, file, kind, title, url, content, preview, run, report, call, courseId })
     panel.replaceChildren(editor)
     return editor
   }

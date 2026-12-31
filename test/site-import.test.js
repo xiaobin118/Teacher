@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { publicAddress, siteTarget } from '../src/site-fetch.js'
+import { pageRequest, publicAddress, siteTarget } from '../src/site-fetch.js'
 import { createDesktopStore } from '../src/adapters/desktop.js'
 import { createTeacher } from '../src/service.js'
 import { readerChat } from '../src/adapters/reader-chat.js'
@@ -49,4 +49,12 @@ test('website preview freezes normalized rows with canonical anchors and never k
     assert.equal(endLine, unitId === 'u1' ? 5 : 3)
   }
   await assert.rejects(run('curriculum_preview', { ...fields, url: 'file:///x' }), { code: 'invalid' })
+})
+
+test('public repository links request only the README without forwarding credentials', () => {
+  const request = pageRequest('https://github.com/org/Example.git?tab=readme#usage')
+  assert.equal(request.url.href, 'https://api.github.com/repos/org/Example/readme')
+  assert.equal(request.repo, 'org/Example')
+  assert.equal(pageRequest('https://github.com.example.com/org/project').repo, undefined)
+  assert.throws(() => pageRequest('https://github.com/org/project?token=private'))
 })

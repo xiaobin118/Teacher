@@ -1,6 +1,133 @@
 import { buildExperiment, parseModel } from '../src/core/model.js'
 export { buildExperiment, parseModel, matchesExperiment } from '../src/core/model.js'
 
+// A blank numerical workspace, separate from assigned experiments. Previewing
+// a function never advances a trial or shows a saved experiment's future steps.
+export function mountLive(root, toggle, plot, apply, canSave) {
+  root.innerHTML = `
+    <div class="live-controls">
+      <div class="live-modes" aria-label="选择递推方式">
+        <button type="button" data-mode="linear">线性</button>
+        <button type="button" data-mode="decay">趋近目标</button>
+        <button type="button" data-mode="oscillate">振荡</button>
+      </div>
+      <label>下一步的值<input data-live-expression maxlength="120" spellcheck="false" value="a * x + b"></label>
+      <small>x 是上一步的值，n 是步号。可用 + − * / 和括号。</small>
+      <div class="live-pair">
+        <label>初值<input data-live-initial type="number" step="any" value="0"></label>
+        <label>步数<input data-live-steps type="number" min="1" max="63" value="12"></label>
+      </div>
+      <label>参数 a <output for="live-a"></output><input id="live-a" data-live-a type="range" min="-2" max="2" step="0.01" value="1"></label>
+      <label>参数 b <output for="live-b"></output><input id="live-b" data-live-b type="range" min="-10" max="10" step="0.1" value="1"></label>
+    </div>
+    <div class="live-preview">
+      <div class="live-head"><strong data-live-value></strong><button type="button" data-live-pin>固定为基线</button></div>
+      <svg data-live-chart viewBox="0 0 500 164" role="img" aria-label="递推曲线"></svg>
+      <input type="range" data-live-step min="0" max="12" value="12" aria-label="查看步号">
+      <small data-live-delta></small><span role="alert" data-live-error></span>
+    </div>
+    <div class="live-actions">
+      <input data-live-title aria-label="画布名称" maxlength="64" placeholder="实验名称，默认使用公式">
+      <button type="button" data-live-apply>开始逐步预测</button>
+      <button type="button" data-live-save>保存到实验库</button>
+    </div>`
+  const get = name => root.querySelector('[data-live-' + name + ']')
+  const chart = get('chart'), step = get('step'), pin = get('pin')
+  const start = get('apply'), save = get('save')
+  save.hidden = !canSave
+  let model, spec, baseline, changed = false
+  const fmt = n => Number(n.toPrecision(7))
+  function inspect() {
+    if (!spec) return
+    const i = step.valueAsNumber
+    const x = spec.frames[i].value
+    plot(chart, spec.frames, spec.frames.length, baseline?.frames, i)
+    get('value').textContent = '第 ' + i + ' 步　x = ' + fmt(x)
+    const before = baseline?.frames[i]?.value
+    get('delta').textContent = !baseline ? '拖动滑块查看每一步，固定基线后可比较两条曲线。'
+      : before === undefined ? '虚线基线在这一步前已结束。'
+        : '虚线基线 ' + fmt(before) + '　差值 ' + fmt(x - before)
+    chart.setAttribute('aria-label', get('value').textContent + '。' + get('delta').textContent)
+  }
+  function update() {
+    const expression = get('expression').value.trim()
+    const a = get('a').valueAsNumber, b = get('b').valueAsNumber
+    get('a').previousElementSibling.value = a
+    get('b').previousElementSibling.value = b
+    model = {
+      title: get('title').value.trim() || ('x ← ' + expression).slice(0, 64),
+      unit: '', initial: get('initial').valueAsNumber, steps: get('steps').valueAsNumber,
+      expression, parameters: { a, b },
+      question: '按 ' + expression + ' 计算。a = ' + a + '，b = ' + b + '。下一步的值是多少？',
+      transfer: '改变初值后，曲线会如何变化？试着用递推公式解释。',
+    }
+    try {
+      if (!expression) throw new Error('请输入递推公式。')
+      spec = buildExperiment(model)
+      const follow = step.value === step.max
+      step.max = model.steps
+      if (follow) step.value = step.max
+      get('error').textContent = ''
+    } catch (error) {
+      spec = null
+      chart.replaceChildren()
+      get('value').textContent = '请检查输入'
+      get('delta').textContent = ''
+      get('error').textContent = error.message
+    }
+    chart.toggleAttribute('hidden', !spec)
+    start.disabled = save.disabled = step.disabled = !spec
+    pin.disabled = !spec && !baseline
+    inspect()
+  }
+  const modes = {
+    linear: ['a * x + b', 1, 1],
+    decay: ['x + a * (b - x)', 0.3, 8],
+    oscillate: ['a * x + b', -0.85, 6],
+  }
+  for (const button of root.querySelectorAll('[data-mode]')) {
+    button.onclick = () => {
+      const [expression, a, b] = modes[button.dataset.mode]
+      get('expression').value = expression
+      get('a').value = a
+      get('b').value = b
+      changed = true
+      update()
+    }
+  }
+  chart.onclick = event => {
+    if (!spec) return
+    const x = new DOMPoint(event.clientX, event.clientY).matrixTransform(chart.getScreenCTM().inverse()).x
+    const width = Math.max(spec.frames.length, baseline?.frames.length ?? 0) - 1
+    step.value = Math.round((x - 16) / 468 * width)
+    changed = true
+    inspect()
+  }
+  root.oninput = event => {
+    changed = true
+    if (event.target === step) inspect()
+    else update()
+  }
+  pin.onclick = () => {
+    changed = true
+    baseline = baseline ? null : spec
+    pin.textContent = baseline ? '移除基线' : '固定为基线'
+    update()
+  }
+  start.onclick = () => apply(spec, model, false)
+  save.onclick = () => apply(spec, model, true)
+  function show(open) {
+    root.hidden = !open
+    toggle.textContent = open ? '收起画布' : '打开递推画布'
+    toggle.setAttribute('aria-expanded', String(open))
+  }
+  toggle.hidden = false
+  toggle.onclick = () => { changed = true; show(root.hidden) }
+  show(true)
+  update()
+  return { show, edited: () => changed }
+}
+
 const example = {
   title: '梯度下降与学习率', unit: '', question: '目标函数为 x²，rate 表示学习率。下一轮 x 会怎样变化？',
   transfer: '把学习率调到 0.75，再试一次。相邻两轮的符号会怎样变化？',

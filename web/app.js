@@ -525,5 +525,16 @@ grip.onkeydown = e => {
 compact.onchange = () => {
   if (activePage !== 'campus') toggleRail(!compact.matches && desktopRail)
 }
+// Codex may have added materials since this tab last had focus.
+window.addEventListener('focus', async () => {
+  if (activePage !== 'home' || pending || document.querySelector('dialog[open]')) return
+  const ticket = sequence
+  try {
+    const rows = await request('dashboard')
+    if (sequence !== ticket || activePage !== 'home' || byId('personal-query')?.value) return
+    if (rows.length !== library.length || rows.some(row => !library.some(old =>
+      old.courseId === row.courseId && old.revision === row.revision))) showCourses(rows)
+  } catch { /* Keep the current view available offline. */ }
+})
 toggleRail(!compact.matches)
 navigate('home')

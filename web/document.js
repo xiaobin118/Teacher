@@ -1,3 +1,4 @@
+import { checkpoint } from './checkpoint.js'
 // Only use Marked's lexer. Imported source never enters a browser HTML parser.
 const browser = typeof window !== 'undefined'
 const [{ Marked }, { default: katex }] = await Promise.all([
@@ -99,7 +100,7 @@ const tags = new Map(Object.entries({
 export function renderDocument(container, text, { kind } = {}) {
   const outline = []
   let mathBudget = 128
-  let diagramBudget = 12
+  let diagramBudget = 12, questionBudget = 12
   function render(parent, tokens) {
     for (const token of tokens) {
       const { type, text, raw } = token
@@ -108,7 +109,8 @@ export function renderDocument(container, text, { kind } = {}) {
         parent.append(mathBudget-- > 0 ? formula(token) : raw)
       } else if (type === 'code') {
         const diagram = token.lang === 'matrix' && diagramBudget-- > 0 && matrices(text)
-        parent.append(diagram || el('pre', text))
+        const practice = token.lang === 'checkpoint' && questionBudget-- > 0 && checkpoint(text)
+        parent.append(diagram || practice || el('pre', text))
       } else if (type === 'codespan') {
         parent.append(el('code', text))
       } else if (type === 'heading' || (type === 'paragraph' && token.tokens.length === 1 && token.tokens[0].type === 'strong')) {

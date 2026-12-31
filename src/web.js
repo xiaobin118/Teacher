@@ -14,6 +14,7 @@ const assets = new Map(['/index.html', '/app.js', '/style.css', '/graph.js', '/g
   '/src/core/experiment-trace.js',
   '/campus.js', '/campus.css', '/cs336.js', '/reflection.js', '/reflection.css', '/unit-guide.js', '/reader-chat.js',
   '/personal.js', '/workspace.js', '/workspace.css', '/document.js', '/document.css', '/btw.css', '/src/core/retrieval.js',
+  '/quick-import.js', '/checkpoint.js', '/slides.js',
   '/transfer.js', '/recall.js', '/recall.css',
   '/review.js', '/review.css',
   '/debug.js', '/debug.css', '/src/core/debug.js',

@@ -68,7 +68,7 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   assert.deepEqual(tools.map(tool => tool.name).sort(),
     ['bridge_reply', 'bridge_wait', 'context', 'curriculum_evaluation', 'curriculum_map', 'curriculum_open', 'curriculum_progress', 'curriculum_unit', 'daily_plan',
       'experiment_list', 'experiment_open', 'experiment_save', 'graph_focus', 'graph_get', 'graph_save',
-      'home', 'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
+      'home', 'import', 'learner_profile', 'list', 'open', 'path', 'quiz_list', 'quiz_save', 'reasoning_pending', 'reasoning_propose',
       'source_search', 'start', 'step', 'teach', 'topic_memory', 'workspace'].map(t => 'teacher_' + t))
   assert.equal(tools.find(t => t.name === 'teacher_topic_memory').annotations.readOnlyHint, true)
   assert.equal(tools.find(t => t.name === 'teacher_daily_plan').annotations.readOnlyHint, true)
@@ -162,6 +162,43 @@ test('MCP clients and a local CLI share one course across process restarts', asy
   assert.equal(invalid.isError, true)
   assert.doesNotMatch(JSON.stringify(invalid.content), /sensitive key|secret answer/)
   assert.deepEqual(await call(second, 'list', {}), [{ courseId, revision: 2, status: 'active' }])
+})
+
+test('explicit text imports create or fill a course, then append without replacing its curriculum', async t => {
+  const env = workspace(t)
+  const client = new Client({ name: 'test', version: '1' })
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [script('mcp')], env }))
+  t.after(() => client.close())
+  const send = args => client.callTool({ name: 'teacher_import', arguments: args })
+  const read = async args => {
+    const reply = await send(args)
+    assert.ok(!reply.isError, reply.content[0].text)
+    assert.doesNotMatch(reply.content[0].text, /PRIVATE|sessionId|token|digest|notes/)
+    return JSON.parse(reply.content[0].text)
+  }
+  const fields = { title: 'Study', content: '# A\r\nPRIVATE first\n# B\nSecond' }
+  for (const change of [{ path: 'PRIVATE' }, { url: 'https://example.org' }, { content: ' ' },
+    { courseId: 'missing' }, { content: 'x\0' }]) {
+    assert.ok((await send({ ...fields, ...change })).isError)
+  }
+  assert.deepEqual(cli(env, 'list', '').result, [])
+  const result = await read(fields)
+  const { courseId } = result
+  assert.deepEqual(result, { courseId, created: true, source: 'curriculum', added: true, units: 2 })
+  assert.deepEqual(await read({ ...fields, courseId }), { ...result, created: false, added: false })
+  const extra = { courseId, kind: 'code', title: 'Code', content: 'PRIVATE code' }
+  const added = await read(extra)
+  assert.deepEqual(added, { courseId, created: false, source: 'workspace', added: true })
+  assert.deepEqual(await read(extra), { ...added, added: false })
+  const course = cli(env, 'curriculum_open', JSON.stringify({ courseId })).result
+  assert.equal(course.units.length, 2)
+  const { files } = cli(env, 'workspace_get', JSON.stringify({ courseId, sessionId: course.sessionId })).result
+  assert.deepEqual(files.map(f => f.kind), ['code'])
+  const existing = 'existing'
+  const start = await client.callTool({ name: 'teacher_start', arguments: { courseId: existing, goal: 'Course' } })
+  assert.ok(!start.isError)
+  assert.deepEqual(await read({ ...fields, courseId: existing }), { ...result, created: false, courseId: existing })
+  assert.equal(cli(env, 'list', '').result.length, 2)
 })
 
 test('an MCP host closing stdin also closes the workspace without a kill signal', async t => {

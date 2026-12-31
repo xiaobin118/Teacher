@@ -24,17 +24,28 @@ export function siteTarget(input) {
 
 // One explicit static page. Pin the validated address, preserving hostname
 // verification and SNI. No redirects, proxy, cookie jar or recursive requests.
-export async function fetchPage(input) {
+export function pageRequest(input) {
   const url = siteTarget(input)
+  const repo = url.hostname === 'github.com' && /^\/([\w.-]+\/[\w.-]+)\/?$/.exec(url.pathname)
+  if (!repo) return { url, headers: { accept: 'text/html' } }
+  const name = repo[1].replace(/\.git$/, '')
+  if (!name.split('/').every(part => /^[\w-][\w.-]*$/.test(part))) fail('invalid')
+  return { repo: name, url: new URL('https://api.github.com/repos/' + name + '/readme'),
+    headers: { accept: 'application/vnd.github.raw+json', 'user-agent': 'Teacher-local' } }
+}
+
+export async function fetchPage(input) {
+  const { url, repo, headers } = pageRequest(input)
   const signal = AbortSignal.timeout(15000)
   const { address } = await lookup(url.hostname, { family: 4 })
   if (!publicAddress(address)) fail('invalid')
   const response = await new Promise((resolve, reject) => {
-    get(url, { agent: false, family: 4, signal, headers: { accept: 'text/html' },
+    get(url, { agent: false, family: 4, signal, headers,
       lookup: (_, options, done) => options.all ? done(null, [{ address, family: 4 }]) : done(null, address, 4),
     }, resolve).on('error', reject)
   })
-  if (response.statusCode !== 200 || !/^text\/html(?:;|$)/i.test(response.headers['content-type'] ?? '')) {
+  const allowed = repo ? /^(?:application\/vnd\.github\.[\w.+-]*raw[\w.+-]*|text\/(?:plain|markdown))(?:;|$)/i : /^text\/html(?:;|$)/i
+  if (response.statusCode !== 200 || !allowed.test(response.headers['content-type'] ?? '')) {
     response.destroy()
     fail('unsupported')
   }
@@ -47,5 +58,5 @@ export async function fetchPage(input) {
   }
   const content = new TextDecoder('utf8', { fatal: true }).decode(Buffer.concat(chunks))
   if (content.length > 3000000) fail('capacity')
-  return { content }
+  return repo ? { repo, content: content + '\n\n来源：https://github.com/' + repo } : { content }
 }

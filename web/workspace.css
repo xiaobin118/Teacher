@@ -76,3 +76,22 @@
 .ws-heading[aria-current] { background:#f5f5f5; font-weight:550 }
 .ws-groups details > button:last-child { margin:4px 20px; color:#666 }
 #campus-text.doc-reader :is(h1,h2,h3,h4,h5,h6) { scroll-margin-top:58px }
+
+.quick-import,.qi-manual[open] { display:grid; gap:12px; min-width:0 }
+.qi-session,.qi-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap }
+.qi-session { background:#f6f6f6; padding:14px; border-radius:8px; justify-content:space-between }
+.qi-session p { font-size:12px; color:#555; margin-top:3px }
+.quick-import [role=status]:empty { display:none }
+#qi-drop { display:grid; gap:7px; justify-items:center; padding:34px 12px; border:1px dashed #aaa; border-radius:8px }
+#qi-drop .ico { width:25px; height:25px }
+#qi-drop:hover,#qi-drop.over { background:#fafafa; border-color:#111 }
+#qi-address { flex:1 1 210px; font-size:13px; min-width:0 }
+.qi-manual { padding-top:12px; border-top:1px solid var(--line) }
+.qi-manual summary { cursor:pointer; font-weight:550; font-size:13px }
+.qi-manual > :not(summary) { margin-top:10px }
+.checkpoint { display:grid; gap:7px; margin:18px 0; padding:16px; border:1px solid #ddd; border-radius:8px; font-size:.95em }
+.checkpoint small { color:#666 }
+.checkpoint button { text-align:left; padding:6px 10px; border:1px solid #ddd; border-radius:5px; white-space:pre-wrap }
+.checkpoint button:hover,.checkpoint button[aria-pressed=true] { background:#eee }
+.checkpoint button[data-correct=true] { background:#161616; color:white; opacity:1 }
+.checkpoint .checkpoint-action { border:0; justify-self:start; text-decoration:underline; padding:0; font-size:12px }

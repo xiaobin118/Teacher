@@ -1,3 +1,4 @@
+import { readSlides } from './slides.js'
 import { extractPdf } from './pdf.js'
 
 const kinds = { lecture: '讲义', homework: '作业', code: '代码', paper: '论文' }
@@ -64,7 +65,7 @@ export function mountWorkspace({ layout, outline, call, courseId, sessionId, uni
   const add = button('添加资料', () => importFile('lecture'), 'add')
   const tools = el('div', '', 'ws-tools')
   tools.append(el('strong', '学习工具'))
-  for (const [key, label] of Object.entries({ map: '知识图谱', quiz: '测验练习', review: '复习计划', notes: '笔记' })) {
+  for (const [key, label] of Object.entries({ map: '知识图谱', lab: '实验室', quiz: '测验练习', review: '复习计划', notes: '笔记' })) {
     const tool = button(label, () => {
       if (key !== 'notes') return onNavigate(key)
       switchTab(true)
@@ -146,7 +147,7 @@ export function mountWorkspace({ layout, outline, call, courseId, sessionId, uni
     const type = field(modal, 'kind', '资料分类', 'select')
     for (const [key, name] of Object.entries(kinds)) type.add(new Option(name, key))
     type.value = kind
-    const file = field(modal, 'file', '本机文件 · UTF-8 文本、代码或 PDF')
+    const file = field(modal, 'file', '本机文件 · UTF-8 文本、代码、PPTX 或 PDF')
     file.type = 'file'
     const title = field(modal, 'title', '资料名称')
     title.maxLength = 160
@@ -163,8 +164,9 @@ export function mountWorkspace({ layout, outline, call, courseId, sessionId, uni
       status.textContent = '正在读取…'
       try {
         const pdf = /\.pdf$/i.test(source.name) || source.type === 'application/pdf'
-        if (!pdf && source.size > 12000000) throw new Error('capacity')
-        const text = pdf ? await extractPdf(source, true) : new TextDecoder('utf-8', { fatal: true }).decode(await source.arrayBuffer())
+        const slides = /\.pptx$/i.test(source.name)
+        if (!pdf && !slides && source.size > 12000000) throw new Error('capacity')
+        const text = slides ? await readSlides(source) : pdf ? await extractPdf(source, true) : new TextDecoder('utf-8', { fatal: true }).decode(await source.arrayBuffer())
         if (text.length > 3000000) throw new Error('capacity')
         if (!text.trim() || text.includes('\0')) throw new Error('invalid')
         content.value = text
