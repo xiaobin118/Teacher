@@ -161,10 +161,17 @@ export function mountLibrary(root, { request, course, initial, onReady }) {
   function refresh() {
     run(async () => {
       courses = await call('dashboard', {})
-      const id = initial?.routeCourseId ?? filter.value
+      const id = initial?.routeCourseId ?? initial?.courseId ?? filter.value
       filter.replaceChildren(new Option('全部资料', ''), ...courses.map(c => new Option(c.goal, c.courseId)))
       if (courses.some(c => c.courseId === id)) filter.value = id
       await load()
+      if (initial?.examTopic !== undefined) {
+        const { examTopic } = initial
+        initial = null
+        await research.findExam(examTopic)
+        get('research').scrollIntoView({ block: 'nearest' })
+        return
+      }
       if (initial?.routeCourseId) {
         initial = null
         get('route').open = true

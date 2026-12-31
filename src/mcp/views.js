@@ -11,8 +11,8 @@ function libraryHits(hits) {
     ({ id, title, digest, text, start, end, line, semantic }))
 }
 
-function researchRow({ topic, status, hits, candidates, canSearch }) {
-  return { topic, status, hits: libraryHits(hits), canSearch,
+function researchRow({ topic, status, hits, candidates, canSearch, picks }) {
+  return { topic, status, hits: libraryHits(hits), canSearch, ...(picks && { picks }),
     candidates: candidates.map(({ title, url, reason, summary }) => ({ title, url, reason, summary })) }
 }
 

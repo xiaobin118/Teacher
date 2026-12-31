@@ -22,6 +22,7 @@ Teacher 的目标是做一个人的长期知识老师。**用户最近最关心�
 | --- | --- |
 | Codex 主会话 | [学习技能](plugins/teacher/skills/学习-learn-and-practice/SKILL.md) 和 [首页技能](plugins/teacher/skills/home/SKILL.md) 引导宿主选工具。[工具契约](src/mcp/contracts.js) 定义实际接口。基线注册 48 个工具，运行中的宿主可能仍持有旧清单。 |
 | 计划与续学 | [学习服务](src/learning-service.js) 生成完整计划和简短续学视图。[流程](src/core/orchestrator.js) 复用有效的讲解、题组及活动。[检查清单](src/core/study-guide.js) 与 [综合题策略](src/core/diagnostic.js) 生成 `guide.teaching`。只查学过什么时用 `compact:true, includeLesson:false`。 |
+| 真题优先 | [找考试题](docs/research.md#找考试题) 复用 research_plan、record、collect，传 purpose 为 exam。先核对已选试卷、[本地索引](src/core/exam-papers.js)和缓存，按授权补缺。外链只在读过题面的主会话讲评。 |
 | 主会话出题 | 宿主读完整计划，按 `guide.teaching.outline` 组织综合题，通过 `teacher_checkpoint` 保存 `lesson` 和 `worksheet`。工具接收 1–10 题。主会话仍需模型遵循教学要求，不能从数量推断难度。 |
 | 工作台出题 | [网页生成器](src/learning-generator.js) 通过独立 Codex CLI 生成。它按题位校验数量、角色、复测标签和技能重复。检查旧题复用、课程标题与本次请求是否识别为备考。当前有效题组可优先于新生成。 |
 | 主会话讲评 | 看文字或手写照片，逐题讲评。真实学习行动后才调用 `teacher_step`。下一检查点的 `turn.review` 按上一题组顺序填写，绑定 `guide.checkpointRevision`。版本冲突先重读，避免重复推进。 |

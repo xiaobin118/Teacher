@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { examPicks } from './core/exam-papers.js'
 import { fold } from './core/retrieval.js'
 import { librarySearchCommands, runLibrarySearch } from './library-search.js'
 import { runLibrary } from './library-service.js'
@@ -10,6 +11,7 @@ const selection = z.array(librarySearchCommands.library_search.shape.sources.ele
 const text = max => z.string().trim().min(1).max(max).refine(value => value.isWellFormed() && !value.includes('\0'))
 const line = max => text(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value))
 const topic = line(100)
+const purpose = z.literal('exam').optional()
 const url = z.string().max(2048).refine(value => {
   if (!value.isWellFormed() || !/^https:\/\//i.test(value) || /\s/.test(value)) return false
   try {
@@ -24,31 +26,34 @@ const consistent = ({ status, candidates }) => status === 'conflict' || (status 
 const stored = z.strictObject({ ...result, savedAt: z.int().nonnegative() }).refine(consistent)
 
 export const researchCommands = {
-  research_plan: z.strictObject({ sources: selection, topics: z.array(topic).min(1).max(6)
+  research_plan: z.strictObject({ purpose, sources: selection, topics: z.array(topic).min(1).max(6)
     .refine(list => new Set(list).size === list.length), allowWeb: z.boolean().optional() }),
-  research_record: z.strictObject({ sources: selection, topic, allowWeb: z.literal(true), ...result }).refine(consistent),
-  research_collect: z.strictObject({ sources: selection, topic, url }),
+  research_record: z.strictObject({ purpose, sources: selection, topic, allowWeb: z.literal(true), ...result }).refine(consistent),
+  research_collect: z.strictObject({ purpose, sources: selection, topic, url }),
 }
 
 // A topic alone never authorizes reuse against different editions. Keep the
 // source selection and all local excerpts out of the persisted record.
-function scopeKey(sources, topic) {
-  return 'research-' + hash(JSON.stringify([sources.map(s => s.id + s.digest).sort(), topic]))
+function scopeKey(sources, topic, purpose) {
+  // Preserve existing reading keys and separate question searches.
+  return 'research-' + hash(JSON.stringify([sources.map(s => s.id + s.digest).sort(), purpose ? [purpose, topic] : topic]))
 }
 
 // A literal phrase is a navigation clue, never a truth or completeness check.
 // Only the agent can explicitly flag contradictory evidence.
-async function inspect(store, sources, topic, allowWeb) {
+async function inspect(store, sources, topic, allowWeb, purpose) {
   const { hits } = sources.length ? await runLibrarySearch(store, 'library_search',
     { sources, query: topic, limit: 3, maxChars: 900 }) : { hits: [] }
   const local = !hits.length ? 'missing' : hits.some(hit => fold(hit.text).includes(fold(topic))) ? 'matched' : 'partial'
-  const key = scopeKey(sources, topic)
+  const key = scopeKey(sources, topic, purpose)
   const saved = allowWeb && store.readResource(key)
   const parsed = saved && stored.safeParse(saved.value)
   if (saved && !parsed.success) fail('corrupt')
   const { status, candidates } = parsed?.data ?? { status: local, candidates: [] }
-  const canSearch = !!allowWeb && !candidates.length && status !== 'matched'
-  return { key, revision: saved?.revision ?? 0, row: { topic, status, hits, candidates, canSearch } }
+  // A definition can match literally without providing a practice problem.
+  const exam = purpose === 'exam' && allowWeb
+  const canSearch = !!allowWeb && !candidates.length && (exam || status !== 'matched')
+  return { key, revision: saved?.revision ?? 0, row: { topic, status, hits, candidates, canSearch, ...(exam && { picks: examPicks(topic) }) } }
 }
 
 export async function runResearch(store, command, input, now = Date.now) {
@@ -58,10 +63,10 @@ export async function runResearch(store, command, input, now = Date.now) {
   const args = parsed.data
   if (command === 'research_plan') {
     const rows = []
-    for (const topic of args.topics) rows.push((await inspect(store, args.sources, topic, args.allowWeb)).row)
+    for (const topic of args.topics) rows.push((await inspect(store, args.sources, topic, args.allowWeb, args.purpose)).row)
     return { rows }
   }
-  const { key, revision, row } = await inspect(store, args.sources, args.topic, true)
+  const { key, revision, row } = await inspect(store, args.sources, args.topic, true, args.purpose)
   if (command === 'research_collect') {
     const item = row.candidates.find(c => c.url === args.url)
     if (!item) fail('not_found')

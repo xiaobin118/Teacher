@@ -496,6 +496,7 @@ byId('first-import').onclick = () => {
   openCampus({})
 }
 function openGenerated(result) {
+  if (result.open === 'exam') return navigate('collection', { examTopic: result.topic, courseId: result.courseId })
   if (result.open === 'map') return navigate('map')
   if (result.open === 'review') return navigate('review')
   task('open', { courseId: result.courseId }, session => {

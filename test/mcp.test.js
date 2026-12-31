@@ -74,6 +74,10 @@ test('MCP research reuses recorded candidates only in the authorized scope and c
   }
   const { item } = await run('library_save', { title: 'Optics', origin: 'PRIVATE', content: 'Diffraction.' })
   const sources = [{ id: item.id, digest: item.versions[0].digest }]
+  const exam = await call('plan', { sources: [], topics: ['虚拟内存', 'least squares', '操作系统 死锁'],
+    purpose: 'exam', allowWeb: true })
+  assert.deepEqual(exam.rows.map(row => row.picks.length), [3, 1, 0])
+  assert.match(exam.rows[1].picks[0].url, /#page=2$/)
   const topic = 'Polarization'
   const topics = ['Diffraction', topic]
   const local = await call('plan', { sources, topics })

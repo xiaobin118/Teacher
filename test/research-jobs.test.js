@@ -110,3 +110,21 @@ test('the browser cannot forge candidates or silently trigger web jobs via demo 
   }
   assert.equal(calls, 0)
 })
+
+test('exam jobs reuse results without disclosing the local topic or mixing reading candidates', async t => {
+  const prompts = []
+  const { start, finish } = setup(t, (query, signal, purpose) =>
+    codexResearch(query, signal, async (prompt, signal, schema, visit) => {
+      prompts.push(prompt)
+      visit({ action: { type: 'open_page', url: page.url } })
+      return { candidates: [{ ...page, url: page.url + '#page=2' }] }
+    }, purpose))
+  for (const input of [args, { ...args, purpose: 'exam' }, { ...args, purpose: 'exam' }]) {
+    const result = await finish(start(input))
+    assert.equal(result.row.candidates[0].url, page.url + '#page=2')
+  }
+  assert.equal(prompts.length, 2)
+  assert.doesNotMatch(prompts[0], /past exam/)
+  assert.match(prompts[1], /past exam/)
+  assert.doesNotMatch(prompts.join(' '), /PRIVATE/)
+})

@@ -101,3 +101,27 @@ test('invalid permissions, malformed candidates and private URLs never create a 
   await assert.rejects(run('record', { ...request, status: 'conflict', candidates: [] }), { code: 'illegal' })
   assert.deepEqual(readdirSync(root), [])
 })
+
+test('exam references are scoped separately from readings and require opt-in', async t => {
+  const { run, save } = setup(t)
+  const sources = [save('写时复制是共享页面的一种策略。')]
+  const topic = '写时复制'
+  const plan = { sources, topics: [topic], purpose: 'exam', allowWeb: true }
+  const { rows: [row] } = await run('plan', plan)
+  assert.equal(row.status, 'matched')
+  assert.equal(row.canSearch, true)
+  assert.match(row.picks[0].url, /q19_1\.pdf#page=12$/)
+  assert.equal((await run('plan', { ...plan, allowWeb: false })).rows[0].picks, undefined)
+  const record = { ...request, sources, topic, purpose: 'exam' }
+  await run('record', record)
+  const cached = (await run('plan', plan)).rows[0]
+  assert.deepEqual(cached.candidates, [candidate])
+  assert.equal(cached.canSearch, false)
+  const reading = (await run('plan', { sources, topics: [topic], allowWeb: true })).rows[0]
+  assert.deepEqual(reading.candidates, [])
+  assert.equal(reading.canSearch, false)
+  const collect = { sources, topic, url: candidate.url }
+  await assert.rejects(run('collect', collect), { code: 'not_found' })
+  assert.ok((await run('collect', { ...collect, purpose: 'exam' })).added)
+  await assert.rejects(run('plan', { ...plan, purpose: 'anything' }), { code: 'invalid' })
+})

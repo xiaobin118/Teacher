@@ -132,6 +132,19 @@ export function mountFlow(root, { request, courseId, surface, onReady, onComplet
       if (primary) actions.prepend(button)
       else actions.append(button)
     }
+    if (!score) {
+      const find = document.createElement('button')
+      find.type = 'button'
+      find.className = 'plain'
+      find.textContent = '找考试题'
+      find.dataset.findExam = ''
+      find.onclick = () => {
+        const typed = launch.querySelector('[data-launch-goal]').value.trim()
+        const focus = typed || target || memory?.current || goal || ''
+        onReady({ open: 'exam', courseId: id, topic: focus.length <= 100 ? focus : '' })
+      }
+      actions.append(find)
+    }
     if (id && home) add('lesson', '打开课程', !['practice', 'interactive', 'review'].includes(stage))
     if (id && (routeSize || details?.sources?.length > 1)) {
       add('route', routeSize ? '学习路线 · ' + routeSize + ' 节' : '规划学习路线', false)
