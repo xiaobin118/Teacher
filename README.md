@@ -6,9 +6,9 @@ Teacher 是你的个人知识库和学习助手。在本机整理讲义、笔记
 
 从「我想学 CS162」开始，看 Teacher 如何把讲义整理成学习路线，用图解和例题展开一堂课，再把学过的概念连成知识图谱。
 
-[![Teacher 演示预览，点击观看完整视频](docs/videos/Teacher-preview.gif)](https://raw.githubusercontent.com/xiaobin118/Teacher/main/docs/videos/Teacher-Overview.mp4)
+[![Teacher 演示](docs/videos/Teacher-preview.gif)](https://raw.githubusercontent.com/xiaobin118/Teacher/main/docs/videos/Teacher-Overview.mp4)
 
-[观看完整演示（1 分 48 秒，1080p）](https://raw.githubusercontent.com/xiaobin118/Teacher/main/docs/videos/Teacher-Overview.mp4) · [中文字幕](docs/videos/Teacher-Overview.srt)
+[demo](https://raw.githubusercontent.com/xiaobin118/Teacher/main/docs/videos/Teacher-Overview.mp4)
 
 [下一步 · 个人长期知识老师](NextStep.md) 记录产品目标、与 DeepTutor 和 NotebookLM 的对照及分阶段验收标准。
 
