@@ -8,8 +8,6 @@ Teacher 是你的个人知识库和学习助手。在本机整理讲义、笔记
 
 [![Teacher 演示](docs/videos/Teacher-preview.gif)](https://raw.githubusercontent.com/xiaobin118/Teacher/main/docs/videos/Teacher-Overview.mp4)
 
-[demo](https://raw.githubusercontent.com/xiaobin118/Teacher/main/docs/videos/Teacher-Overview.mp4)
-
 [下一步 · 个人长期知识老师](NextStep.md) 记录产品目标、与 DeepTutor 和 NotebookLM 的对照及分阶段验收标准。
 
 ## 快速开始
