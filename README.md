@@ -2,6 +2,14 @@
 
 Teacher 是你的个人知识库和学习助手。在本机整理讲义、笔记和知识图谱，在 Codex 中继续学习，按复习计划巩固薄弱点。
 
+## 演示视频 · 用 Teacher 学 CS162
+
+从「我想学 CS162」开始，看 Teacher 如何把讲义整理成学习路线，用图解和例题展开一堂课，再把学过的概念连成知识图谱。
+
+[![Teacher 演示预览，点击观看完整视频](docs/videos/Teacher-preview.gif)](https://raw.githubusercontent.com/xiaobin118/Teacher/main/docs/videos/Teacher-Overview.mp4)
+
+[观看完整演示（1 分 48 秒，1080p）](https://raw.githubusercontent.com/xiaobin118/Teacher/main/docs/videos/Teacher-Overview.mp4) · [中文字幕](docs/videos/Teacher-Overview.srt)
+
 [下一步 · 个人长期知识老师](NextStep.md) 记录产品目标、与 DeepTutor 和 NotebookLM 的对照及分阶段验收标准。
 
 ## 快速开始
